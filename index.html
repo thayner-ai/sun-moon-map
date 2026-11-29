@@ -22,10 +22,13 @@ html{touch-action:pan-y}
 canvas{display:block;width:100%;height:auto;touch-action:manipulation}
 /* map: one finger scrolls the page at 1x (pan-y); once zoomed the map takes every gesture (JS sets .zoomed) */
 #c{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#c.zoomed{touch-action:none}
-.mapzoom{position:absolute;display:flex;flex-direction:column;gap:6px;z-index:2;pointer-events:none}
-.mapzoom button{pointer-events:auto;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);font-size:22px;line-height:1;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15);touch-action:manipulation}
-.mapzoom button:disabled{opacity:.45;cursor:default}
-.mapzoom .zl{pointer-events:none;font-size:13px;text-align:center;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 0;font-variant-numeric:tabular-nums}
+/* map zoom row: under the map (nothing sits on the map); 44 px touch targets, drawn as compact 36 px pills */
+.mapzoom{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin:4px 0 0}
+.mapzoom button{position:relative;min-width:44px;height:44px;padding:4px 0;border:0;background:none;color:var(--ink);font-size:14px;line-height:1;touch-action:manipulation}
+.mapzoom button span{display:flex;align-items:center;justify-content:center;gap:4px;height:36px;min-width:40px;padding:0 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.mapzoom button.pm span{font-size:20px}
+.mapzoom button:disabled{opacity:.4;cursor:default}
+.mapzoom .zl{min-width:42px;font-size:13px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute);margin:0 0 6px}.clock b{color:var(--ink)}
 .clock b{font-size:15px}
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -75,7 +78,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   main{max-width:1880px;padding:8px 14px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(470px,600px);column-gap:16px;align-items:start}
   main>*{grid-column:2;min-width:0}
   main>.stage{grid-column:1;grid-row:1/span 40;position:sticky;top:8px;align-self:start;padding:6px}
-  main>.stage canvas{width:min(100%,var(--mw,900px),calc((100vh - 30px)*var(--ar,1)));height:auto;max-width:100%;max-height:calc(100vh - 30px);margin:0 auto}
+  main>.stage canvas{width:min(100%,var(--mw,900px),calc((100vh - 78px)*var(--ar,1)));height:auto;max-width:100%;max-height:calc(100vh - 78px);margin:0 auto}
   h1{font-size:16px;margin:0}
   .sub{font-size:11.5px;line-height:1.3;margin:0 0 3px}
   .clock{font-size:12px;margin:0 0 3px}
@@ -335,7 +338,7 @@ function hiDPI(c,g,w,h,zoom){const cw=c.getBoundingClientRect().width||w;let d=M
   const lim=Math.min(4096/(cw*Math.max(1,h/w)),Math.sqrt(8e6/(cw*cw*h/w)));if(d>lim)d=lim;
   const bw=Math.max(1,Math.round(cw*d)),bh=Math.max(1,Math.round(cw*d*h/w));
   if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh}g.setTransform(bw/w,0,0,bh/h,0,0);return cw}
-function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,false));vzPlace()} // TXS: map units per CSS px at 1x; fpx() divides by the map zoom
+function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,false))} // TXS: map units per CSS px at 1x; fpx() divides by the map zoom
 // halo text: round-joined light stroke under a darker fill
 function haloText(g,t,x,y,ink,lw,halo){g.lineJoin='round';g.lineWidth=lw;g.strokeStyle=halo||'rgba(255,255,255,.9)';g.strokeText(t,x,y);g.fillStyle=ink;g.fillText(t,x,y)}
 const AZ=()=>st.proj!=='flat';
@@ -928,17 +931,16 @@ cv.onclick=e=>{
 };
 // --- map-only zoom/pan gestures (VZ above). Touch: two-finger pinch zooms around the fingers (and pans with them); one finger pans once zoomed
 //     (at 1x one finger still scrolls the page); double-tap zooms 2x toward the tap. Mouse: wheel / trackpad pinch zooms at the pointer, drag pans,
-//     double-click zooms 2x. Buttons +, −, ⟲ in the map's top-right corner. A tap (moved < 8 CSS px) becomes one click on #c ~300 ms later
+//     double-click zooms 2x. Buttons −, +, ⟲ Reset in a row under the map. A tap (moved < 8 CSS px) becomes one click on #c ~300 ms later
 //     (so a double-tap is not also two taps); real browser clicks on #c are swallowed so pans never fire Measure / pause. Handlers use mapPt(e).
 function vzClamp(){const z=VZ.z=Math.min(VZ.max,Math.max(1,VZ.z||1));VZ.x=Math.min(W-W/z,Math.max(0,VZ.x));VZ.y=Math.min(H-H/z,Math.max(0,VZ.y));if(z<1.0001){VZ.z=1;VZ.x=VZ.y=0}}
 function vzAt(s,z){const mx=s.x/VZ.z+VZ.x,my=s.y/VZ.z+VZ.y;VZ.z=Math.min(VZ.max,Math.max(1,z));VZ.x=mx-s.x/VZ.z;VZ.y=my-s.y/VZ.z;vzClamp();vzUI()} // zoom keeping frame point s fixed
 function vzReset(){VZ.z=1;VZ.x=VZ.y=0;vzUI()}
 const vzBox=document.createElement('div');vzBox.className='mapzoom';
-vzBox.innerHTML='<button type="button" id="vzIn" aria-label="Zoom in the map" title="Zoom in">+</button><button type="button" id="vzOut" aria-label="Zoom out the map" title="Zoom out">−</button><button type="button" id="vzReset" aria-label="Reset map zoom" title="Reset zoom">⟲</button><div class="zl" id="vzLvl" hidden></div>';
-cv.parentNode.insertBefore(vzBox,cv.nextSibling);
-function vzPlace(){if(!vzBox.isConnected)return;vzBox.style.top=(cv.offsetTop+6)+'px';vzBox.style.left=(cv.offsetLeft+cv.offsetWidth-44-6)+'px'}
+vzBox.innerHTML='<button type="button" class="pm" id="vzOut" aria-label="Zoom out the map" title="Zoom out"><span>−</span></button><div class="zl" id="vzLvl" aria-live="polite" title="Map zoom">1×</div><button type="button" class="pm" id="vzIn" aria-label="Zoom in the map" title="Zoom in"><span>+</span></button><button type="button" id="vzReset" aria-label="Reset map zoom" title="Reset zoom"><span>⟲ Reset</span></button>';
+cv.parentNode.insertBefore(vzBox,cv.nextSibling); // a row directly under the map, inside its frame (column 1 on desktop)
 function vzUI(){const z=VZ.z;cv.classList.toggle('zoomed',z>1);$('vzOut').disabled=$('vzReset').disabled=z<=1;$('vzIn').disabled=z>=VZ.max;
-  const l=$('vzLvl');l.hidden=z<=1;l.textContent=(z<10?z.toFixed(1):Math.round(z))+'×'}
+  const l=$('vzLvl');l.textContent=(Math.abs(z-Math.round(z))<0.05||z>=10?Math.round(z):z.toFixed(1))+'×'}
 const vzMid=()=>({x:VZ.x+W/VZ.z/2,y:VZ.y+H/VZ.z/2}),vzCtr=()=>({x:W/2,y:H/2});
 $('vzIn').onclick=()=>vzAt(vzCtr(),VZ.z*2);$('vzOut').onclick=()=>vzAt(vzCtr(),VZ.z/2);$('vzReset').onclick=vzReset;
 // taps -> one synthetic click on #c (isTrusted false); browser clicks on the map are swallowed here, before any other listener (window, capture)
