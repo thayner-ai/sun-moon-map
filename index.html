@@ -222,10 +222,12 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 </div>
 
 <div class="legend">
-  <span><i style="background:#fff4d6;border:1px solid #e9c66b"></i>Daylight</span>
-  <span><i style="background:#8ea3c0"></i>Twilight</span>
-  <span><i style="background:#2b3a55"></i>Night</span>
-  <span><i style="background:#4b6797"></i>Moonlit night</span>
+  <span><i style="background:#eee8d4;border:1px solid #e9c66b"></i>Daylight</span>
+  <span><i style="background:#c8c9c7"></i>Civil twilight</span>
+  <span><i style="background:#868e9b"></i>Nautical twilight</span>
+  <span><i style="background:#505c70"></i>Astronomical twilight</span>
+  <span><i style="background:#465267"></i>Night, no Moon</span>
+  <span><i style="background:#9097a3"></i>Night, full Moon high†</span>
   <span><i style="background:#f4f7fa;border:1px solid #b9c3cf"></i>Seasonal snow*</span>
   <span><i style="background:#c9dca6"></i>Summer green*</span>
   <span><i style="background:#d8cfb8"></i>Winter dormant*</span>
@@ -233,12 +235,14 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <span>Dashed rings: tropics &amp; polar circles</span>
 </div>
 
+<p class="legend" style="margin-top:2px">†Moonlight lightens the night only a little: a full Moon high in the sky is about as bright as the middle of nautical twilight, a quarter Moon about a tenth of that, and a thin crescent barely changes it. Swatches show each shade over plain land.</p>
 <p class="legend" style="margin-top:2px">*Land colors are an illustration of the seasonal pattern, not measured snow or vegetation data. They lag the sun by about a month, the way temperatures do.</p>
 <section class="notes">
   <h2>The cycles behind the animation</h2>
   <table>
     <tr><td>Flight paths</td><td>Purple lines are the shortest routes over Earth's surface (great circles) between major hub airports. That's why they curve on a flat map, for example Denver → London arcing up over Greenland. Real flights shift these routes for jet-stream winds and airspace. This is a reference network, not live flight tracking.</td></tr>
     <tr><td>Lines</td><td>☀ Terminator (solid orange) is where the Sun is rising or setting: its center 0.833° below the horizon, the same sunrise/sunset definition as Light &amp; moon times. Twilight lines (faint) mark the Sun 6° (civil), 12° (nautical) and 18° (astro) below the horizon. The dashed ☾ line is where the Moon is rising or setting (same definition as the moonrise/moonset times). On Flat-Earth the Sun lines follow that model's spotlight.</td></tr>
+    <tr><td>Shading</td><td>How light or dark each spot is drawn follows how much light really reaches the ground on a clear day or night, on a log scale (the way the eye judges brightness): direct sun up to about 100,000 lux, sunrise or sunset about 400–760 lux, end of civil twilight (Sun 6° down) about 3.4 lux, end of nautical twilight (12° down) about 0.008 lux, and a moonless starlit night about 0.001 lux. A full Moon overhead adds about 0.3 lux, the same as the Sun about 8° below the horizon, so moonlight never looks like day or civil twilight. Less of the Moon lit means much less light: a quarter Moon gives about 9% of full-Moon light, a crescent 1% or less, and a low Moon less again. Snowy land still looks a bit lighter at night than bare land or ocean, because the shade is see-through over the land colors. Sources: twilight light levels, MacInnis, Williamson &amp; Nielsen (SAE Transactions, 1995); full Moon 0.32 lux, Śmielak (Behavioral Ecology and Sociobiology, 2023); Moon phase and haze, Krisciunas &amp; Schaefer (PASP, 1991); daylight, sunrise and starlight figures, the Wikipedia illuminance table.</td></tr>
     <tr><td>Trace</td><td>✦ Trace leaves a fading trail behind the ☀ and ☾ showing where each has been overhead: about the last day at real time or 1 day/s, and longer at faster speeds.</td></tr>
     <tr><td>1 day</td><td>Earth spins once. Seen from above the North Pole, it turns counterclockwise, so the ☀ and ☾ both sweep clockwise (westward) around the map.</td></tr>
     <tr><td>1 year</td><td>The Sun's overhead point drifts between the Tropic of Cancer (about 23.4°N, June solstice) and the Tropic of Capricorn (about 23.4°S, December solstice), crossing the equator at the equinoxes. The day/night edge tilts the same way, which is why the poles get round-the-clock day or night.</td></tr>
@@ -253,7 +257,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <p style="font-size:13px;color:var(--mute)"><b>Flat-Earth model:</b> a what-if view. The disk is treated as the Earth; distances are measured straight across it; the sun is modeled as a circling spotlight. Real measured distances and real sun times are shown alongside for comparison. Spotlight radius used: 8,794 mi. That's the equator ring's radius (90° × 69.09 mi = 6,218 mi) × √2, which gives 12 hours of light on the equator at the equinox. The moon light radius is half that, 4,397 mi.</p>
   <p style="font-size:13px;color:var(--mute)">No flat map can show every distance at true scale. For real distances, use <b>📏 Measure</b>: it calculates the true distance over Earth's curved surface and draws the actual shortest route. It also shows how much the current map stretches that line.</p>
   <p style="font-size:13px;color:var(--mute)"><b>Pole · true N–S distance</b> is an azimuthal equidistant map (the layout on the UN emblem): the North Pole is in the middle, every latitude ring is evenly spaced, and the South Pole is stretched into the outer rim, so Antarctica becomes a band around the edge. Distances from the center are true. Shapes in the far south are badly stretched. <b>Pole · true area</b> (Lambert azimuthal equal-area) keeps every country at its true size. North–south is slightly squeezed and east–west slightly widened: about 9% and 10% at 40°N. <b>Best-fit distances</b> is a custom map computed for this page by numerical optimization rather than taken from a standard projection. A 3° mesh of about 6,000 points was moved around on the flat plane to minimize the error between map distance and true distance across about 1.4 million land-to-land pairs, without letting the map fold over itself. It's cut at 60°S, so Antarctica isn't shown. Area-weighted results: half of all land-to-land distances are within 5.5% (90% are within 14%), compared with 6.4% and 37% for the North-Pole map it started from. By distance, 90% of land pairs under 1,500 mi are within 10%, 1,500–3,000 mi within 12%, 3,000–6,000 mi within 16%, and longer within 18%. The trade-off: it evens out the error, so the Northern Hemisphere is a little less exact than the North-Pole map, and the worst cases are still Southern-Ocean pairs (New Zealand to Patagonia). Even with every land point free to move, the best possible flat layout leaves about 15% error on the worst 10% of pairs, so single-digit accuracy for every distance is impossible on any flat map. <b>Distances-only</b> was found by placing land points anywhere on a flat plane to match real distances only, with no map shape imposed; the North Pole was set at the center afterward and 0° longitude turned to point down. Ocean areas are filled in between the land without overlaps, and Antarctica isn't shown. Measured accuracy for land-to-land distances: median 5.1%, 90% within 15.5%, and 19% of distances within 2%. <b>Flat rectangle</b> unrolls the globe edge to edge, with both poles stretched into the top and bottom lines. <b>Sun fixed</b> turns the map along with the Sun so its slow seasonal and monthly drift is easy to see at fast speeds.</p>
-  <p style="font-size:13px;color:var(--mute)">Accuracy: built-in low-precision formulas, checked against the Astronomy Engine library over 2024–2027. The Sun is within about 0.01° and the Moon within about 0.4° (geocentric). Twilight bands are civil, nautical and astronomical (0° to −18°). Atmospheric refraction is ignored.</p>
+  <p style="font-size:13px;color:var(--mute)">Accuracy: built-in low-precision formulas, checked against the Astronomy Engine library over 2024–2027. The Sun is within about 0.01° and the Moon within about 0.4° (geocentric). Twilight bands are civil, nautical and astronomical (sunrise to −18°); the shading is one smooth scale of real light levels through them, plus moonlight. Atmospheric refraction is ignored.</p>
 </section>
 </main>
 
@@ -449,9 +453,24 @@ function proj(lat,lon){
   if(AZ()){const r=radOf(90-lat)*R;return [CX+r*Math.sin(a),CY+r*Math.cos(a)]}
   let L=((lon+ROT)%360+540)%360-180;return [(L+180)/360*W,(90-lat)/180*H];
 }
+// --- night tone from real light levels (lux) ---
+// Ground light from the Sun vs its altitude, clear sky: MacInnis, Williamson & Nielsen, "Sun Position and Twilight Times for
+// Driver Visibility Assessment", SAE Transactions 104 (1995), 1° steps from 0° to −18° (≈760 lux at 0°, 3.4 at −6°, 0.008 at −12°, 0.0006 at −18°).
+// Starlight floor 0.001 lux (moonless clear night). Moon: 0.32 lux for a full Moon overhead (Śmielak 2023, Behav Ecol Sociobiol 77:21),
+// phase brightness 10^(−0.4·(0.026|a|+4e−9·a⁴)) with a = phase angle, and air mass X=(1−0.96·cos²alt)^−½ with 0.28 mag/air mass
+// (Krisciunas & Schaefer 1991, PASP 103:1033). A quarter Moon gives about 9% of full-Moon light, a thin crescent about 1%.
+// Brightness is drawn on a log scale (how the eye judges light): sunrise (≈450 lux) = lightest night tone, 0.001 lux = darkest.
+const SKY_LG=[758.6,404.6,189.4,79.07,29.93,10.44,3.412,1.086,0.3481,0.1164,0.04211,0.01708,0.008056,0.004557,0.002916,0.002023,0.001443,0.001003,0.000645].map(Math.log10);
+function skyLux(sa){if(sa<=-18)return 0;const x=Math.max(0,-sa),i=Math.min(17,Math.floor(x)),f=x-i;return Math.pow(10,SKY_LG[i]+(SKY_LG[i+1]-SKY_LG[i])*f)}
+function moonPhaseK(elong){const sep=elong<=180?elong:360-elong,a=180-sep;return Math.pow(10,-0.4*(0.026*a+4e-9*a*a*a*a))} // 1 at full Moon
+function moonLux(s,k){if(s<=0)return 0;const X=1/Math.sqrt(1-0.96*(1-s*s));return 0.32*k*s*Math.pow(10,-0.112*(X-1))} // s = sin(Moon altitude)
+const LUX_HI=Math.log10(skyLux(-0.833)),LUX_LO=-3; // sunrise ≈450 lux .. starlight 0.001 lux
+// lookup tables for the per-pixel loop: sky light every 0.05° (0° to −18°, starlight floor included), Moon light per 0.001 of sin(altitude) for a full Moon
+const SKY_T=new Float32Array(361).map((_,i)=>Math.max(skyLux(-i*0.05),0.001)),MOON_T=new Float32Array(1001).map((_,i)=>moonLux(i/1000,1));
+function nightTone(E){return Math.min(1,Math.max(0,(LUX_HI-Math.log10(E))/(LUX_HI-LUX_LO)))} // 0 = as light as sunrise, 1 = moonless night
 function shade(p){
   const g=grid,d=g.img.data,ss=Math.sin(p.sun.lat*D2R),cs=Math.cos(p.sun.lat*D2R),
-    sm=Math.sin(p.moon.lat*D2R),cm=Math.cos(p.moon.lat*D2R),il=p.illum;
+    sm=Math.sin(p.moon.lat*D2R),cm=Math.cos(p.moon.lat*D2R),mk=moonPhaseK(p.elong);
   const [fsx,fsy]=feXY(p.sun.lat,p.sun.lon),[fmx,fmy]=feXY(p.moon.lat,p.moon.lon);
   for(let k=0;k<g.ok.length;k++){
     const o=k*4;if(!g.ok[k]){d[o+3]=0;continue}
@@ -461,10 +480,11 @@ function shade(p){
     else sa=Math.asin(g.sl[k]*ss+g.cl[k]*cs*Math.cos((lon-p.sun.lon)*D2R))/D2R; // sun altitude
     let r,gg,b,a;
     if(sa>-0.833){r=255;gg=244;b=214;a=0.38*Math.min(1,Math.max(0.2,0.2+sa/45))} // warm daylight tint, brightest under sun; day starts at sunrise (-0.833°, as the readouts)
-    else if(sa>-18){const f=-sa/18;r=120-77*f;gg=140-82*f;b=180-95*f;a=sa>-6?0.18+0.37*(-sa/6):sa>-12?0.55+0.15*((-sa-6)/6):0.70+0.08*((-sa-12)/6)}
-    else{r=43;gg=58;b=85;a=0.78}
-    if(sa<=-0.833){const ma=isFE()?(()=>{const [px,py]=feXY(Math.asin(g.sl[k])/D2R,lon);return (FE_MOON-Math.hypot(px-fmx,py-fmy))/FE_MOON})():g.sl[k]*sm+g.cl[k]*cm*Math.cos((lon-p.moon.lon)*D2R);
-      if(ma>0){const f=il*Math.min(1,ma*4)*Math.min(1,-sa/6);r+=40*f;gg+=50*f;b+=70*f;a-=0.12*f}}
+    else{ // below sunrise: one blue-gray tone set by the total light (sky glow from the Sun below the horizon + moonlight + starlight)
+      const ma=isFE()?(()=>{const [px,py]=feXY(Math.asin(g.sl[k])/D2R,lon);return (FE_MOON-Math.hypot(px-fmx,py-fmy))/FE_MOON})():g.sl[k]*sm+g.cl[k]*cm*Math.cos((lon-p.moon.lon)*D2R);
+      const si=-sa*20,i0=si|0,E0=si>=360?0.001:SKY_T[i0]+(SKY_T[i0+1]-SKY_T[i0])*(si-i0);
+      const n=nightTone(ma>0?E0+mk*MOON_T[Math.min(1000,ma*1000|0)]:E0);
+      r=120-77*n;gg=140-82*n;b=180-95*n;a=0.18+0.68*n}
     d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;
   }
   shx.putImageData(g.img,0,0);
@@ -1708,13 +1728,13 @@ registerPlugin({name:'sats',
     ['South Pole',-90,0,'Antarctica/South_Pole'],
   ].map(([name,lat,lon,tz])=>({name,lat,lon,tz})).sort((a,b)=>a.lon-b.lon);
   const H0=-0.833; // sunrise/sunset: sun's upper edge on a sea-level horizon, refraction included
-  // Light states. Colors are the map shading's own colors (shade(): rgb 120−77f, 140−82f, 180−95f with f = −alt/18),
-  // taken at the middle of each twilight band; day and night match the legend swatches.
+  // Light states. Colors are the map shading's own colors (shade(): rgb 120−77n, 140−82n, 180−95n, n = nightTone of the light level),
+  // taken at the middle of each twilight band with no Moon (−3°, −9°, −15°); day and night match the shading too.
   const STATES=[
     {min:H0,name:'Day',short:'Day',col:'#fff4d6',edge:'#e9c66b'},
-    {min:-6,name:'Civil twilight',short:'Civil',col:'#6b7ea4',edge:'#6b7ea4'},
-    {min:-12,name:'Nautical twilight',short:'Nautical',col:'#526384',edge:'#526384'},
-    {min:-18,name:'Astronomical twilight',short:'Astro.',col:'#384865',edge:'#384865'},
+    {min:-6,name:'Civil twilight',short:'Civil',col:'#6e81a7',edge:'#6e81a7'},
+    {min:-12,name:'Nautical twilight',short:'Nautical',col:'#475878',edge:'#475878'},
+    {min:-18,name:'Astronomical twilight',short:'Astro.',col:'#2f3e5a',edge:'#2f3e5a'},
     {min:-Infinity,name:'Night',short:'Night',col:'#2b3a55',edge:'#2b3a55'}];
   const stateOf=alt=>STATES.find(s=>alt>=s.min);
   const WP={open:false,dots:false,pointOn:false,pt:null,lastUI:0,ev:new Map()};
