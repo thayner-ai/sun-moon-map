@@ -1882,7 +1882,8 @@ registerPlugin({name:'sats',
     const lines=[];for(const c of d.cons)for(const pl of c.lines)lines.push(pl.map(([ra,dec])=>pr(ra,dec)));
     const labels=d.cons.filter(c=>c.rank===1||c.id==='UMi').map(c=>Object.assign({id:c.id,name:c.name},pr(c.c[0],c.c[1])));
     const row=d.zod.rows[Math.round((0-d.zod.b0)/d.zod.db)];
-    const iau=row.map(([l0,id])=>({id,l:fromJ2000Ecl(l0,0,t,P).l}));
+    let iau=row.map(([l0,id])=>({id,l:fromJ2000Ecl(l0,0,t,P).l}));
+    if(iau.length>1&&iau[0].id===iau[iau.length-1].id)iau=iau.slice(1); // row starts at J2000 longitude 0 inside Pisces: not a real boundary
     SA.key=k;SA.cache={P,stars,lines,labels,iau};return SA.cache;
   }
   // --- drawing helpers ---
@@ -1905,10 +1906,18 @@ registerPlugin({name:'sats',
   function draw(c,p){
     if(!SA.data||!(SA.stars||SA.zod||SA.nodes))return;
     const t0=performance.now(),t=st.t,G=gmst(jd(t)-2451545),C=prep(t),eps=p.eps,boxes=[],fs=FS(12,12),small=fs>15;
+    { // keep clear of the ☀, ☾ and the N. Pole label the app draws
+      const [sx,sy]=proj(p.sun.lat,p.sun.lon),[mx,my]=proj(p.moon.lat,p.moon.lon);boxes.push([sx-22,sy-22,sx+22,sy+22],[mx-15,my-15,mx+15,my+15]);
+      if(AZ()&&!isFE()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY],h=FS(13,12);boxes.push([nx-h*2.4,ny-4,nx+h*2.4,ny+14+h*0.7])}}
     c.save();
     if(SA.stars){
       c.strokeStyle='rgba(88,58,160,.55)';c.lineWidth=1.1;c.beginPath();
-      for(const pl of C.lines){let pv=null;for(const r of pl){const q=P2(r.dec,wrap180(r.ra-G));if(!q){pv=null;continue}if(!pv||jumpy(pv,q))c.moveTo(q[0],q[1]);else c.lineTo(q[0],q[1]);pv=q}}
+      for(const pl of C.lines){let pv=null,pr=null;for(const r of pl){const q=P2(r.dec,wrap180(r.ra-G));if(!q){pv=null;continue}
+        if(!pv||jumpy(pv,q))c.moveTo(q[0],q[1]);
+        else{const n=Math.min(12,Math.floor(Math.hypot(q[0]-pv[0],q[1]-pv[1])/25)); // long segments (stretched map edges): follow the projection
+          for(let k=1;k<n;k++){const f=k/n,dra=((r.ra-pr.ra+540)%360)-180,m=P2(pr.dec+(r.dec-pr.dec)*f,wrap180(pr.ra+dra*f-G));if(m)c.lineTo(m[0],m[1])}
+          c.lineTo(q[0],q[1])}
+        pv=q;pr=r}}
       c.stroke();
       for(const s of C.stars){const q=P2(s.dec,wrap180(s.ra-G));if(!q)continue;s._q=q;
         const r=Math.max(1.1,3.6-0.65*s.mag)*(small?1.4:1);c.beginPath();c.arc(q[0],q[1],r,0,7);c.fillStyle='#3b2a7a';c.fill();c.lineWidth=0.8;c.strokeStyle='rgba(255,255,255,.9)';c.stroke()}
@@ -1926,7 +1935,7 @@ registerPlugin({name:'sats',
     }
     if(SA.nodes){
       const N=nodes(t),inc=5.145;
-      const op=[];for(let l=0;l<=360;l+=3)op.push(eclPt(l,inc*Math.sin((l-N.tru)*D2R),eps,G));
+      const op=[];for(let l=0;l<=360;l+=3)op.push(eclPt(l,inc*Math.sin((l-N.mean)*D2R),eps,G)); // the Moon's mean path: crosses the ecliptic at the mean nodes
       c.setLineDash([5,5]);c.strokeStyle='rgba(61,77,102,.75)';c.lineWidth=1.4;path(c,op);c.setLineDash([]);
       for(const [l,g,nm] of [[N.mean,'☊','North node'],[N.mean+180,'☋','South node']]){const q=P2(...eclPt(l,0,eps,G));if(!q)continue;
         c.beginPath();c.arc(q[0],q[1],9,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle='#3d4d66';c.lineWidth=2;c.stroke();
@@ -1934,7 +1943,8 @@ registerPlugin({name:'sats',
         boxes.push([q[0]-10,q[1]-10,q[0]+10,q[1]+10]);label(c,nm,q[0],q[1]-fs*1.4,'#3d4d66',fs,boxes)}
     }
     if(SA.stars){
-      for(const s of C.stars){if(!s.name||!SA.data.labelNames.has(s.name)||!s._q)continue;label(c,s.name,s._q[0]+5,s._q[1]-fs*0.6,'#2e1f66',fs,boxes,'left')}
+      for(const s of C.stars){if(!s.name||!SA.data.labelNames.has(s.name)||!s._q)continue;const [x,y]=s._q; // try right-up, right-down, left-up
+        label(c,s.name,x+5,y-fs*0.6,'#2e1f66',fs,boxes,'left')||label(c,s.name,x+5,y+fs*0.7,'#2e1f66',fs,boxes,'left')||label(c,s.name,x-5,y-fs*0.6,'#2e1f66',fs,boxes,'right')}
       for(const k of C.labels){const q=P2(k.dec,wrap180(k.ra-G));if(q)label(c,k.name.toUpperCase(),q[0],q[1],'rgba(88,58,160,.95)',fs*0.85,boxes)}
     }
     c.restore();
@@ -1950,7 +1960,7 @@ registerPlugin({name:'sats',
     const h=row('☀','Sun',S)+row('☾','Moon',M)+
       row('☊','North node',NN,` <span class="mu">(mean ${norm(N.mean).toFixed(2)}°, true ${norm(N.tru).toFixed(2)}°)</span>`)+
       row('☋','South node',SN)+
-      `<div class="sarow"><span class="i"></span><span class="mu">The sun is ${dS.toFixed(0)}° from the nearest node. Eclipses happen only when it is within about 18° (solar) or 12° (lunar).</span></div>`;
+      `<div class="sarow"><span class="i"></span><span class="mu">The sun is ${dS.toFixed(0)}° from the nearest node. Eclipses happen only when it is within about 18° (solar eclipses) or 17° (lunar, counting faint penumbral ones).</span></div>`;
     const L=$('saList');if(L._h!==h){L._h=h;L.innerHTML=h}
   }
   function info(){const now=performance.now();if(!SA.open||now-SA.lastUI<300)return;SA.lastUI=now;render()}
@@ -1970,9 +1980,9 @@ registerPlugin({name:'sats',
     d.innerHTML=`<summary>✨ Stars, zodiac &amp; lunar nodes</summary>
 <div class="saBtns"><button class="solo" id="saStars">✨ Stars overhead</button><button class="solo" id="saZod">♈︎ Ecliptic &amp; zodiac</button><button class="solo" id="saNodes">☊ Lunar nodes</button></div>
 <div id="saList"><span class="mu">Loading star data…</span></div><p id="saErr" class="note" hidden></p>
-<p class="note"><b>How to read this map:</b> each star is drawn at the spot on Earth where it is straight overhead right now, the same way the ☀ and ☾ show where the sun and moon are overhead. As time runs, the whole star pattern sweeps west once every sidereal day (23 h 56 m 4 s), turning around the poles; Polaris stays within about 0.7° of the North Pole. From the ground, the same stars appear to circle Polaris instead (see "Sky from the ground").</p>
-<p class="note"><b>Ecliptic:</b> the brown line is the sun's yearly path; the ☀ always sits on it. Above the line: the 12 tropical zodiac signs, equal 30° slices counted from the March equinox point. Below it: the 13 IAU constellations the line actually runs through (including Ophiuchus), with their official boundaries, which are unequal in size. Precession has shifted the signs about one constellation (roughly a month of the sun's travel) from the star patterns they are named after. This is reference only: positions, not horoscopes or predictions.</p>
-<p class="note"><b>Lunar nodes:</b> the nodes are where the Moon's path (dashed line, tilted 5.1° to the ecliptic) crosses the ecliptic. ☊ is the north (ascending) node, ☋ the south (descending) node. Eclipses happen only when the sun and moon are near a node. They drift backward (westward) through the zodiac once every 18.6 years. Markers show the mean node; the true node wobbles up to about 1.7° around it.</p>
+<p class="note"><b>How to read this map:</b> each star is drawn at the spot on Earth where it is straight overhead right now, the same way the ☀ and ☾ show where the sun and moon are overhead. As time runs, the whole star pattern sweeps west once every sidereal day (23 h 56 m 4 s), turning around the poles; Polaris stays about 0.6° from the North Pole. From the ground, the same stars appear to circle Polaris instead (see "Sky from the ground").</p>
+<p class="note"><b>Ecliptic:</b> the brown line is the sun's yearly path; the ☀ always sits on it. On its north side: the 12 tropical zodiac signs, equal 30° slices counted from the March equinox point. On its south side (colored band): the 13 IAU constellations the line actually runs through (including Ophiuchus), with their official boundaries, which are unequal in size. Precession has shifted the signs about one constellation (roughly a month of the sun's travel) from the star patterns they are named after. This is reference only: positions, not horoscopes or predictions.</p>
+<p class="note"><b>Lunar nodes:</b> the nodes are where the Moon's path (dashed line: its average path, tilted 5.1° to the ecliptic) crosses the ecliptic. ☊ is the north (ascending) node, ☋ the south (descending) node. Eclipses happen only when the sun and moon are near a node. They drift backward (westward) through the zodiac once every 18.6 years. Markers show the mean node; the true node wobbles up to about 2° around it.</p>
 <p class="note">Star data: d3-celestial (Olaf Frohn, BSD license; HYG database). Constellation boundaries: IAU (Delporte 1930) via astronomy-engine. Positions precessed from J2000 to the map date (IAU 1976). Stars brighter than magnitude 4 shown.</p>`;
     host.appendChild(d);
     d.addEventListener('toggle',()=>{SA.open=d.open;SA.lastUI=0;if(d.open)load()});
