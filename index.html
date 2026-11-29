@@ -1924,7 +1924,7 @@ registerPlugin({name:'sats',
   function render(){
     const cv2=GV.cv;if(!cv2||!GV.cw)return;
     const t0=performance.now(),c=GV.cx,o=observer(),D=compute(st.t,o),P=projector(),w=GV.cw,h=GV.ch;
-    GV.D=D;GV.proj=P;GV.drawn=[];
+    GV.D=D;GV.proj=P;GV.drawn=[];const LQ=[],q=(pri,...a)=>LQ.push([pri,a]); // labels placed last, most important first, no overlaps
     c.setTransform(GV.dpr,0,0,GV.dpr,0,0);c.clearRect(0,0,w,h);
     const sa=D.sun.alt,sky=skyColor(sa),night=sa<-6,txt=night?'#e9eef8':'#10213a',halo=night?'rgba(5,8,20,.85)':'rgba(255,255,255,.9)';
     const f=clamp((-6-sa)/12,0,1),lim=lerp(0.5,5.0,f); // star fade 0 at −6°, full at −18°; limiting magnitude
@@ -1962,12 +1962,12 @@ registerPlugin({name:'sats',
       // labels for the two lines at their highest visible point
       const top=(pts)=>pts.reduce((b,p)=>p[0]>b[0]?p:b,[-99,0]);
       const te=top(eqPts),tc=top(ecPts);
-      if(te[0]>3){const [x,y]=P.f(te[0],te[1]);label(c,'celestial equator',x,y-9,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
-      if(tc[0]>3){const [x,y]=P.f(tc[0],tc[1]);label(c,'ecliptic',x,y+10,night?'#ffd27a':'#7a5200',halo,11,'center')}
+      if(te[0]>3){const [x,y]=P.f(te[0],te[1]);q(4,c,'celestial equator',x,y-9,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+      if(tc[0]>3){const [x,y]=P.f(tc[0],tc[1]);q(4,c,'ecliptic',x,y+10,night?'#ffd27a':'#7a5200',halo,11,'center')}
       // north celestial pole
       const np=vecAltAz(D.H,0,0,1);if(np.alt>0){const [x,y]=P.f(np.alt,np.az);c.strokeStyle=night?'#9fd0ff':'#1e4f8f';c.lineWidth=1.3;c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();
-        label(c,'N pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
-      const sp=vecAltAz(D.H,0,0,-1);if(sp.alt>0){const [x,y]=P.f(sp.alt,sp.az);c.strokeStyle=night?'#9fd0ff':'#1e4f8f';c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();label(c,'S pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+        q(3,c,'N pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+      const sp=vecAltAz(D.H,0,0,-1);if(sp.alt>0){const [x,y]=P.f(sp.alt,sp.az);c.strokeStyle=night?'#9fd0ff':'#1e4f8f';c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();q(3,c,'S pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
       c.restore();
     }
     // stars and constellations
@@ -1985,10 +1985,10 @@ registerPlugin({name:'sats',
         if(m<3.5)GV.drawn.push({x:S.x[i],y:S.y[i],kind:'star',i,name:GV.names.get(i)||'',alt:S.alt[i],az:S.az[i],mag:m});}
       c.globalAlpha=1;
       if(GV.lines&&f>0.3){for(const k of GV.cons){const r=vecAltAz(D.M,k.v[0],k.v[1],k.v[2]);if(r.alt<4)continue;const [x,y]=P.f(r.alt,r.az);
-        label(c,k.n,x,y,`rgba(170,195,240,${Math.min(1,f)})`,'rgba(5,8,20,.7)',small?11:12,'center');GV.drawn.push({x,y,kind:'con',name:k.n,alt:r.alt,az:r.az})}}
+        q(5,c,k.n,x,y,`rgba(170,195,240,${Math.min(1,f)})`,'rgba(5,8,20,.7)',small?11:12,'center');GV.drawn.push({x,y,kind:'con',name:k.n,alt:r.alt,az:r.az})}}
       const nameLim=small?1.6:2.2;
       for(const [i,nm] of GV.names){const m=S.raw[i][2];if(S.alt[i]<2||m>Math.min(lim,nameLim)&&nm!=='Polaris')continue;if(m>lim)continue;
-        label(c,nm,S.x[i]+5,S.y[i]-6,`rgba(255,244,214,${f})`,'rgba(5,8,20,.8)',12)}
+        q(2+m/10,c,nm,S.x[i]+5,S.y[i]-6,`rgba(255,244,214,${f})`,'rgba(5,8,20,.8)',12)}
       c.restore();
     }
     // planets
@@ -1996,7 +1996,7 @@ registerPlugin({name:'sats',
     if(D.pl)for(const b of D.pl){if(b.alt<altMin)continue;const [x,y]=P.f(b.alt,b.az),below=b.alt<0;
       const vis=below?0.35:(b.mag<lim+1.5||b.mag<-3.5)?1:0.45,r=clamp(3.4-0.5*b.mag,2.2,5)*(small?1:1.2);
       c.globalAlpha=vis;c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=b.col;c.fill();c.lineWidth=1;c.strokeStyle='rgba(0,0,0,.6)';c.stroke();
-      label(c,b.name,x+r+3,y,night?'#ffe9b0':'#3b2a00',halo,12);c.globalAlpha=1;
+      q(1,c,b.name,x+r+3,y,night?'#ffe9b0':'#3b2a00',halo,12);c.globalAlpha=1;
       GV.drawn.push({x,y,kind:'planet',name:b.name,alt:b.alt,az:b.az,mag:b.mag})}
     c.restore();
     // moon
@@ -2004,7 +2004,7 @@ registerPlugin({name:'sats',
     if(D.moon&&D.moon.alt>=altMin){
       const [mx,my]=P.f(D.moon.alt,D.moon.az),ang=limbAngle(D,P);
       c.save();allClip();phaseDisk(c,mx,my,big,D.moon.frac,ang,D.moon.alt>=0?1:0.4);c.restore();
-      label(c,`Moon ${Math.round(D.moon.frac*100)}%`,mx+big+4,my+1,txt,halo,12);
+      q(0,c,`Moon ${Math.round(D.moon.frac*100)}%`,mx+big+4,my+1,txt,halo,12);
       GV.drawn.push({x:mx,y:my,kind:'moon',name:'Moon',alt:D.moon.alt,az:D.moon.az});
     }
     // sun, dimmed by twilight band when below the horizon
@@ -2012,7 +2012,7 @@ registerPlugin({name:'sats',
       c.save();allClip();c.globalAlpha=dim;
       if(sa>-1){const g=c.createRadialGradient(x,y,0,x,y,big*3);g.addColorStop(0,'rgba(255,230,140,.9)');g.addColorStop(1,'rgba(255,230,140,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,big*3,0,7);c.fill()}
       c.beginPath();c.arc(x,y,big,0,7);c.fillStyle='#ffc93a';c.fill();c.strokeStyle='#8a5a00';c.lineWidth=1.2;c.stroke();c.restore();
-      label(c,sa<-0.833?'Sun (below horizon)':'Sun',x+big+4,y,sa<0?'#ffd98a':txt,halo,12);
+      q(0,c,sa<-0.833?'Sun (below horizon)':'Sun',x+big+4,y,sa<0?'#ffd98a':txt,halo,12);
       GV.drawn.push({x,y,kind:'sun',name:'Sun',alt:sa,az:D.sun.az});}
     // horizon line + cardinal points
     c.strokeStyle=night?'rgba(220,230,255,.6)':'rgba(30,40,60,.6)';c.lineWidth=1.4;
@@ -2020,15 +2020,22 @@ registerPlugin({name:'sats',
       const Ro=P.R*(90-altMin)/90;c.strokeStyle='rgba(120,130,150,.6)';c.lineWidth=1;c.beginPath();c.arc(P.cx,P.cy,Ro,0,7);c.stroke();
       for(const [nm,az] of [['N',0],['E',90],['S',180],['W',270]]){const r=Ro+11,a=az*D2R;label(c,nm,P.cx-r*Math.sin(a),P.cy-r*Math.cos(a),'#1d2430','rgba(255,255,255,.95)',13,'center')}
       for(let az=45;az<360;az+=90){const a=az*D2R,r=(P.R+Ro)/2;label(c,C16[az/22.5],P.cx-r*Math.sin(a),P.cy-r*Math.cos(a),'rgba(220,226,235,.8)','rgba(0,0,0,.4)',10,'center')}
-      label(c,'zenith',P.cx,P.cy+10,night?'rgba(220,230,255,.6)':'rgba(20,30,50,.55)','rgba(0,0,0,0)',10,'center');
+      q(6,c,'zenith',P.cx,P.cy+10,night?'rgba(220,230,255,.6)':'rgba(20,30,50,.55)','rgba(0,0,0,0)',10,'center');
       c.beginPath();c.arc(P.cx,P.cy,1.8,0,7);c.fillStyle=night?'rgba(220,230,255,.7)':'rgba(20,30,50,.6)';c.fill();
     }else{c.beginPath();c.moveTo(0,P.yH);c.lineTo(w,P.yH);c.stroke();
       for(let az=0;az<360;az+=45){const x=P.f(0,az)[0];c.strokeStyle='rgba(220,226,235,.6)';c.beginPath();c.moveTo(x,P.yH);c.lineTo(x,P.yH+5);c.stroke();
-        label(c,C16[az/22.5],x,P.bot+10,'#1d2430','rgba(255,255,255,.95)',az%90?11:13,'center')}
-      for(const a of [30,60]){const y=P.f(a,0)[1];label(c,a+'°',3,y-7,night?'rgba(220,230,255,.75)':'rgba(20,30,50,.7)',halo,10)}
+        for(const xx of x<1?[7,w-7]:[x])label(c,C16[az/22.5],xx,P.bot+10,'#1d2430','rgba(255,255,255,.95)',az%90?11:13,'center')}
+      for(const a of [30,60]){const y=P.f(a,0)[1];q(3.5,c,a+'°',3,y-7,night?'rgba(220,230,255,.75)':'rgba(20,30,50,.7)',halo,10)}
       label(c,'−18°',3,P.bot-7,'rgba(220,226,235,.75)','rgba(0,0,0,.5)',10);
     }
     c.restore();
+    // place queued labels: skip any that would overlap one already placed
+    LQ.sort((a,b)=>a[0]-b[0]);const boxes=[];
+    for(const [pri,a] of LQ){let [cc,txt,x,y,col,hl,sz=12,al='left']=a;cc.font=`600 ${sz}px system-ui,sans-serif`;const tw=cc.measureText(txt).width;
+      x=al==='center'?clamp(x,tw/2+2,w-tw/2-2):Math.min(x,w-tw-2);a[2]=x; // keep labels inside the canvas
+      // sun, moon and planets may also try just above or below their first spot
+      for(const dy of pri<2?[0,-sz-2,sz+2]:[0]){const x0=al==='center'?x-tw/2:x,bx=[x0-2,y+dy-sz/2-1,x0+tw+2,y+dy+sz/2+1];
+        if(boxes.some(b=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1]))continue;boxes.push(bx);a[3]=y+dy;label(...a);break}}
     // selected object ring
     if(GV.sel){const s=GV.drawn.find(d=>d.kind===GV.sel.kind&&d.name===GV.sel.name&&(d.kind!=='star'||d.i===GV.sel.i));
       if(s){c.strokeStyle='#ff5a5a';c.lineWidth=2;c.beginPath();c.arc(s.x,s.y,big+3,0,7);c.stroke();GV.sel=s}}
@@ -2050,11 +2057,11 @@ registerPlugin({name:'sats',
     const wrap=GV.wrap;if(!wrap)return;const cssW=Math.floor(wrap.clientWidth);if(!cssW)return;
     let w=cssW,h;
     if(GV.mode==='dome'){const s=Math.min(cssW,620,Math.max(300,Math.floor(window.innerHeight*0.8)));w=s;h=s}
-    else h=Math.round(clamp(cssW*0.5,190,380));
+    else h=Math.round(clamp(cssW*0.5,230,380));
     const dpr=Math.min(window.devicePixelRatio||1,3);
     if(w!==GV.cw||h!==GV.ch||dpr!==GV.dpr){GV.cw=w;GV.ch=h;GV.dpr=dpr;GV.cv.width=Math.round(w*dpr);GV.cv.height=Math.round(h*dpr);GV.cv.style.width=w+'px';GV.cv.style.height=h+'px';GV.key=''}
   }
-  function setMode(m){GV.mode=m;document.querySelectorAll('#gvMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('gvFace').hidden=m!=='pano';size();GV.key=''}
+  function setMode(m){GV.mode=m;document.querySelectorAll('#gvMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('gvFace').style.display=m==='pano'?'':'none';size();GV.key=''}
   function setPicking(v){GV.picking=v;$('gvPick').classList.toggle('on',v);$('gvPick').textContent=v?'Tap the map…':'📌 Pick on map'}
   function init(){
     const host=$('plugins');if(!host)return;
@@ -2072,7 +2079,7 @@ registerPlugin({name:'sats',
     const d=document.createElement('details');d.id='gvBox';
     d.innerHTML=`<summary>🔭 Sky from the ground</summary>
 <div class="gvtools"><div class="seg" id="gvMode"><button data-m="dome" class="on">Dome (look up)</button><button data-m="pano">Horizon</button></div>
-<div class="seg" id="gvFace" hidden><button data-f="0">N</button><button data-f="90">E</button><button data-f="180" class="on">S</button><button data-f="270">W</button></div></div>
+<div class="seg" id="gvFace" style="display:none"><button data-f="0">N</button><button data-f="90">E</button><button data-f="180" class="on">S</button><button data-f="270">W</button></div></div>
 <div class="gvtools"><label><input type="checkbox" id="gvLines" checked> Constellations</label><label><input type="checkbox" id="gvGrid" checked> Equator &amp; ecliptic</label><button class="solo" id="gvPick">📌 Pick on map</button></div>
 <p id="gvFrom"></p>
 <div id="gvBody"><div><div id="gvWrap"><canvas id="gvCv" aria-label="Sky as seen from the ground"></canvas></div><p id="gvSel">Tap a star, planet, the Sun or the Moon for details.</p></div><div id="gvRead"></div></div>
