@@ -968,7 +968,7 @@ cv.addEventListener('pointermove',e=>{if(e.pointerId!==MS.id)return;
 const mEnd=e=>{if(e.pointerId!==MS.id)return;MS.id=null;cv.style.cursor='';if(e.type==='pointerup'&&!MS.pan)vzTap(e.clientX,e.clientY);else vzFlush()};
 cv.addEventListener('pointerup',mEnd);cv.addEventListener('pointercancel',mEnd);
 cv.addEventListener('wheel',e=>{const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
-  if(VZ.z<=1&&dy>0&&!e.ctrlKey)return; // zooming out at 1x: let the page scroll
+  if(VZ.z<=1&&!e.ctrlKey)return; // at 1x a plain wheel scrolls the page; ctrl+wheel / trackpad pinch, double-click or + zooms
   e.preventDefault();vzAt(scrPt(e),VZ.z*Math.exp(-dy*(e.ctrlKey?0.01:0.002)))},{passive:false}); // ctrlKey = trackpad pinch
 // a refresh always opens at the top, unzoomed
 try{history.scrollRestoration='manual'}catch(_){}
@@ -1575,7 +1575,7 @@ registerPlugin({name:'sky',
 #skyBox .skyItem.on{border-color:#1d2430;box-shadow:inset 0 0 0 1px #1d2430}
 #skyBox .skyItem b{display:block;font-size:13px}#skyBox .skyItem span{display:block;color:var(--mute);font-size:12px}
 #skyBox .skyItem i{display:block;font-style:normal;font-size:12px}#skyBox .vis{color:#1e7d43}#skyBox .novis{color:#8a6d00}
-#skyBox .skyRow{font-size:12.5px;padding:2px 0;font-variant-numeric:tabular-nums}
+#skyBox .skyRow{font-size:13px;padding:2px 0;font-variant-numeric:tabular-nums}
 #skyNote{font-size:12px;color:var(--mute);margin:4px 0}`;
     document.head.appendChild(css);
     const d=document.createElement('details');d.id='skyBox';
@@ -2559,8 +2559,8 @@ registerPlugin({name:'sats',
     const css=document.createElement('style');css.textContent=`
 #ofBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
 #ofBox .oft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#ofBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-weight:600}#ofBox input{width:18px;height:18px}
-.ofleg{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;color:var(--mute);margin:4px 0;font-variant-numeric:tabular-nums}.ofleg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.25)}
-#ofNote{font-size:11.5px;color:var(--mute);margin:4px 0 2px}
+.ofleg{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px;color:var(--mute);margin:4px 0;font-variant-numeric:tabular-nums}.ofleg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.25)}
+#ofNote{font-size:13px;color:var(--mute);margin:4px 0 2px}
 #ofPt{background:#eaf2fb;border-color:#8fb3dd}#ofPt .x{float:right;margin:-2px -4px 0 6px;padding:2px 8px}
 @media (min-width:1100px) and (min-aspect-ratio:5/4){#ofBox{margin:4px 0;padding:2px 10px}}`;
     document.head.appendChild(css);
@@ -2710,8 +2710,8 @@ registerPlugin({name:'sats',
     c.font=`600 ${fs}px system-ui`;const w=c.measureText(t).width,x0=align==='left'?x:align==='right'?x-w:x-w/2,b=[x0-2,y-fs/2-2,x0+w+2,y+fs/2+2];
     if(boxes){for(const q of boxes)if(b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])return false;boxes.push(b)}
     c.textAlign=align||'center';c.textBaseline='middle';
-    if(typeof haloText==='function')haloText(c,t,x,y,ink,Math.max(3,fs/4));
-    else{c.lineJoin='round';c.lineWidth=Math.max(3,fs/4);c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(t,x,y);c.fillStyle=ink;c.fillText(t,x,y)}
+    if(typeof haloText==='function')haloText(c,t,x,y,ink,Math.max(3/(typeof VZ!=='undefined'?VZ.z:1),fs/4));
+    else{c.lineJoin='round';c.lineWidth=Math.max(3/(typeof VZ!=='undefined'?VZ.z:1),fs/4);c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(t,x,y);c.fillStyle=ink;c.fillText(t,x,y)}
     return true;
   }
   const fitLike=()=>st.proj==='fit'||st.proj==='dist';
