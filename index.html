@@ -238,6 +238,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <h2>The cycles behind the animation</h2>
   <table>
     <tr><td>Flight paths</td><td>Purple lines are the shortest routes over Earth's surface (great circles) between major hub airports. That's why they curve on a flat map, for example Denver → London arcing up over Greenland. Real flights shift these routes for jet-stream winds and airspace. This is a reference network, not live flight tracking.</td></tr>
+    <tr><td>Lines</td><td>☀ Terminator (solid orange) is where the Sun is rising or setting: its center 0.833° below the horizon, the same sunrise/sunset definition as Light &amp; moon times. Twilight lines (faint) mark the Sun 6° (civil), 12° (nautical) and 18° (astro) below the horizon. The dashed ☾ line is where the Moon is rising or setting (same definition as the moonrise/moonset times). On Flat-Earth the Sun lines follow that model's spotlight.</td></tr>
     <tr><td>Trace</td><td>✦ Trace leaves a fading trail behind the ☀ and ☾ showing where each has been overhead: about the last day at real time or 1 day/s, and longer at faster speeds.</td></tr>
     <tr><td>1 day</td><td>Earth spins once. Seen from above the North Pole, it turns counterclockwise, so the ☀ and ☾ both sweep clockwise (westward) around the map.</td></tr>
     <tr><td>1 year</td><td>The Sun's overhead point drifts between the Tropic of Cancer (about 23.4°N, June solstice) and the Tropic of Capricorn (about 23.4°S, December solstice), crossing the equator at the equinoxes. The day/night edge tilts the same way, which is why the poles get round-the-clock day or night.</td></tr>
@@ -1029,7 +1030,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
   function ringLine(c,lat,lon,rad){
     const fitLike=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5,segs=[];let seg=null,px=null,py=null;
     const pt=b=>{const [la,lo]=dest(lat,lon,b,rad);return fitLike&&la<-60?null:proj(la,lo)};
-    // adaptive: split a step until its chord midpoint is within 0.01 px of the projected curve (stretched or squeezed map areas)
+    // adaptive: split a step until its chord midpoint is within 0.003 px of the projected curve (stretched or squeezed map areas)
     const sub=(b0,p0,b1,p1,d)=>{const bm=(b0+b1)/2,pm=pt(bm);if(!pm)return;
       if(d<14&&Math.hypot(pm[0]-(p0[0]+p1[0])/2,pm[1]-(p0[1]+p1[1])/2)>0.003){sub(b0,p0,bm,pm,d+1);seg.push(pm[0],pm[1]);sub(bm,pm,b1,p1,d+1)}};
     let pb=null,pp=null;
