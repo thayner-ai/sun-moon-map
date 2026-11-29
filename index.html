@@ -1650,6 +1650,165 @@ registerPlugin({name:'sats',
 })();
 
 }
+{/* plugin 40-world.js */
+// Plugin "world": Light around the world. Day / twilight / night, sun altitude, local time and the next
+// sunrise or sunset for a fixed set of places, at whatever time the map shows (live, a picked date, or playback),
+// plus "Light at a point": tap the map to get the same readout for any spot.
+// Uses the app's own sunAlt() (same sun position as the shading) and crossing() (same −0.833° rise/set as 📍 My location).
+(function(){
+  // Places. Coordinates: GeoNames gazetteer (geonames.org, via the cities.json npm package, Nov 2026 build) for the towns and cities;
+  // McMurdo Station from the NSF Office of Polar Programs station page (77°50.89′S 166°40.11′E, nsf.gov/geo/opp/ail/mcmurdo-station);
+  // the Amundsen–Scott station sits at the geographic South Pole (90°S, longitude has no meaning there).
+  // Time zones are IANA tz database zone names (Utqiaġvik keeps Alaska time; Longyearbyen and South Pole are the tz database's own zones).
+  const CITIES=[
+    ['Longmont, CO',40.16721,-105.10193,'America/Denver'],
+    ['Honolulu',21.30694,-157.85833,'Pacific/Honolulu'],
+    ['Anchorage',61.21806,-149.90028,'America/Anchorage'],
+    ['Utqiaġvik',71.29058,-156.78872,'America/Anchorage'],
+    ['Mexico City',19.42847,-99.12766,'America/Mexico_City'],
+    ['New York',40.71427,-74.00597,'America/New_York'],
+    ['Bogotá',4.60971,-74.08175,'America/Bogota'],
+    ['São Paulo',-23.5475,-46.63611,'America/Sao_Paulo'],
+    ['Reykjavík',64.13548,-21.89541,'Atlantic/Reykjavik'],
+    ['London',51.50853,-0.12574,'Europe/London'],
+    ['Longyearbyen',78.22334,15.64689,'Arctic/Longyearbyen'],
+    ['Lagos',6.45407,3.39467,'Africa/Lagos'],
+    ['Cairo',30.06263,31.24967,'Africa/Cairo'],
+    ['Nairobi',-1.28333,36.81667,'Africa/Nairobi'],
+    ['Moscow',55.75204,37.61781,'Europe/Moscow'],
+    ['Dubai',25.07725,55.30927,'Asia/Dubai'],
+    ['Delhi',28.65195,77.23149,'Asia/Kolkata'],
+    ['Singapore',1.28967,103.85007,'Asia/Singapore'],
+    ['Beijing',39.9075,116.39723,'Asia/Shanghai'],
+    ['Tokyo',35.6895,139.69171,'Asia/Tokyo'],
+    ['Sydney',-33.86785,151.20732,'Australia/Sydney'],
+    ['Auckland',-36.84853,174.76349,'Pacific/Auckland'],
+    ['McMurdo Station',-77.84817,166.66850,'Antarctica/McMurdo'],
+    ['South Pole',-90,0,'Antarctica/South_Pole'],
+  ].map(([name,lat,lon,tz])=>({name,lat,lon,tz})).sort((a,b)=>a.lon-b.lon);
+  const H0=-0.833; // sunrise/sunset: sun's upper edge on a sea-level horizon, refraction included
+  // Light states. Colors are the map shading's own colors (shade(): rgb 120−77f, 140−82f, 180−95f with f = −alt/18),
+  // taken at the middle of each twilight band; day and night match the legend swatches.
+  const STATES=[
+    {min:H0,name:'Day',short:'Day',col:'#fff4d6',edge:'#e9c66b'},
+    {min:-6,name:'Civil twilight',short:'Civil',col:'#6b7ea4',edge:'#6b7ea4'},
+    {min:-12,name:'Nautical twilight',short:'Nautical',col:'#526384',edge:'#526384'},
+    {min:-18,name:'Astronomical twilight',short:'Astro.',col:'#384865',edge:'#384865'},
+    {min:-Infinity,name:'Night',short:'Night',col:'#2b3a55',edge:'#2b3a55'}];
+  const stateOf=alt=>STATES.find(s=>alt>=s.min);
+  const WP={open:false,dots:false,pointOn:false,pt:null,lastUI:0,ev:new Map()};
+  const fmts={};
+  function fmt(tz,opt){const k=tz+'|'+JSON.stringify(opt);if(!fmts[k]){try{fmts[k]=new Intl.DateTimeFormat(undefined,Object.assign({timeZone:tz},opt))}catch(e){fmts[k]=new Intl.DateTimeFormat(undefined,Object.assign({timeZone:'UTC'},opt))}}return fmts[k]}
+  const dayKey=(t,tz)=>fmt(tz,{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+  const dur=ms=>{const m=Math.round(ms/60e3),h=Math.floor(m/60);return h?`${h} h ${m%60} m`:`${m} m`};
+  // Next sunrise (if the sun is down) or sunset (if up), from the app's crossing() search (36 h window).
+  // No crossing in that window = the sun stays up (or down) all day: polar day or polar night.
+  function nextEvent(t,lat,lon,alt,key){
+    const up=alt>=H0;let c=key&&WP.ev.get(key);
+    if(!c||c.up!==up||t<c.t0||t-c.t0>5*60e3||(c.at!=null&&t>=c.at)){c={t0:t,up,at:crossing(t,lat,lon,up?-1:1,H0)};if(key)WP.ev.set(key,c)}
+    return c;
+  }
+  function look(t,lat,lon,key){
+    const alt=sunAlt(t,lat,lon),s=stateOf(alt),ev=nextEvent(t,lat,lon,alt,key);
+    return {alt,state:s.name,s,up:alt>=H0,next:ev.at,allDay:ev.at==null};
+  }
+  function nextText(r,t,tz){
+    if(r.allDay)return r.up?'☀ Sun up all day':'Sun down all day';
+    const d=new Date(r.next),tm=fmt(tz,{hour:'numeric',minute:'2-digit'}).format(d),other=dayKey(r.next,tz)!==dayKey(t,tz)?fmt(tz,{weekday:'short'}).format(d)+' ':'';
+    return `${r.up?'Sets':'Rises'} ${other}${tm} (in ${dur(r.next-t)})`;
+  }
+  const degTxt=a=>(a<0?'−':'')+Math.abs(a).toFixed(1)+'°';
+  const chip=s=>`<i class="wpdot" style="background:${s.col};border-color:${s.edge}"></i>`;
+  // --- UI ---
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#wpBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#wpBox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+#wpBox .wptools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:6px 0}
+#wpBox .wptools label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#wpBox .wptools input{width:18px;height:18px}
+.wpdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid;vertical-align:-1px;flex:0 0 auto}
+#wpWhen{color:var(--mute);font-size:12px;margin:2px 0 4px}
+.wprow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;column-gap:6px;padding:4px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;align-items:baseline}
+.wprow .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wprow .lt{text-align:right;white-space:nowrap}
+.wprow .d{grid-column:2/4;color:var(--mute);font-size:12px}.wprow .d b{color:var(--ink);font-weight:600}
+@media(min-width:700px){.wprow{grid-template-columns:14px minmax(110px,1.1fr) 92px minmax(0,2.4fr)}.wprow .lt{text-align:left}.wprow .d{grid-column:auto;font-size:12.5px}}
+#wpNote{font-size:11.5px;color:var(--mute);margin:6px 0 2px}
+#wpPt{background:#eaf6f5;border-color:#7cc3be}#wpPt .x{float:right;margin:-2px -4px 0 6px;padding:2px 8px}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#wpBox{margin:4px 0;padding:2px 10px}#wpBox summary{padding:2px 0}}`;
+    document.head.appendChild(css);
+    const d=document.createElement('details');d.id='wpBox';
+    d.innerHTML=`<summary>🌍 Light around the world</summary>
+<div class="wptools"><label><input type="checkbox" id="wpDots"> Dots on map</label><button class="solo" id="wpPtBtn">📍 Light at a point</button></div>
+<div id="wpWhen"></div><div id="wpList"></div>
+<p id="wpNote">Sorted west to east. Day means the top of the sun is above a sea-level horizon (−0.833°, the sunrise/sunset standard). Twilight: civil to −6°, nautical to −12°, astronomical to −18°. Local times use each place's time zone. Same sun position as the map; the shading's day edge is drawn at 0°, so a thin strip shaded as twilight can still read Day here.</p>`;
+    host.appendChild(d);
+    d.addEventListener('toggle',()=>{WP.open=d.open;WP.lastUI=0});
+    $('wpDots').onchange=e=>{WP.dots=e.target.checked};
+    $('wpPtBtn').onclick=()=>setPoint(!WP.pointOn);
+    // point readout sits just above the map, like the Measure box
+    const pb=document.createElement('div');pb.className='mbox';pb.id='wpPt';pb.hidden=true;
+    const me_=$('mebox');me_.parentNode.insertBefore(pb,me_.nextSibling);
+    // map taps: in point mode a tap reads that spot instead of pausing / opening the true-scale view; Measure keeps its own taps
+    const prevClick=cv.onclick;
+    cv.onclick=e=>{
+      if(WP.pointOn&&meas.on)setPoint(false);
+      if(!WP.pointOn)return prevClick(e);
+      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height);
+      if(!q)return;WP.pt={lat:q.lat,lon:q.lon};WP.lastUI=0;
+    };
+    const mb=$('meas'),prevMeas=mb.onclick;mb.onclick=e=>{prevMeas(e);if(meas.on&&WP.pointOn)setPoint(false)};
+  }
+  function setPoint(on){
+    WP.pointOn=on;$('wpPtBtn').classList.toggle('on',on);
+    if(on&&meas.on)$('meas').click(); // one tap tool at a time
+    if(!on)WP.pt=null;
+    const pb=$('wpPt');pb.hidden=!on;
+    if(on)pb.innerHTML='<button class="solo x" id="wpPtX" aria-label="Close">✕</button>📍 <b style="font-size:14px">Light at a point</b>: tap anywhere on the map.';
+    WP.lastUI=0;bindX();
+  }
+  function bindX(){const x=$('wpPtX');if(x)x.onclick=()=>setPoint(false)}
+  function ptHTML(t){
+    const {lat,lon}=WP.pt,r=look(t,lat,lon,'pt'),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+    return `<button class="solo x" id="wpPtX" aria-label="Close">✕</button>📍 <b style="font-size:14px">${fmtPt(lat,lon)}</b><br>`+
+      `${chip(r.s)} <b>${r.state}</b> · sun ${degTxt(r.alt)} ${r.alt<0?'below':'above'} the horizon<br>`+
+      `${nextText(r,t,tz)} <span style="color:var(--mute);font-size:12px">· your time zone (${tz.replace(/_/g,' ')}); tap again to move the point</span>`;
+  }
+  function render(t){
+    if(WP.pointOn&&WP.pt){const pb=$('wpPt'),h=ptHTML(t);if(pb._h!==h){pb._h=h;pb.innerHTML=h;bindX()}}
+    if(!WP.open)return;
+    $('wpWhen').textContent='Map time: '+new Date(t).toUTCString().replace(':00 GMT',' UTC').replace(/^\w+, /,'')+(st.live?' (live)':'');
+    let h='';
+    for(const c of CITIES){const r=look(t,c.lat,c.lon,c.name),d=new Date(t);
+      const lt=fmt(c.tz,{weekday:'short',hour:'numeric',minute:'2-digit'}).format(d);
+      h+=`<div class="wprow">${chip(r.s)}<span class="n">${c.name}</span><span class="lt">${lt}</span><span class="d"><b>${r.state}</b> · ${degTxt(r.alt)} · ${nextText(r,t,c.tz)}</span></div>`}
+    const L=$('wpList');if(L._h!==h){L._h=h;L.innerHTML=h}
+  }
+  function info(){
+    const now=performance.now();if(!WP.open&&!(WP.pointOn&&WP.pt))return;
+    if(now-WP.lastUI<250)return;WP.lastUI=now;render(st.t);
+  }
+  function draw(c){
+    const fitLike=st.proj==='fit'||st.proj==='dist';
+    if(WP.dots){
+      c.save();c.font='600 11px system-ui';c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
+      for(const k of CITIES){if(fitLike&&k.lat<-60)continue; // Best-fit / Distances maps stop at 60°S
+        const s=stateOf(sunAlt(st.t,k.lat,k.lon)),[x,y]=proj(k.lat,k.lon);if(!isFinite(x)||!isFinite(y))continue;
+        c.beginPath();c.arc(x,y,4.5,0,7);c.fillStyle=s.col;c.fill();c.strokeStyle=s.min===H0?'#1d2430':'#fff';c.lineWidth=1.5;c.stroke();
+        const lbl=k.name.replace(/,.*$/,'').replace(' Station','');c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.85)';c.strokeText(lbl,x+7,y);c.fillStyle='#1d2430';c.fillText(lbl,x+7,y)}
+      c.restore();
+    }
+    if(WP.pointOn&&WP.pt&&!(fitLike&&WP.pt.lat<-60)){const [x,y]=proj(WP.pt.lat,WP.pt.lon);
+      c.save();c.strokeStyle='#0b7a75';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.stroke();
+      c.beginPath();c.moveTo(x-13,y);c.lineTo(x-4,y);c.moveTo(x+4,y);c.lineTo(x+13,y);c.moveTo(x,y-13);c.lineTo(x,y-4);c.moveTo(x,y+4);c.lineTo(x,y+13);c.stroke();c.restore()}
+  }
+  registerPlugin({name:'world',init,draw,info});
+  // test hook: rows for any time (used by the accuracy check)
+  window.__world={CITIES,STATES,look:(t,lat,lon)=>look(t,lat,lon,null),
+    rows:t=>CITIES.map(c=>Object.assign({name:c.name,lat:c.lat,lon:c.lon,tz:c.tz},look(t,c.lat,c.lon,null)))};
+})();
+
+}
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
 setup();requestAnimationFrame(frame);
 </script>
