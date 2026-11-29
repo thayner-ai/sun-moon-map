@@ -857,7 +857,7 @@ function drawBase(p,relief){
 }
 // coming paths of the ☀ and ☾ (dotted): span scales with speed. The flat map and the 🌐 Globe texture
 function drawTrails(){
-  const span=Math.min(Math.max(st.speed*6*1000,86400000),365.25*86400000),sf=st.frame==='sun'||GL.sunFrame; // GL.sunFrame: Sun fixed, during the globe texture pass (which runs Earth fixed)
+  const span=Math.min(Math.max(st.speed*6*1000,86400000),365.25*86400000),sf=st.frame==='sun'; // the 🌐 Globe texture pass runs Earth fixed, so it keeps the Earth-fixed span (at most 1 day): longer paths would wrap the globe in bands
   trail(q=>[q.sun.lat,q.sun.lon],sf?Math.max(span,30*86400000):Math.min(span,86400000),120,'#c27d00');
   trail(q=>[q.moon.lat,q.moon.lon],sf?Math.min(Math.max(span,29.53*86400000),29.53*86400000):Math.min(span,86400000),120,'#3d4d66');
 }
@@ -3272,8 +3272,8 @@ for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e
 //  * Taps run the map's own tap handlers (📏 Measure, 📍 Light at a point, 🌊 Depth, 🔭 point pick, true-scale view, pause): GTAP feeds unproj().
 //  * ⧉ Compare: the flat view picked in View next to the globe; a tap on either marks the spot on both (GL.hl); routes are the shared fly/trip/meas state.
 const GL=(()=>{
-  const G={mode:'off',sunFrame:false,T:null,boot:null,err:'',lat0:30,lon0:-105,dlon:0,dist:4.3,hl:null,rpx:180,cw:1,ch:1,dpr:1,
-    TW:4096,OW:2048,SW:512,SH:256,bKey:'',bT:-1e9,oT:-1e9,oTT:null,sT:null,rKey:'',bKeyB:'',ft:[],mm:{a:null,e:null,t:0,w:0},spr:{}};
+  const G={mode:'off',T:null,boot:null,err:'',lat0:30,lon0:-105,dlon:0,dist:4.3,hl:null,rpx:180,cw:1,ch:1,dpr:1,
+    TW:4096,OW:2048,SW:512,SH:256,bKey:'',bT:-1e9,oT:-1e9,sW:-1e9,oTT:null,sT:null,rKey:'',bKeyB:'',ft:[],mm:{a:null,e:null,t:0,w:0},spr:{}};
   const FOV=30,DMIN=1.15,DMAX=10,DDEF=4.3;
   const stage=document.querySelector('.stage');
   const wrap=document.createElement('div');wrap.id='glWrap';wrap.hidden=true;
@@ -3281,14 +3281,14 @@ const GL=(()=>{
   stage.insertBefore(wrap,cv);
   const gc=$('glc'),msg=t=>{$('glMsg').textContent=t};
   const mk2=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-  const CB=mk2(G.TW,G.TW/2),XB=CB.getContext('2d'),CO=mk2(G.OW,G.OW/2),XO=CO.getContext('2d');
+  let CB,XB,CO,XO; // texture canvases (32 MB + 8 MB): made on first open, in boot()
   const gS=eqGrid(G.SW,G.SH),CS=mk2(G.SW,G.SH);gS.x=CS.getContext('2d');
   // run map drawing code on an equirectangular canvas g (tw px wide): the Flat rectangle view, Earth fixed, 1:1 zoom, in its own 1000 × 500 units
   function globeEq(g,tw,fn){
     const sv=[ctx,W,H,st.proj,st.frame,ROT,VZ.z,VZ.x,VZ.y,TXS];
-    G.sunFrame=st.frame==='sun';ctx=g;W=1000;H=500;st.proj='flat';st.frame='earth';ROT=0;VZ.z=1;VZ.x=VZ.y=0;TXS=1000/(2*Math.PI*Math.max(60,G.rpx)); // TXS: units per CSS px at the globe's center
+    ctx=g;W=1000;H=500;st.proj='flat';st.frame='earth';ROT=0;VZ.z=1;VZ.x=VZ.y=0;TXS=1000/(2*Math.PI*Math.max(60,G.rpx)); // TXS: units per CSS px at the globe's center
     const k=tw/1000;g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);
-    try{fn()}catch(e){console.error('globe texture',e)}finally{[ctx,W,H,st.proj,st.frame,ROT,VZ.z,VZ.x,VZ.y,TXS]=sv;G.sunFrame=false}
+    try{fn()}catch(e){console.error('globe texture',e)}finally{[ctx,W,H,st.proj,st.frame,ROT,VZ.z,VZ.x,VZ.y,TXS]=sv}
   }
   const withCtx=(g,fn)=>{const a=ctx,z=VZ.z;ctx=g;VZ.z=1;try{fn()}finally{ctx=a;VZ.z=z}};
   let RLF=null;
@@ -3306,10 +3306,11 @@ const GL=(()=>{
     G.boot=(async()=>{
       msg('Loading the globe…');
       T=G.T=await import('./lib/three.module.min.js');
+      if(!CB){CB=mk2(G.TW,G.TW/2);XB=CB.getContext('2d');CO=mk2(G.OW,G.OW/2);XO=CO.getContext('2d')}
       R3=new T.WebGLRenderer({canvas:gc,antialias:true,alpha:true,powerPreference:'high-performance'});R3.setClearColor(0,0);
       SC=new T.Scene();CAM=new T.PerspectiveCamera(FOV,1,0.01,50);
       const tx=(c,mip)=>{const t=new T.CanvasTexture(c);t.premultiplyAlpha=true;t.generateMipmaps=mip;t.minFilter=mip?T.LinearMipmapLinearFilter:T.LinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(8,R3.capabilities.getMaxAnisotropy());return t};
-      texB=tx(CB,true);texS=tx(CS,false);texO=tx(CO,true);
+      texB=tx(CB,true);texS=tx(CS,false);texO=tx(CO,false); // line layers: no mipmaps (shown near 1:1; saves a 2048 × 1024 mip build per upload)
       MAT=new T.ShaderMaterial({uniforms:{tB:{value:texB},tS:{value:texS},tO:{value:texO},cam:{value:new T.Vector3(0,0,5)}},
         vertexShader:'varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
         // base, then the shading, then the line layers, each source-over with premultiplied alpha (canvas compositing); a 10% limb darkening gives the 3D cue
@@ -3397,7 +3398,8 @@ const GL=(()=>{
     if(bk!==G.bKey&&(t0-G.bT>1000||bk[0]!==G.bKey[0])){G.bKey=bk;G.bT=t0;globeEq(XB,G.TW,()=>drawBase(p,relief));texB.needsUpdate=true}
     // day/night: the map's shade() on the globe's own grid (0.7° cells), every frame the time moves by 20 s or more (the edge moves 0.08° in 20 s:
     // under a cell, so at real time the 131,000-cell pass runs every 20 s instead of every frame while you turn the globe)
-    if(G.sT===null||Math.abs(st.t-G.sT)>=20e3){G.sT=st.t;shade(p,gS,false,true);texS.needsUpdate=true}
+    // and at most 10 times a second while time runs fast
+    if(G.sT===null||(Math.abs(st.t-G.sT)>=20e3&&t0-G.sW>=100)){G.sT=st.t;G.sW=t0;shade(p,gS,false,true);texS.needsUpdate=true}
     // line layers: up to 10 times a second while time moves, twice a second when paused (picks up layer switches)
     if((st.t!==G.oTT&&t0-G.oT>=100)||t0-G.oT>=500){G.oT=t0;G.oTT=st.t;
       globeEq(XO,G.OW,()=>{drawTrails();drawTrace(p);for(const pl of PLUGINS){if(pl.name==='world')continue;try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}});texO.needsUpdate=true}
@@ -3448,7 +3450,7 @@ const GL=(()=>{
     shadeAt:(lat,lon)=>{const i=Math.min(G.SW-1,Math.floor((wrap180(lon)+180)/360*G.SW)),j=Math.min(G.SH-1,Math.floor((90-lat)/180*G.SH)),o=(j*G.SW+i)*4,d=gS.img.data;return [d[o],d[o+1],d[o+2],d[o+3]]},
     tubes:()=>ROUTES3?ROUTES3.children.map(m=>({key:m.userData.key,r:m.geometry.parameters.radius,pts:[...Array(101)].map((_,i)=>LL(m.userData.cu.getPoint(i/100))),verts:m.geometry.attributes.position.array})):[],
     frameMs:()=>{const a=G.ft.slice().sort((x,y)=>x-y);return a.length?{n:a.length,median:a[a.length>>1],p95:a[Math.floor(a.length*.95)]}:null}};
-  return {get mode(){return G.mode},get sunFrame(){return G.sunFrame},render,mapMark};
+  return {get mode(){return G.mode},render,mapMark};
 })();
 function sizeAll(){sizeMap();hiDPI(tl,tc,900,70,true);const pi=$('phaseIcon');hiDPI(pi,pi.getContext('2d'),40,40);if(!$('inset').hidden&&ins.sel)drawInset()}
 addEventListener('resize',sizeAll);addEventListener('orientationchange',sizeAll);
