@@ -2845,9 +2845,9 @@ registerPlugin({name:'sats',
 //   Moon looks flat-lit like the real one and the terminator darkens smoothly.
 // Earthshine: Earth seen from the Moon has phase angle ≈ 180° − i, so it is nearly full when the Moon is a thin crescent
 //   and nearly new when the Moon is full. Earthlight on the Moon at full Earth is ~0.01% (1/10,000) of direct sunlight
-//   (Glenar et al. 2019, Icarus 321, 841). Drawn with Earth's Lambert phase function, stretched about 600× for the screen
-//   (the eye adapts to it; a true 1/10,000 would be black on any display), so the ratio between dates is right, not the
-//   absolute contrast.
+//   (Glenar et al. 2019, Icarus 321, 841). Drawn with Earth's Lambert phase function, stretched about 300× for the screen
+//   (the eye adapts to it; a true 1/10,000 would be black on any display) and compressed with a 0.6 power so thin-crescent
+//   earthshine and near-full (none) both read on screen: brighter at crescent, fading toward full, but not to true ratio.
 (function(){
   const A=()=>window.Astronomy;
   const DEF={lat:40.17,lon:-105.10,src:'Longmont, CO (default)'};
