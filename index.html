@@ -528,17 +528,17 @@ function drawFlights(){
   ctx.restore();
 }
 // --- measured lengths: recorded flights on flightpaths.com (lengths only; no tracks are drawn) ---
-// lo/hi = recorded range, med = median of the listed recordings, gc = source's shortest distance, all miles; keyed from-to in flight direction.
+// lo/hi = recorded range, med = median of the listed recordings (omitted where the page lists no individual flights), gc = source's shortest distance, all miles; keyed from-to in flight direction.
 const TRACKS={
   'LAX-SYD':{gc:7494,lo:7551,hi:7795,med:7665,when:'Sep–Oct 2026'},
   'SYD-LAX':{gc:7494,lo:7545,hi:7870,med:7677,when:'Sep–Oct 2026'},
   'SFO-SYD':{gc:7424,lo:7511,hi:7796,med:7670.5,when:'Jul–Oct 2026'},
   'LAX-BNE':{gc:7168,lo:7234,hi:7360,med:7273,when:'Jan–Oct 2026'},
   'LAX-MEL':{gc:7927,lo:7968,hi:8349,when:'Aug–Nov 2026'},
-  'DFW-SYD':{gc:8580,lo:8665,hi:8775,when:'Oct–Nov 2026'},
+  'DFW-SYD':{gc:8580,lo:8665,hi:8775,med:8724,when:'Oct–Nov 2026'},
   'IAH-SYD':{gc:8597,lo:8783,hi:8984,when:'Jan–Nov 2026'},
-  'HNL-SYD':{gc:5077,lo:5175,hi:5290,when:'Apr 2026'},
-  'SYD-SFO':{gc:7424,lo:7498,hi:7759,when:'Feb–Mar 2026'},
+  'HNL-SYD':{gc:5077,lo:5175,hi:5290,med:5230.5,when:'Apr 2026'},
+  'SYD-SFO':{gc:7424,lo:7498,hi:7759,med:7611,when:'Feb–Mar 2026'},
   'SYD-DFW':{gc:8580,lo:8695,hi:8919,when:'Aug–Oct 2026'}};
 // Trip planner legs are keyed from→to in the trip's direction, so trip home picks the eastbound entry (e.g. SYD-LAX).
 const trkKeys=rs=>rs.flatMap(r=>{const [a,b]=r.split('-');return [r,b+'-'+a]}).filter(k=>TRACKS[k]);
@@ -546,7 +546,7 @@ const pct=(m,g)=>(m/g-1)*100,mi0=m=>Math.round(m).toLocaleString();
 function trkHTML(k){const T=TRACKS[k],[a,b]=k.split('-');
   const rng=`recorded ${mi0(T.lo)}–${mi0(T.hi)} mi (+${pct(T.lo,T.gc).toFixed(1)}% to +${pct(T.hi,T.gc).toFixed(1)}%), ${T.when}`;
   return `<p><b>${a} → ${b}</b><br>${T.med?`Typical <b>${mi0(T.med)} mi</b>, +${Math.round(pct(T.med,T.gc))}% vs shortest ${mi0(T.gc)} mi · `:`Shortest ${mi0(T.gc)} mi · `}${rng}</p>`}
-const TRK_NOTE='<small>Measured lengths of recorded flights (source: flightpaths.com, dates shown). Real tracks bend with winds, so they usually run 1–5% longer than the shortest route drawn.</small>';
+const TRK_NOTE='<small>Measured lengths of recent recorded flights (source: flightpaths.com, dates shown). Real tracks bend with winds, so they run about 1–5% longer than the shortest route drawn.</small>';
 function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+TRK_NOTE:'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
