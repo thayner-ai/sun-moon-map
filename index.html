@@ -121,6 +121,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 <div class="mbox" id="mebox" hidden style="background:#eef4ff;border-color:#9db7e5"></div>
 <div class="stage">
   <canvas id="c" width="900" height="900" aria-label="Animated map of the subsolar and sublunar points"></canvas>
+  <p class="hint" id="rnote" hidden></p>
 </div>
 
 <div class="tripbox" id="tripbox" hidden>
@@ -164,6 +165,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
     <button data-p="fit" class="on" data-short="Best-fit">Best-fit distances</button>
     <button data-p="dist" data-short="Distances">Distances-only</button>
     <button data-p="flat" data-short="Rectangle">Flat rectangle</button>
+    <button data-p="route" data-short="Route true">Route · true distance</button>
   </div>
   <div class="seg" id="frame">
     <button data-f="earth" class="on" data-short="Earth">Earth fixed</button>
@@ -296,6 +298,43 @@ const st={t:Date.now(),speed:1,dir:1,playing:true,proj:'fit',frame:'earth',live:
 let W=900,H=900,R=430,CX=450,CY=450;
 const AZ=()=>st.proj!=='flat';
 const isFit=()=>st.proj==='fit'||st.proj==='dist';
+// --- Route true view: azimuthal equidistant map centered on the picked route's origin
+//     (or the start of a trip's longest leg). Every distance from the center is drawn at true scale.
+const isRoute=()=>st.proj==='route';
+const RC={key:'',lat:0,lon:0,s0:0,k0:1,alat:0,alon:0,code:'',land:null,legs:[]};
+function routePick(){ // legs [{a,b,A,B}] from the Trip planner (if a trip is picked) or the Flights layer
+  let legs=null;
+  if(trip.on&&trip.sel!==null&&trip.rs&&trip.rs[trip.sel])legs=trip.rs[trip.sel].legs.map(l=>({a:l[0],b:l[1],A:apPt(l[0]),B:apPt(l[1])}));
+  else if(fly.on&&fly.sel){const [a,b]=fly.sel.split('-');legs=[{a,b,A:{lat:HUBS[a][0],lon:HUBS[a][1]},B:{lat:HUBS[b][0],lon:HUBS[b][1]}}]}
+  if(!legs)return null;
+  let k=0;legs.forEach((l,i)=>{l.ang=gcAngle(l.A,l.B);if(l.ang>legs[k].ang)k=i});
+  return {legs,c:legs[k].a,C:legs[k].A,key:legs.map(l=>l.a+'-'+l.b).join(',')};
+}
+function rProj(lat,lon){const la=lat*D2R,dl=(lon-RC.lon)*D2R,cl=Math.cos(la),sl=Math.sin(la),cd=Math.cos(dl);
+  const c=Math.acos(Math.max(-1,Math.min(1,RC.s0*sl+RC.k0*cl*cd))),az=Math.atan2(Math.sin(dl)*cl,RC.k0*sl-RC.s0*cl*cd),r=c/Math.PI*R;
+  return [CX+r*Math.sin(az),CY-r*Math.cos(az)]}
+function rUnproj(x,y){const dx=x-CX,dy=CY-y,f=Math.hypot(dx,dy)/R;if(f>1)return null;const c=f*Math.PI,az=Math.atan2(dx,dy),sc=Math.sin(c),cc=Math.cos(c);
+  const la=Math.asin(Math.max(-1,Math.min(1,RC.s0*cc+RC.k0*sc*Math.cos(az)))),lo=RC.lon*D2R+Math.atan2(Math.sin(az)*sc*RC.k0,cc-RC.s0*Math.sin(la));
+  return {lat:la/D2R,lon:((lo/D2R)%360+540)%360-180}}
+function routeCenter(pk){ // set the projection center and cache projected land rings for it
+  RC.key=pk.key;RC.code=pk.c;RC.legs=pk.legs;RC.lat=pk.C.lat;RC.lon=pk.C.lon;RC.s0=Math.sin(RC.lat*D2R);RC.k0=Math.cos(RC.lat*D2R);
+  RC.alat=-RC.lat;RC.alon=RC.lon>0?RC.lon-180:RC.lon+180;RC.land=[];
+  for(const ring of LAND){const pts=[];
+    for(let i=0;i<ring.length;i+=2){
+      if(i){const lo0=ring[i-2],la0=ring[i-1],n=Math.ceil(Math.max(Math.abs(ring[i]-lo0),Math.abs(ring[i+1]-la0))/1.5); // densify long edges
+        for(let j=1;j<n;j++){const q=rProj(la0+(ring[i+1]-la0)*j/n,lo0+(ring[i]-lo0)*j/n);pts.push(q[0],q[1])}}
+      const q=rProj(ring[i+1],ring[i]);pts.push(q[0],q[1])}
+    RC.land.push({pts:Float32Array.from(pts),ant:pip(RC.alon,RC.alat,ring)})} // ring holding the antipode = land between its outline and the rim
+}
+function routeLenRatio(l){ // drawn length / true length, same formula as the Measure tool
+  let L=0,px=null,py=null;for(const [la,lo] of gcPath(l.A,l.B,200)){const [x,y]=proj(la,lo);if(px!==null)L+=Math.hypot(x-px,y-py);px=x;py=y}
+  return l.ang?L/(l.ang*R/Math.PI):1}
+function routeNote(){
+  const n=$('rnote');if(!isRoute()){if(!n.dataset.msg||routePick()){n.hidden=true;n.dataset.msg=''}return}
+  const others=RC.legs.filter(l=>l.a!==RC.code&&l.b!==RC.code).map(l=>{const r=routeLenRatio(l);return `${l.a} → ${l.b} drawn ${Math.abs(Math.round((r-1)*100))}% ${r>=1?'longer':'shorter'}`});
+  n.dataset.msg='';n.hidden=false;n.textContent=`True distance from ${RC.code}; other distances stretch toward the edge.`+(others.length?' '+others.join('; ')+'.':'');
+}
+function routeMsg(t){const n=$('rnote');n.textContent=t;n.hidden=false;n.dataset.msg='1'}
 // --- Flat-Earth model (what-if): disk = North-Pole azimuthal equidistant plane, distances straight across it,
 //     sun/moon = circling local spotlights. 69.09 mi per degree of latitude from the pole.
 const isFE=()=>st.proj==='fe';
@@ -348,6 +387,11 @@ function setup(){
   const gw=AZ()?300:400,gh=AZ()?300:200;
   SH.width=gw;SH.height=gh;const img=shx.createImageData(gw,gh);
   const sl=new Float32Array(gw*gh),cl=new Float32Array(gw*gh),ln=new Float32Array(gw*gh),ok=new Uint8Array(gw*gh);
+  if(isRoute()){
+    for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const k=j*gw+i,q=rUnproj((i+.5)/gw*W,(j+.5)/gh*H);
+      if(!q){ok[k]=0;continue}ok[k]=1;sl[k]=Math.sin(q.lat*D2R);cl[k]=Math.cos(q.lat*D2R);ln[k]=q.lon}
+    grid={gw,gh,img,sl,cl,ln,ok};return;
+  }
   if(isFit()){fitInit();
     const T=FM.T,P=FM.px,Q=FM.py,sx=gw/W,sy=gh/H;
     for(let t=0;t<T.length;t+=3){const a=T[t],b=T[t+1],c=T[t+2];
@@ -371,10 +415,11 @@ function setup(){
   grid={gw,gh,img,sl,cl,ln,ok};
 }
 // view rotation: map longitude -> view longitude
-function rot(p){return st.frame==='sun'?(AZ()?180-p.sun.lon:-p.sun.lon):0}
+function rot(p){return isRoute()?0:st.frame==='sun'?(AZ()?180-p.sun.lon:-p.sun.lon):0}
 let ROT=0;
 function proj(lat,lon){
   if(isFit()){const [x,y]=fitRaw(lat,lon);return fitRot(x,y)}
+  if(isRoute())return rProj(lat,lon);
   const a=(lon+ROT)*D2R;
   if(AZ()){const r=radOf(90-lat)*R;return [CX+r*Math.sin(a),CY+r*Math.cos(a)]}
   let L=((lon+ROT)%360+540)%360-180;return [(L+180)/360*W,(90-lat)/180*H];
@@ -385,7 +430,7 @@ function shade(p){
   const [fsx,fsy]=feXY(p.sun.lat,p.sun.lon),[fmx,fmy]=feXY(p.moon.lat,p.moon.lon);
   for(let k=0;k<g.ok.length;k++){
     const o=k*4;if(!g.ok[k]){d[o+3]=0;continue}
-    const lon=isFit()?g.ln[k]:g.ln[k]-ROT; // actual longitude
+    const lon=isFit()||isRoute()?g.ln[k]:g.ln[k]-ROT; // actual longitude
     let sa;
     if(isFE()){const la=Math.asin(g.sl[k])/D2R,[px,py]=feXY(la,lon);sa=(FE_SUN-Math.hypot(px-fsx,py-fsy))/FE_MI} // model: distance inside spotlight edge, in "degrees" of 69.09 mi
     else sa=Math.asin(g.sl[k]*ss+g.cl[k]*cs*Math.cos((lon-p.sun.lon)*D2R))/D2R; // sun altitude
@@ -400,11 +445,13 @@ function shade(p){
   shx.putImageData(g.img,0,0);
 }
 function landPath(){
+  if(isRoute())return routeLandPath();
   ctx.beginPath();
   for(const ring of LAND){
     let minLat=90;for(let i=1;i<ring.length;i+=2)minLat=Math.min(minLat,ring[i]);
     const ant=minLat<-85;
     if(isFit()&&minLat<-60)continue; // Antarctica not drawn in best-fit view
+    if(isRoute())continue;
     if(AZ()){
       let first=true;
       for(let i=0;i<ring.length;i+=2){if(ant&&ring[i+1]<-89)continue;const [x,y]=proj(ring[i+1],ring[i]);first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}
@@ -423,11 +470,20 @@ function landPath(){
     }
   }
 }
+function routeLandPath(){
+  ctx.beginPath();
+  for(const r of RC.land){const P=r.pts;for(let i=0;i<P.length;i+=2)i?ctx.lineTo(P[i],P[i+1]):ctx.moveTo(P[i],P[i+1]);ctx.closePath();
+    if(r.ant){ctx.moveTo(CX+R,CY);ctx.arc(CX,CY,R,0,Math.PI*2,true);ctx.closePath()}}
+}
 // --- seasonal land tint (illustrative). Uses the sun's declination ~30 days ago (seasonal lag). ---
 function band(lat1,lat2,color){ // fill latitude band lat1>lat2
   ctx.fillStyle=color;ctx.beginPath();
   if(isFit()){const ringP=(la,rev)=>{for(let i=0;i<=120;i++){const lo=rev?180-i*3:-180+i*3,[x,y]=proj(la,lo);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()};
     ringP(Math.max(lat2,90-FIT.nr*FIT.step+0.01),false);if(lat1<89.9)ringP(lat1,true);ctx.fill('evenodd');return}
+  if(isRoute()){const cap=la=>{if(la>=89.99)return;if(la<=-89.99){ctx.moveTo(CX+R,CY);ctx.arc(CX,CY,R,0,7);return}
+      for(let i=0;i<=360;i++){const [x,y]=proj(la,-180+i);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();
+      if(RC.alat>la){ctx.moveTo(CX+R,CY);ctx.arc(CX,CY,R,0,7);ctx.closePath()}};
+    cap(lat2);cap(lat1);ctx.fill('evenodd');return}
   if(AZ()){const r1=radOf(90-lat1)*R,r2=radOf(90-lat2)*R;ctx.arc(CX,CY,r2,0,7);if(r1>0.5){ctx.moveTo(CX+r1,CY);ctx.arc(CX,CY,r1,0,7,true)}ctx.fill('evenodd')}
   else{const y1=(90-lat1)/180*H,y2=(90-lat2)/180*H;ctx.rect(0,y1,W,y2-y1);ctx.fill()}
 }
@@ -448,6 +504,7 @@ function seasonLand(){
 const meas={on:false,pts:[]};
 function unproj(x,y){
   if(isFit())return fitUnproj(x,y);
+  if(isRoute())return rUnproj(x,y);
   if(AZ()){const dx=x-CX,dy=y-CY,f=Math.hypot(dx,dy)/R;if(f>1)return null;return {lat:90-colOf(f),lon:((Math.atan2(dx,dy)/D2R-ROT)%360+540)%360-180}}
   return {lat:90-y/H*180,lon:((x/W*360-180-ROT)%360+540)%360-180};
 }
@@ -602,9 +659,10 @@ function drawTrip(){
   ctx.restore();
 }
 function polyline(pts,closeIt){ // pts [[lat,lon]...] with seam breaking
-  ctx.beginPath();let px=null;
-  for(const [la,lo] of pts){const [x,y]=proj(la,lo);if(px===null||(st.proj==='flat'&&Math.abs(x-px)>W/2))ctx.moveTo(x,y);else ctx.lineTo(x,y);px=x}
-  if(closeIt&&AZ())ctx.closePath();ctx.stroke();
+  ctx.beginPath();let px=null,py=null,brk=false;const rv=isRoute();
+  for(const [la,lo] of pts){const [x,y]=proj(la,lo);const jump=px!==null&&((st.proj==='flat'&&Math.abs(x-px)>W/2)||(rv&&Math.hypot(x-px,y-py)>R/2));if(jump)brk=true;
+    if(px===null||jump)ctx.moveTo(x,y);else ctx.lineTo(x,y);px=x;py=y}
+  if(closeIt&&AZ()&&!brk)ctx.closePath();ctx.stroke();
 }
 function circleLat(lat){const p=[];for(let l=-180;l<=180;l+=3)p.push([lat,l]);return p}
 function drawPhase(c,x,y,r,elong){
@@ -654,6 +712,9 @@ function drawTrace(p){
   ctx.restore();
 }
 function draw(){
+  if(isRoute()){const pk=routePick();
+    if(!pk){document.querySelector('#proj [data-p="fit"]').click();routeMsg('Route true needs a pick: turn on ✈ Flight paths and pick a route, or pick a trip in 🧭 Trip planner.');return}
+    if(pk.key!==RC.key){routeCenter(pk);setup();}}
   const p=positions(st.t);ROT=rot(p);
   ctx.clearRect(0,0,W,H);
   // ocean
@@ -676,6 +737,17 @@ function draw(){
   ctx.restore();
   if(isFit()){rimPath();ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#5d6878';ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     for(const lo of [0,90,180,-90]){const [x,y]=proj(-50,lo);ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),x,y)}}
+  else if(isRoute()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
+    // true-distance rings from the center, every 2,000 mi, and a scale bar
+    // rings are centered on the origin (the map center); labels go along the bearing farthest from north (the pole) and from the route legs
+    const ppm=R/Math.PI/3958.8,avoid=[0];for(const l of RC.legs)for(const P of [l.A,l.B]){const [x,y]=rProj(P.lat,P.lon);if(Math.hypot(x-CX,y-CY)>2)avoid.push(Math.atan2(x-CX,CY-y))}
+    let la=Math.PI,best=-1;for(let i=0;i<24;i++){const a=i*Math.PI/12,m=Math.min(...avoid.map(b=>Math.abs(((a-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)));if(m>best+1e-9){best=m;la=a}}
+    ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(11,122,117,.7)';ctx.lineWidth=1.4;ctx.font='600 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let d=2000;d*ppm<R-8;d+=2000){const r=d*ppm,tx=CX+r*Math.sin(la),ty=CY-r*Math.cos(la);ctx.beginPath();ctx.arc(CX,CY,r,0,7);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.strokeText(d.toLocaleString()+' mi',tx,ty);ctx.fillStyle='#0b7a75';ctx.fillText(d.toLocaleString()+' mi',tx,ty);ctx.lineWidth=1.4;ctx.strokeStyle='rgba(11,122,117,.7)'}
+    ctx.setLineDash([]);ctx.strokeStyle='#0b7a75';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(CX-9,CY);ctx.lineTo(CX+9,CY);ctx.moveTo(CX,CY-9);ctx.lineTo(CX,CY+9);ctx.stroke();
+    ctx.setLineDash([]);const L=4000*ppm,bx=14,by=H-22;ctx.fillStyle='#1d2430';ctx.fillRect(bx,by,L,6);ctx.fillStyle='#fff';ctx.fillRect(bx+L/2,by+1,L/2-1,4);
+    ctx.fillStyle='#1d2430';ctx.textAlign='left';ctx.font='600 15px system-ui';ctx.fillText('0',bx,by-12);ctx.fillText('4,000 mi',bx+L-28,by-12);
+    ctx.font='13px system-ui';ctx.fillStyle='#5d6878';ctx.fillText('True scale from '+RC.code,bx,by-32);ctx.fillText('North is up at '+RC.code,W-170,H-16);ctx.restore()}
   else if(AZ()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // longitude labels
     ctx.fillStyle='#5d6878';ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -690,9 +762,9 @@ function draw(){
   // markers
   const [mx,my]=proj(p.moon.lat,p.moon.lon);drawPhase(ctx,mx,my,13,p.elong);
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
-  if(AZ()){const [nx,ny]=isFit()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,3,0,7);ctx.fillStyle='#1d2430';ctx.fill();ctx.font='13px system-ui';ctx.fillText('N. Pole',nx,ny+14)}
+  if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,3,0,7);ctx.fillStyle='#1d2430';ctx.fill();ctx.font='13px system-ui';ctx.fillText('N. Pole',nx,ny+14)}
   traceRecord(p);drawTrace(p);
-  drawFlights();drawTrip();drawMeasure();drawMe();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}info(p);for(const pl of PLUGINS){try{pl.info&&pl.info(p)}catch(e){console.error(pl.name,e)}}
+  drawFlights();drawTrip();drawMeasure();drawMe();routeNote();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}info(p);for(const pl of PLUGINS){try{pl.info&&pl.info(p)}catch(e){console.error(pl.name,e)}}
 }
 // --- info panel ---
 const $=id=>document.getElementById(id);
@@ -743,9 +815,10 @@ function setLive(v){st.live=v;$('live').classList.toggle('on',v);if(v){st.t=Date
 function seg(id,key,attr,after){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   st[key]=isNaN(+b.dataset[attr])?b.dataset[attr]:+b.dataset[attr];after&&after()})}
-function setFrame(f){st.frame=f;document.querySelectorAll('#frame button').forEach(x=>x.classList.toggle('on',x.dataset.f===f))}
+function setFrame(f){if(f==='sun'&&isRoute())f='earth';st.frame=f;document.querySelectorAll('#frame button').forEach(x=>x.classList.toggle('on',x.dataset.f===f))}
 seg('speeds','speed','s',()=>{if(st.speed!==1)setLive(false);if(st.speed>=604800)setFrame('sun');if(!st.playing)$('play').click()});
-seg('proj','proj','p',setup);seg('frame','frame','f');
+seg('proj','proj','p',()=>{$('rnote').dataset.msg='';if(isRoute()){setFrame('earth');routeCenter(routePick())}setup()});seg('frame','frame','f',()=>setFrame(st.frame));
+{const rb=document.querySelector('#proj [data-p="route"]'),pv=rb.onclick;rb.onclick=()=>{if(!routePick()){routeMsg('Pick a route or trip first: turn on ✈ Flight paths and pick a route, or pick a trip in 🧭 Trip planner.');return}pv()}}
 $('trace').onclick=()=>{tr.on=!tr.on;$('trace').classList.toggle('on',tr.on);traceClear();tr.sig=''};
 $('play').onclick=()=>{setLive(false);st.playing=!st.playing;$('play').textContent=st.playing?'❚❚ Pause':'▶ Play';lastNext=0};
 $('rev').onclick=()=>{setLive(false);st.dir*=-1;$('rev').classList.toggle('on',st.dir<0)};
