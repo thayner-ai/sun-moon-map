@@ -351,14 +351,12 @@ function fitInit(){
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<N;i++){x0=Math.min(x0,X[i]);x1=Math.max(x1,X[i]);y0=Math.min(y0,Y[i]);y1=Math.max(y1,Y[i])}
   FM.s=2*440/Math.max(x1-x0,y1-y0);FM.ox=450-(x0+x1)/2*FM.s;FM.oy=450-(y0+y1)/2*FM.s;
   FM.px=new Float32Array(N);FM.py=new Float32Array(N);for(let i=0;i<N;i++){FM.px[i]=FM.ox+X[i]*FM.s;FM.py[i]=FM.oy+Y[i]*FM.s}
-  const la=new Float32Array(N),lo=new Float32Array(N);la[0]=90;lo[0]=0;
-  for(let k=1;k<=nr;k++)for(let j=0;j<nl;j++){const i=1+(k-1)*nl+j;la[i]=90-k*S;lo[i]=j*S-180+S/2}
-  FM.ux=new Float32Array(N);FM.uy=new Float32Array(N);FM.uz=new Float32Array(N);
-  for(let i=0;i<N;i++){FM.ux[i]=Math.cos(la[i]*D2R)*Math.cos(lo[i]*D2R);FM.uy[i]=Math.cos(la[i]*D2R)*Math.sin(lo[i]*D2R);FM.uz[i]=Math.sin(la[i]*D2R)}
-  const id=(k,j)=>1+(k-1)*nl+((j%nl)+nl)%nl,T=[];
-  for(let j=0;j<nl;j++)T.push(0,id(1,j),id(1,j+1));
-  for(let k=1;k<nr;k++)for(let j=0;j<nl;j++){const a=id(k,j),b=id(k,j+1),c=id(k+1,j),d=id(k+1,j+1);T.push(a,c,b,b,c,d)}
-  FM.T=Int32Array.from(T);FM.id=id;FM.ready=true;
+  FM.id=(k,j)=>k?1+(k-1)*nl+((j%nl)+nl)%nl:0;
+  // bilinear cells: cell (k,j) spans colatitude k*S..(k+1)*S and columns j..j+1 (k=0 is the pole fan); keep each cell's pixel box for the inverse
+  FM.bb=new Float32Array(nr*nl*4);
+  for(let k=0;k<nr;k++)for(let j=0;j<nl;j++){const q=fitCell(k,j),o=(k*nl+j)*4;
+    FM.bb[o]=Math.min(q[0],q[2],q[4],q[6]);FM.bb[o+1]=Math.max(q[0],q[2],q[4],q[6]);FM.bb[o+2]=Math.min(q[1],q[3],q[5],q[7]);FM.bb[o+3]=Math.max(q[1],q[3],q[5],q[7])}
+  FM.ready=true;
 }
 function fitRaw(lat,lon){ // unrotated canvas coords
   const S=FIT.step,nr=FIT.nr,nl=FIT.nl;let c=Math.max(0,Math.min(90-lat,nr*S-1e-6));
@@ -368,13 +366,28 @@ function fitRaw(lat,lon){ // unrotated canvas coords
   const k=Math.floor(c/S),t=c/S-k,A=ring(k),B=ring(Math.min(k+1,nr));return [A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
 }
 function fitRot(x,y,inv){const R=(inv?-ROT:ROT)*D2R,c=Math.cos(R),s=Math.sin(R),dx=x-FM.px[0],dy=y-FM.py[0];return [FM.px[0]+dx*c+dy*s,FM.py[0]-dx*s+dy*c]}
-function fitUnproj(x,y){ // canvas -> lat/lon by triangle search
-  const [ux,uy]=fitRot(x,y,true),T=FM.T,P=FM.px,Q=FM.py;
-  for(let t=0;t<T.length;t+=3){const a=T[t],b=T[t+1],c=T[t+2];
-    const d=(Q[b]-Q[c])*(P[a]-P[c])+(P[c]-P[b])*(Q[a]-Q[c]);if(!d)continue;
-    const l1=((Q[b]-Q[c])*(ux-P[c])+(P[c]-P[b])*(uy-Q[c]))/d,l2=((Q[c]-Q[a])*(ux-P[c])+(P[a]-P[c])*(uy-Q[c]))/d,l3=1-l1-l2;
-    if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6){const vx=l1*FM.ux[a]+l2*FM.ux[b]+l3*FM.ux[c],vy=l1*FM.uy[a]+l2*FM.uy[b]+l3*FM.uy[c],vz=l1*FM.uz[a]+l2*FM.uz[b]+l3*FM.uz[c];
-      return {lat:Math.atan2(vz,Math.hypot(vx,vy))/D2R,lon:Math.atan2(vy,vx)/D2R}}}
+// corners of bilinear cell (k,j) in unrotated canvas px: A=(k,j) B=(k,j+1) C=(k+1,j) D=(k+1,j+1); fitRaw is (1-t)((1-s)A+sB)+t((1-s)C+sD)
+function fitCell(k,j){const P=FM.px,Q=FM.py,id=FM.id,a=id(k,j),b=id(k,j+1),c=id(k+1,j),d=id(k+1,j+1);return [P[a],Q[a],P[b],Q[b],P[c],Q[c],P[d],Q[d]]}
+function invBil(x,y,q){ // exact inverse of the bilinear cell: [s,t] in [0,1]^2 or null
+  const ex=q[2]-q[0],ey=q[3]-q[1],fx=q[4]-q[0],fy=q[5]-q[1],gx=q[0]-q[2]-q[4]+q[6],gy=q[1]-q[3]-q[5]+q[7],hx=x-q[0],hy=y-q[1];
+  if(Math.abs(hx)+Math.abs(hy)<1e-9)return [0,0];
+  // h = s e + t f + s t g  ->  s^2 (e x g) + s (e x f - h x g) - h x f = 0
+  const a2=ex*gy-ey*gx,a1=ex*fy-ey*fx-(hx*gy-hy*gx),a0=-(hx*fy-hy*fx),E=1e-7,ss=[];
+  if(Math.abs(a2)<1e-12*(Math.abs(a1)+1e-12))ss.push(-a0/a1);
+  else{const dsc=a1*a1-4*a2*a0;if(dsc<0)return null;const r=Math.sqrt(dsc),qq=-0.5*(a1+(a1<0?-r:r));ss.push(qq/a2);if(qq)ss.push(a0/qq)}
+  for(let s of ss){if(!(s>=-E&&s<=1+E))continue;
+    const ux=fx+s*gx,uy=fy+s*gy,n=ux*ux+uy*uy;if(!n)continue;let t=((hx-s*ex)*ux+(hy-s*ey)*uy)/n;if(!(t>=-E&&t<=1+E))continue;
+    for(let it=0;it<2;it++){ // Newton polish
+      const rx=s*ex+t*fx+s*t*gx-hx,ry=s*ey+t*fy+s*t*gy-hy,j11=ex+t*gx,j12=fx+s*gx,j21=ey+t*gy,j22=fy+s*gy,dt=j11*j22-j12*j21;if(!dt)break;
+      s-=(rx*j22-ry*j12)/dt;t-=(j11*ry-j21*rx)/dt}
+    return [Math.min(1,Math.max(0,s)),Math.min(1,Math.max(0,t))]}
+  return null;
+}
+function fitCellLL(k,j,s,t){const S=FIT.step;return {lat:90-(k+t)*S,lon:(((j+s)*S+S/2)%360+360)%360-180}}
+function fitUnproj(x,y){ // canvas -> lat/lon: exact inverse of fitRaw (same bilinear cells)
+  const [ux,uy]=fitRot(x,y,true),nr=FIT.nr,nl=FIT.nl,B=FM.bb,E=1e-3;
+  for(let k=0;k<nr;k++)for(let j=0;j<nl;j++){const o=(k*nl+j)*4;if(ux<B[o]-E||ux>B[o+1]+E||uy<B[o+2]-E||uy>B[o+3]+E)continue;
+    const st_=invBil(ux,uy,fitCell(k,j));if(st_)return fitCellLL(k,j,st_[0],st_[1])}
   return null;
 }
 function rimPath(){const nr=FIT.nr,nl=FIT.nl;ctx.beginPath();for(let j=0;j<nl;j++){const i=FM.id(nr,j),[x,y]=fitRot(FM.px[i],FM.py[i]);j?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}
@@ -395,20 +408,17 @@ function setup(){
     grid={gw,gh,img,sl,cl,ln,ok};return;
   }
   if(isFit()){fitInit();
-    const T=FM.T,P=FM.px,Q=FM.py,sx=gw/W,sy=gh/H;
-    for(let t=0;t<T.length;t+=3){const a=T[t],b=T[t+1],c=T[t+2];
-      const ax=P[a]*sx,ay=Q[a]*sy,bx=P[b]*sx,by=Q[b]*sy,cx=P[c]*sx,cy=Q[c]*sy,d=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(!d)continue;
-      const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),i1=Math.min(gw-1,Math.ceil(Math.max(ax,bx,cx))),j0=Math.max(0,Math.floor(Math.min(ay,by,cy))),j1=Math.min(gh-1,Math.ceil(Math.max(ay,by,cy)));
-      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=i+.5,py=j+.5,l1=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/d,l2=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/d,l3=1-l1-l2;
-        if(l1<-1e-4||l2<-1e-4||l3<-1e-4)continue;const k=j*gw+i;
-        const vx=l1*FM.ux[a]+l2*FM.ux[b]+l3*FM.ux[c],vy=l1*FM.uy[a]+l2*FM.uy[b]+l3*FM.uy[c],vz=l1*FM.uz[a]+l2*FM.uz[b]+l3*FM.uz[c],h=Math.hypot(vx,vy,vz);
-        ok[k]=1;sl[k]=vz/h;cl[k]=Math.hypot(vx,vy)/h;ln[k]=Math.atan2(vy,vx)/D2R}}
+    const nr=FIT.nr,nl=FIT.nl,B=FM.bb,sx=gw/W,sy=gh/H;
+    for(let k=0;k<nr;k++)for(let jj=0;jj<nl;jj++){const o=(k*nl+jj)*4,q=fitCell(k,jj);
+      const i0=Math.max(0,Math.floor(B[o]*sx-.5)),i1=Math.min(gw-1,Math.ceil(B[o+1]*sx-.5)),j0=Math.max(0,Math.floor(B[o+2]*sy-.5)),j1=Math.min(gh-1,Math.ceil(B[o+3]*sy-.5));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k2=j*gw+i;if(ok[k2])continue;const st_=invBil((i+.5)/sx,(j+.5)/sy,q);if(!st_)continue;
+        const g=fitCellLL(k,jj,st_[0],st_[1]);ok[k2]=1;sl[k2]=Math.sin(g.lat*D2R);cl[k2]=Math.cos(g.lat*D2R);ln[k2]=g.lon}}
     grid={gw,gh,img,sl,cl,ln,ok};return;
   }
   for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
     const k=j*gw+i;let lat,lon;
     if(AZ()){
-      const x=(i+.5)/gw*2-1,y=(j+.5)/gh*2-1,r=Math.hypot(x,y);
+      const x=((i+.5)/gw*W-CX)/R,y=((j+.5)/gh*H-CY)/R,r=Math.hypot(x,y); // map radius R, same as proj()
       if(r>1.004){ok[k]=0;continue}
       lat=90-colOf(Math.min(r,1));lon=Math.atan2(x,y)/D2R; // view lon (before frame rotation)
     }else{lon=(i+.5)/gw*360-180;lat=90-(j+.5)/gh*180}
@@ -529,7 +539,7 @@ function drawMeasure(){
     let L=0,px=null,py=null;for(const [la,lo] of path){const [x,y]=proj(la,lo);if(px!==null&&!(st.proj==='flat'&&Math.abs(x-px)>W/2))L+=Math.hypot(x-px,y-py);px=x;py=y}
     const ang=gcAngle(a,b),pxPerRad=isFit()?FM.s:AZ()?(st.proj==='area'?R/2:R/Math.PI):W/(2*Math.PI);
     const mi=ang*3958.8,km=ang*6371.0,ratio=ang?L/(ang*pxPerRad):1;
-    $('mbox').innerHTML=`True distance: <b>${Math.round(mi).toLocaleString()} mi</b> (${Math.round(km).toLocaleString()} km) along the shortest route (pink line).<br>On this map that line is drawn <b>${ratio>=1?Math.round((ratio-1)*100)+'% longer':Math.round((1-ratio)*100)+'% shorter'}</b> than true scale. Tap again to start a new measurement.`;
+    $('mbox').innerHTML=`True distance: <b>${Math.round(mi).toLocaleString()} mi</b> (${Math.round(km).toLocaleString()} km) along the shortest route (pink line).<br>On this map that line is drawn <b>${Math.round(Math.abs(ratio-1)*100)===0?'at true length</b>, the same as':ratio>=1?Math.round((ratio-1)*100)+'% longer</b> than':Math.round((1-ratio)*100)+'% shorter</b> than'} true scale. Tap again to start a new measurement.`;
   }
   for(const p of meas.pts){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fillStyle='#d6336c';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
   ctx.restore();
