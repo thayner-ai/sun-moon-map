@@ -35,6 +35,8 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 .row{display:flex;justify-content:space-between;font-size:13px;padding:2px 0;font-variant-numeric:tabular-nums}
 .row span:first-child{color:var(--mute)}
 .tl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:8px}.tl canvas{display:block;width:100%;height:auto}
+.mechk{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;cursor:pointer}.mechk input{width:16px;height:16px}
+#meText div{margin:1px 0}
 .mbox{background:#fff8e6;border:1px solid #e9c66b;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:8px}.mbox b{font-size:17px}
 .inset{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
 .ihead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.ihead b{font-size:17px;flex:1 1 auto}
@@ -72,6 +74,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   .controls button{font-size:12px;padding:6px 8px}
   .controls select,.controls input[type=datetime-local]{font-size:12px;padding:5px 7px}
   main>.mbox{order:2;font-size:13px;padding:6px 8px;margin-bottom:6px}
+  #mebox{font-size:12px;line-height:1.3;padding:5px 8px}#mebox b{font-size:12.5px}#mebox .mechk{font-size:12px;margin-top:2px}
   main>.tripbox,main>.inset{order:3}
   main>.grid{order:4;grid-template-columns:1fr 1fr;grid-template-areas:"sun seasons" "moon seasons";gap:6px;align-items:start}
   main>.grid>.card:nth-child(1){grid-area:sun}
@@ -474,14 +477,38 @@ function crossing(t0,la,lo,dir,th){ // next time sun altitude crosses th going u
   let a=t0,fa=sunAlt(a,la,lo)-th,st=10*60e3;
   for(let i=0;i<216;i++){const b=a+st,fb=sunAlt(b,la,lo)-th;if((dir>0?fa<0&&fb>=0:fa>0&&fb<=0)){let lo2=a,hi=b;for(let j=0;j<20;j++){const m=(lo2+hi)/2,fm=sunAlt(m,la,lo)-th;((dir>0)?fm<0:fm>0)?lo2=m:hi=m}return hi}a=b;fa=fb}return null}
 const tf=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
-function meInfo(){
-  if(!me.pos)return;const {lat,lon}=me.pos,alt=sunAlt(st.t,lat,lon);
-  const state=alt>0?'Daylight':alt>-6?'Civil twilight (dusk/dawn)':alt>-12?'Nautical twilight (mostly dark)':alt>-18?'Astronomical twilight (dark)':'Night';
-  const up=crossing(st.t,lat,lon,1,-0.833),dn=crossing(st.t,lat,lon,-1,-0.833);
-  let fe='';if(isFE()){const p=positions(st.t),d=feDist(me.pos,p.sun);fe=`<br>Model: <b>${d<FE_SUN?'inside':'outside'} the spotlight</b> (${Math.round(d).toLocaleString()} mi from the sun's spot; lit within ${FE_SUN.toLocaleString()} mi)`}
-  $('mebox').innerHTML=`📍 Your location (real): <b>${state}</b> · Sun ${alt.toFixed(1)}° ${alt<0?'below':'above'} the horizon<br>Next sunset ${dn?tf.format(new Date(dn)):'—'} · next sunrise ${up?tf.format(new Date(up)):'—'}${fe}`;
+// --- bearings: initial great-circle bearing from you to each body's overhead point ---
+const C16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function bearingTo(a,b){const p1=a.lat*D2R,p2=b.lat*D2R,dl=(b.lon-a.lon)*D2R;
+  return ((Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/D2R)+360)%360}
+const comp=az=>C16[Math.round(az/22.5)%16];
+const fmtPt=(la,lo)=>`${Math.abs(la).toFixed(2)}°${la>=0?'N':'S'}, ${Math.abs(lo).toFixed(2)}°${lo>=0?'E':'W'}`;
+function bodyLook(me,b,isMoon){
+  const altGeo=90-gcAngle(me,b)/D2R;
+  // Moon: topocentric parallax correction, alt_topo ≈ alt_geo − 0.95°·cos(alt_geo) (0.95° ≈ mean horizontal parallax)
+  const alt=isMoon?altGeo-0.95*Math.cos(altGeo*D2R):altGeo;
+  return {az:bearingTo(me,b),alt};
 }
-function drawMe(){if(!me.pos)return;const [x,y]=proj(me.pos.lat,me.pos.lon);ctx.save();ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#2f6fd6';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
+let meNext={t:-1e15,up:null,dn:null};
+function meInfo(){
+  if(!me.pos||!$('meText'))return;const {lat,lon}=me.pos,p=positions(st.t),alt=sunAlt(st.t,lat,lon);
+  const state=alt>0?'Daylight':alt>-6?'Civil twilight (dusk/dawn)':alt>-12?'Nautical twilight (mostly dark)':alt>-18?'Astronomical twilight (dark)':'Night';
+  if(Math.abs(st.t-meNext.t)>5*60e3){meNext={t:st.t,up:crossing(st.t,lat,lon,1,-0.833),dn:crossing(st.t,lat,lon,-1,-0.833)}}
+  const {up,dn}=meNext,S=bodyLook(me.pos,p.sun,false),M=bodyLook(me.pos,p.moon,true);
+  const ab=a=>`${Math.abs(a).toFixed(1)}° ${a<0?'below':'above'} horizon`;
+  let fe='';if(isFE()){const d=feDist(me.pos,p.sun);fe=`<div>Model: <b>${d<FE_SUN?'inside':'outside'} the spotlight</b> (${Math.round(d).toLocaleString()} mi from the sun's spot; lit within ${FE_SUN.toLocaleString()} mi)</div>`}
+  $('meText').innerHTML=`<div>📍 You: <b>${fmtPt(lat,lon)}</b> · <b>${state}</b></div>`+
+    `<div>☀ Sun: bearing <b>${Math.round(S.az)}° ${comp(S.az)}</b> · ${ab(S.alt)} · overhead at ${fmtPt(p.sun.lat,p.sun.lon)}</div>`+
+    `<div>☾ Moon: bearing <b>${Math.round(M.az)}° ${comp(M.az)}</b> · ${ab(M.alt)} · overhead at ${fmtPt(p.moon.lat,p.moon.lon)} · ${phaseName(p.elong)}</div>`+
+    `<div>Next sunset ${dn?tf.format(new Date(dn)):'—'} · next sunrise ${up?tf.format(new Date(up)):'—'}</div>${fe}`;
+}
+function drawBearing(to,color){
+  const path=gcPath(me.pos,to,120);ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([7,5]);polyline(path,false);ctx.setLineDash([]);
+  const [x,y]=proj(to.lat,to.lon);ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fillStyle=color;ctx.fill();ctx.restore();
+}
+function drawMe(){if(!me.pos)return;
+  if($('meLines')&&$('meLines').checked){const p=positions(st.t);drawBearing(p.moon,'#3d4d66');drawBearing(p.sun,'#c27d00')}
+  const [x,y]=proj(me.pos.lat,me.pos.lon);ctx.save();ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#2f6fd6';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
 // --- flight paths: shortest (great-circle) routes between major hubs ---
 const HUBS={DEN:[39.86,-104.67],LAX:[33.94,-118.41],SEA:[47.45,-122.31],JFK:[40.64,-73.78],ATL:[33.64,-84.43],ORD:[41.98,-87.90],MIA:[25.79,-80.29],YYZ:[43.68,-79.63],ANC:[61.17,-149.99],HNL:[21.32,-157.92],MEX:[19.44,-99.07],BOG:[4.70,-74.15],GRU:[-23.43,-46.47],EZE:[-34.82,-58.54],SCL:[-33.39,-70.79],LHR:[51.47,-0.45],CDG:[49.01,2.55],FRA:[50.04,8.56],IST:[41.26,28.74],CAI:[30.12,31.41],ADD:[8.98,38.80],JNB:[-26.13,28.24],DXB:[25.25,55.36],DOH:[25.27,51.61],DEL:[28.56,77.10],SIN:[1.36,103.99],HKG:[22.31,113.91],PEK:[40.08,116.58],ICN:[37.46,126.44],NRT:[35.77,140.39],SYD:[-33.95,151.18],AKL:[-37.01,174.79]};
 const ROUTES='DEN-LHR DEN-FRA DEN-NRT DEN-MEX LAX-SYD LAX-NRT LAX-HNL LAX-DXB SEA-ICN ORD-PEK JFK-LHR JFK-CDG JFK-DXB JFK-GRU JFK-JNB JFK-DEL ATL-JNB MIA-EZE MIA-BOG YYZ-DEL ANC-HKG HNL-SYD LHR-SIN LHR-JNB LHR-HKG CDG-BOG FRA-SIN IST-PEK CAI-DXB ADD-GRU GRU-JNB DXB-SYD DOH-AKL SIN-SYD HKG-SYD NRT-SYD DEL-SIN SYD-SCL'.split(' ');
@@ -707,7 +734,7 @@ cv.onclick=e=>{
 $('me').onclick=()=>{
   if(me.pos){me.pos=null;$('mebox').hidden=true;$('me').classList.remove('on');return}
   $('mebox').hidden=false;$('mebox').textContent='Finding your location…';
-  try{navigator.geolocation.getCurrentPosition(g=>{me.pos={lat:g.coords.latitude,lon:g.coords.longitude};$('me').classList.add('on');lastNext=0},
+  try{navigator.geolocation.getCurrentPosition(g=>{me.pos={lat:g.coords.latitude,lon:g.coords.longitude};$('mebox').innerHTML='<div id="meText"></div><label class="mechk"><input type="checkbox" id="meLines" checked> Bearing lines on map</label>';meNext.t=-1e15;$('me').classList.add('on');lastNext=0},
     ()=>{$('mebox').textContent='Location is blocked here. It works in the installed app; allow location when asked.'},{maximumAge:600000,timeout:15000})}
   catch(e){$('mebox').textContent='Location is not available in this view. It works in the installed app.'}};
 $('fly').onclick=()=>{fly.on=!fly.on;$('fly').classList.toggle('on',fly.on);$('route').hidden=!fly.on;if(!fly.on){fly.sel=null;$('route').value=''}};
