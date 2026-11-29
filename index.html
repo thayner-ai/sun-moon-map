@@ -739,6 +739,7 @@ function polyline(pts,closeIt){ // pts [[lat,lon]...] with seam breaking
 }
 function circleLat(lat){const p=[];for(let l=-180;l<=180;l+=3)p.push([lat,l]);return p}
 function drawPhase(c,x,y,r,elong){
+  if(window.__moonR&&window.__moonR.icon(c,x,y,r))return; // real Moon (plugin 70-moon.js); the flat phase disk below is the fallback
   const k=Math.cos(elong*D2R),s=elong<180?1:-1;
   c.save();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#3a4558';c.fill();
   c.beginPath();
@@ -2317,7 +2318,7 @@ registerPlugin({name:'sats',
     const big=small?9:12;
     if(D.moon&&D.moon.alt>=altMin){
       const [mx,my]=P.f(D.moon.alt,D.moon.az),ang=limbAngle(D,P);
-      c.save();allClip();phaseDisk(c,mx,my,big,D.moon.frac,ang,D.moon.alt>=0?1:0.4);c.restore();
+      c.save();allClip();if(!(window.__moonR&&window.__moonR.icon(c,mx,my,big,{obs:o,theta:window.__moonR.geom(st.t,o).chi-Math.atan2(-Math.cos(ang),-Math.sin(ang))/D2R,dim:D.moon.alt>=0?1:0.4,ring:'rgba(0,0,0,.55)',lw:1,bg:[57,65,79]})))phaseDisk(c,mx,my,big,D.moon.frac,ang,D.moon.alt>=0?1:0.4);c.restore();
       q(0,c,`Moon ${Math.round(D.moon.frac*100)}%`,mx+big+4,my+1,txt,halo,12);
       GV.drawn.push({x:mx,y:my,kind:'moon',name:'Moon',alt:D.moon.alt,az:D.moon.az});
     }
@@ -2812,6 +2813,235 @@ registerPlugin({name:'sats',
   window.__skyabove={SA,load,precMat,subOf,subJ2000,nodes,signOf,toJ2000Ecl,fromJ2000Ecl,iauAt,where,
     star:(name,t)=>{const s=SA.data.stars.find(x=>x.name===name);return s&&subJ2000(s.ra,s.dec,t)},
     frameMs:()=>{const a=SA.ft.slice().sort((x,y)=>x-y);return a.length?{n:a.length,median:a[a.length>>1],p95:a[Math.floor(a.length*.95)]}:null}};
+})();
+
+}
+{/* plugin 70-moon.js */
+// Plugin "moon": ☾ Moon as seen from here. One renderer draws the Moon the way it really looks: a sphere with the real
+// lunar surface, lit by the Sun from the right direction, turned the way it sits in the sky. The big card uses it, and
+// so do the map's ☾ marker, the small icon in the Moon panel and the Moon in 🔭 Sky from the ground (window.__moonR.icon).
+// Map ☾, Moon-panel icon and compass rose: Moon from Earth's center, celestial north up. Sky from the ground: from its observer,
+// turned so the bright limb points the same screen way as before (toward the Sun in that projection; the dome and the
+// panorama are not conformal near the horizon, so this keeps the lit side aimed at the drawn Sun).
+// Observer: 📍 My location, else the 📍 Light-at-a-point / compass point, else Longmont, CO (40.17, −105.10).
+// Geometry (all from the vendored Astronomy Engine, MIT; equator and equinox of date):
+//   Moon GeoMoon(), Sun GeoVector(), observer ObserverVector() (topocentric: includes parallax and diurnal libration).
+//   Lunar pole and prime meridian: RotationAxis(Moon) = IAU WGCCRE model (ra0, dec0, W). From these the sub-observer
+//   point (libration), the sub-solar point and the position angle of the lunar axis come out of the same vectors.
+//   Bright-limb position angle χ (Meeus, Astronomical Algorithms, ch. 48, eq. 48.5) and parallactic angle q (Meeus ch. 14,
+//   eq. 14.1) are position angles measured from celestial north through east. "Zenith up" draws the disk rotated by −q so
+//   the observer's zenith is at the top, as the Moon looks to the eye; "Celestial north up" draws north at the top (east on
+//   the left, as in a telescope photo without a diagonal). Neither view is mirrored.
+//   The terminator is the exact projection of the great circle 90° from the sub-solar point: an ellipse of semi-minor
+//   axis |cos i| (i = phase angle), drawn per pixel, never painted on.
+// Surface: data/moon-lroc-1024.jpg = NASA Scientific Visualization Studio "CGI Moon Kit" (Ernie Wright, 2019; SVS 4720),
+//   lroc_color_poles (LRO LROC WAC global color mosaic, poles filled from LOLA), public domain (NASA). The 2048×1024 copy in
+//   NASA's own GitHub repo nasa/virgo (src/virgo/images/moon/lroc_color_poles_2k.jpg, sha256 4dcf81e6…; EXIF names
+//   /svs/frames/etwright/moon3dkit/lroc_color_poles_4k.tif) was turned to grayscale and downsampled (Lanczos) to
+//   1024×512, JPEG q85, 91 KB. Cross-checked against an independent copy of the SVS 1k map: correlation 0.994.
+//   Equirectangular, east longitude −180…180 left to right, north up. Pixel value / 255 is used as relative albedo
+//   (maria ≈ 80, highlands ≈ 170: the real ~2:1 albedo ratio).
+// Shading: lunar-Lambert (McEwen 1991): Lommel-Seeliger μ0/(μ0+μ) blended with Lambert μ0 by L(phase angle), so the full
+//   Moon looks flat-lit like the real one and the terminator darkens smoothly.
+// Earthshine: Earth seen from the Moon has phase angle ≈ 180° − i, so it is nearly full when the Moon is a thin crescent
+//   and nearly new when the Moon is full. Earthlight on the Moon at full Earth is ~0.01% (1/10,000) of direct sunlight
+//   (Glenar et al. 2019, Icarus 321, 841). Drawn with Earth's Lambert phase function, stretched about 600× for the screen
+//   (the eye adapts to it; a true 1/10,000 would be black on any display), so the ratio between dates is right, not the
+//   absolute contrast.
+(function(){
+  const A=()=>window.Astronomy;
+  const DEF={lat:40.17,lon:-105.10,src:'Longmont, CO (default)'};
+  const MV={open:false,zen:true,tex:null,texErr:'',cache:new Map(),last:0,key:'',ms:0,ui:0,rs:null,age:null,cv:null,cx:null,size:0,dpr:1,g:null};
+  const v3=(x,y,z)=>[x,y,z],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+    cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+    unit=a=>{const n=Math.hypot(a[0],a[1],a[2]);return [a[0]/n,a[1]/n,a[2]/n]},
+    sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+  function observer(){
+    if(typeof me!=='undefined'&&me.pos)return {lat:me.pos.lat,lon:me.pos.lon,src:'📍 My location'};
+    const w=window.__world&&window.__world.point;if(w)return {lat:w.lat,lon:w.lon,src:'📍 Light at a point'};
+    return DEF;
+  }
+  // ---- geometry: everything the renderer and the readouts need, for one time and one observer (null = Earth's center) ----
+  function geom(t,o){
+    const a=A(),time=a.MakeTime(new Date(t)),rot=a.Rotation_EQJ_EQD(time),R=v=>{const r=a.RotateVector(rot,v);return [r.x,r.y,r.z]};
+    const M=R(a.GeoMoon(time)),S=R(a.GeoVector(a.Body.Sun,time,true));
+    let O=[0,0,0],Z=null;
+    if(o){const ov=a.ObserverVector(time,new a.Observer(o.lat,o.lon,0),true);O=[ov.x,ov.y,ov.z];
+      const lst=(a.SiderealTime(time)*15+o.lon)*D2R,la=o.lat*D2R;Z=[Math.cos(la)*Math.cos(lst),Math.cos(la)*Math.sin(lst),Math.sin(la)]} // geodetic zenith
+    const Lv=sub(M,O),dist=Math.hypot(...Lv),L=Lv.map(x=>x/dist),E=L.map(x=>-x);      // L: observer -> Moon; E: Moon -> observer
+    const s=unit(sub(S,M));                                                              // Moon -> Sun
+    const ax=a.RotationAxis(a.Body.Moon,time),N=R(ax.north),ra0=ax.ra*15*D2R;
+    const Q=R({x:-Math.sin(ra0),y:Math.cos(ra0),z:0,t:time}),W=ax.spin*D2R;           // ascending node of the lunar equator on the ICRF equator
+    const NQ=cross(N,Q),X=[Q[0]*Math.cos(W)+NQ[0]*Math.sin(W),Q[1]*Math.cos(W)+NQ[1]*Math.sin(W),Q[2]*Math.cos(W)+NQ[2]*Math.sin(W)],Y=cross(N,X);
+    const sel=v=>({lat:Math.asin(Math.max(-1,Math.min(1,dot(v,N))))/D2R,lon:Math.atan2(dot(v,Y),dot(v,X))/D2R});
+    const ra=Math.atan2(L[1],L[0]),dec=Math.asin(L[2]);
+    const ee=[-Math.sin(ra),Math.cos(ra),0],nn=[-Math.sin(dec)*Math.cos(ra),-Math.sin(dec)*Math.sin(ra),Math.cos(dec)]; // sky east / north at the Moon
+    const pa=v=>norm(Math.atan2(dot(v,ee),dot(v,nn))/D2R);
+    const i=Math.acos(Math.max(-1,Math.min(1,dot(E,s))))/D2R;                            // phase angle
+    return {t,o,dist_au:dist,km:dist*149597870.7,L,E,s,N,X,Y,ee,nn,ra:norm(ra/D2R),dec:dec/D2R,
+      sub:sel(E),sun:sel(s),chi:pa(s),axis:pa(N),q:Z?wrap180(pa(Z)):null,i,frac:(1+Math.cos(i*D2R))/2};
+  }
+  // Meeus formulas, for the readout cross-check and the tests (inputs in degrees, of-date RA/Dec)
+  function chiMeeus(a0,d0,a,d){a0*=D2R;d0*=D2R;a*=D2R;d*=D2R;return norm(Math.atan2(Math.cos(d0)*Math.sin(a0-a),Math.sin(d0)*Math.cos(d)-Math.cos(d0)*Math.sin(d)*Math.cos(a0-a))/D2R)}
+  function qMeeus(H,lat,d){H*=D2R;lat*=D2R;d*=D2R;return Math.atan2(Math.sin(H),Math.tan(lat)*Math.cos(d)-Math.sin(d)*Math.cos(H))/D2R}
+  // ---- texture (mip levels, gray bytes) ----
+  function loadTex(){
+    const img=new Image();img.decoding='async';
+    img.onload=()=>{try{const lv=[];for(const w of [1024,512,256,128]){const c=document.createElement('canvas');c.width=w;c.height=w/2;const g=c.getContext('2d',{willReadFrequently:true});
+        g.imageSmoothingQuality='high';g.drawImage(img,0,0,w,w/2);const d=g.getImageData(0,0,w,w/2).data,b=new Uint8Array(w*w/2);for(let k=0;k<b.length;k++)b[k]=d[k*4];lv.push({w,h:w/2,b})}
+      MV.tex=lv;MV.cache.clear();MV.key=''}catch(e){MV.texErr='Moon map could not be read.';console.error('moon',e)}};
+    img.onerror=()=>{MV.texErr='Moon map did not load; drawing a plain sphere.'};
+    img.src='data/moon-lroc-1024.jpg';
+  }
+  // sRGB encode table (linear 0..1.5 -> byte)
+  const ENC=new Uint8Array(4097);for(let k=0;k<=4096;k++){const x=Math.min(1,k/4096*1.5);ENC[k]=Math.round(255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055))}
+  const dec8=b=>{const x=b/255;return x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4)};
+  const TINT=[1.0,0.975,0.93];        // the Moon is a faintly warm gray
+  function lunarL(i){return Math.max(0.25,Math.min(1,1-0.019*i+2.42e-4*i*i-1.46e-6*i*i*i))} // McEwen 1991 polynomial, i in degrees (floored at 0.25: the real Moon keeps a bright limb at large phase angles)
+  function earthPhi(aE){const a=aE*D2R;return Math.max(0,(Math.sin(a)+(Math.PI-a)*Math.cos(a))/Math.PI)} // Lambert sphere phase law
+  // ---- the renderer: an N x N ImageData of the Moon, screen-up at position angle theta (deg, from north through east) ----
+  function renderImg(N,g,theta,bg){
+    const th=theta*D2R,ct=Math.cos(th),st_=Math.sin(th),nn=g.nn,ee=g.ee,E=g.E;
+    const U=[nn[0]*ct+ee[0]*st_,nn[1]*ct+ee[1]*st_,nn[2]*ct+ee[2]*st_],Rt=[nn[0]*st_-ee[0]*ct,nn[1]*st_-ee[1]*ct,nn[2]*st_-ee[2]*ct];
+    const bx=[dot(Rt,g.X),dot(U,g.X),dot(E,g.X)],by=[dot(Rt,g.Y),dot(U,g.Y),dot(E,g.Y)],bz=[dot(Rt,g.N),dot(U,g.N),dot(E,g.N)],sv=[dot(Rt,g.s),dot(U,g.s),dot(E,g.s)];
+    const Lp=lunarL(g.i),es=0.03*Math.pow(earthPhi(180-g.i),0.6);
+    // exposure follows the eye: the brightest point of the visible lit part (sub-solar point, or the limb nearest it) maps to near white
+    const m0=g.i<90?1:Math.max(0.02,Math.sin(g.i*D2R)),m1=g.i<90?Math.cos(g.i*D2R):0,pmax=2*Lp*m0/(m0+m1+1e-6)+(1-Lp)*m0,EXPO=1.0/Math.max(0.02,pmax);
+    const id=new ImageData(N,N),px=id.data,rad=N/2,inv=1/(rad-0.5);
+    const bgl=bg.map(dec8);
+    let T=null;if(MV.tex){const need=N*2.6;T=MV.tex[MV.tex.length-1];for(let k=MV.tex.length-1;k>=0;k--){T=MV.tex[k];if(T.w>=need)break}}
+    const tw=T?T.w:0,thh=T?T.h:0,tb=T?T.b:null,bil=N>=160,ku=tw/(2*Math.PI),kv=thh/Math.PI;
+    for(let j=0;j<N;j++){const sy=(rad-(j+0.5))*inv;
+      for(let k=0;k<N;k++){const sx=((k+0.5)-rad)*inv,rr=sx*sx+sy*sy;if(rr>=1+2*inv)continue;
+        const r=Math.sqrt(rr),cov=Math.max(0,Math.min(1,(1-r)/inv+0.5));if(cov<=0)continue;
+        const sz=rr<1?Math.sqrt(1-rr):0;
+        let alb=0.55;
+        if(tb){const x=sx*bx[0]+sy*bx[1]+sz*bx[2],y=sx*by[0]+sy*by[1]+sz*by[2],z=sx*bz[0]+sy*bz[1]+sz*bz[2];
+          let u=(Math.atan2(y,x)+Math.PI)*ku,v=(Math.PI/2-Math.asin(z>1?1:z<-1?-1:z))*kv;
+          if(bil){u-=0.5;v-=0.5;let u0=Math.floor(u),v0=Math.floor(v);const fu=u-u0,fv=v-v0;let u1=u0+1,v1=v0+1;
+            u0=(u0+tw)%tw;u1=u1%tw;if(v0<0)v0=0;if(v1>thh-1)v1=thh-1;if(v0>thh-1)v0=thh-1;
+            alb=((tb[v0*tw+u0]*(1-fu)+tb[v0*tw+u1]*fu)*(1-fv)+(tb[v1*tw+u0]*(1-fu)+tb[v1*tw+u1]*fu)*fv)/255}
+          else{let ui=u|0,vi=v|0;if(ui>=tw)ui=tw-1;if(vi>=thh)vi=thh-1;alb=tb[vi*tw+ui]/255}}
+        const mu0=sx*sv[0]+sy*sv[1]+sz*sv[2];
+        let I=es;if(mu0>0)I+=EXPO*(2*Lp*mu0/(mu0+sz+1e-6)+(1-Lp)*mu0);
+        const o=(j*N+k)*4,lin=alb*I;
+        px[o]=ENC[Math.min(4096,((bgl[0]+lin*TINT[0])/1.5*4096)|0)];px[o+1]=ENC[Math.min(4096,((bgl[1]+lin*TINT[1])/1.5*4096)|0)];px[o+2]=ENC[Math.min(4096,((bgl[2]+lin*TINT[2])/1.5*4096)|0)];
+        px[o+3]=Math.round(255*cov)}}
+    return id;
+  }
+  // small sprites for icons, cached by size / minute / angle / observer
+  function sprite(N,t,o,theta,bg){
+    const key=N+'|'+Math.round(t/60000)+'|'+Math.round(theta*2)+'|'+(o?o.lat.toFixed(2)+','+o.lon.toFixed(2):'geo')+'|'+bg+'|'+(MV.tex?1:0);
+    let c=MV.cache.get(key);if(c){MV.cache.delete(key);MV.cache.set(key,c);return c}
+    const g=geom(t,o);c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(renderImg(N,g,theta,bg),0,0);
+    MV.cache.set(key,c);while(MV.cache.size>10)MV.cache.delete(MV.cache.keys().next().value);return c;
+  }
+  // icon(c,x,y,r,opts): draw the real Moon of radius r (canvas units) at x,y. opts.t (default map time), opts.obs (null =
+  // Earth's center, celestial north up), opts.theta (PA of screen-up, deg), opts.dim (alpha), opts.ring (outline color).
+  function icon(c,x,y,r,opt){
+    if(!A())return false;opt=opt||{};
+    const m=c.getTransform(),sc=Math.hypot(m.a,m.b)||1,N=Math.max(8,Math.min(256,Math.ceil(2*r*sc)));
+    const spr=sprite(N,opt.t==null?st.t:opt.t,opt.obs||null,opt.theta||0,opt.bg||[52,61,78]);
+    c.save();if(opt.dim!=null)c.globalAlpha*=opt.dim;c.imageSmoothingEnabled=true;c.drawImage(spr,x-r,y-r,2*r,2*r);
+    if(opt.ring!==false){c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=opt.ring||'#1d2430';c.lineWidth=opt.lw||Math.max(1,r*(c===ctx?VZ.z:1)/8);c.stroke()}
+    c.restore();return true;
+  }
+  // ---- card ----
+  const C16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const dirWord=a=>['top','upper right','upper right','right','lower right','lower right','bottom','lower left','lower left','left','upper left','upper left'][clock(a)%12]; // a: screen angle counterclockwise from up
+  const clock=a=>{const h=Math.round(norm(-a)/30)%12;return h===0?12:h};
+  const sg=(v,d)=>(v<0?'−':'+')+Math.abs(v).toFixed(d==null?1:d);
+  function size(){
+    const cv=MV.cv;if(!cv)return;const w=Math.min(240,Math.max(160,Math.floor(cv.parentElement.clientWidth)));const dpr=Math.min(3,window.devicePixelRatio||1);
+    if(w===MV.size&&dpr===MV.dpr)return;MV.size=w;MV.dpr=dpr;cv.style.width=cv.style.height=w+'px';cv.width=cv.height=Math.round(w*dpr);MV.key='';
+  }
+  function drawCard(force){
+    const cv=MV.cv;if(!cv||!MV.open)return;size();
+    const o=observer(),t=st.t,key=Math.round(t/20000)+'|'+o.lat.toFixed(3)+','+o.lon.toFixed(3)+'|'+MV.zen+'|'+MV.size+'|'+MV.dpr+'|'+(MV.tex?1:0);
+    const now=performance.now();
+    if(!force){if(key===MV.key){if(!MV.low||now-MV.last<250)return}else if(now-MV.last<120)return}
+    const low=!force&&key!==MV.key&&now-MV.last<400; // time is running fast: half-resolution disk, full resolution once it settles
+    MV.key=key;MV.last=now;MV.low=low;
+    const t0=performance.now(),g=geom(t,o);MV.g=g;
+    const a=A(),ob=new a.Observer(o.lat,o.lon,0),eq=a.Equator(a.Body.Moon,new Date(t),ob,true,true),hz=a.Horizon(new Date(t),ob,eq.ra,eq.dec,'normal');g.alt=hz.altitude;g.az=hz.azimuth;
+    const theta=MV.zen?g.q:0,c=MV.cx,S=cv.width,N=Math.round(S*0.86),off=Math.round((S-N)/2);
+    const sunAlt=(()=>{const se=a.Equator(a.Body.Sun,new Date(t),ob,true,true);return a.Horizon(new Date(t),ob,se.ra,se.dec,'normal').altitude})();
+    const sky=sunAlt>0?[96,132,176]:sunAlt>-6?[30,44,76]:sunAlt>-12?[13,19,38]:[5,8,17];g.sunAlt=sunAlt;
+    c.setTransform(1,0,0,1,0,0);c.fillStyle=`rgb(${sky})`;c.fillRect(0,0,S,S);
+    const Nr=low?Math.round(N/2):N,img=renderImg(Nr,g,theta,sky);const tmp=MV.tmp&&MV.tmp.width===Nr?MV.tmp:(MV.tmp=Object.assign(document.createElement('canvas'),{width:Nr,height:Nr}));
+    tmp.getContext('2d').putImageData(img,0,0);c.globalAlpha=g.alt<0?0.45:1;c.imageSmoothingEnabled=true;c.drawImage(tmp,off,off,N,N);c.globalAlpha=1;
+    // orientation ticks on the rim: celestial north (N) and east (E) as they fall on this drawing
+    const k=MV.dpr,cx0=S/2,R0=N/2,tick=(pa,lab,col)=>{const a2=(pa-theta)*D2R,ux=-Math.sin(a2),uy=-Math.cos(a2);
+      c.beginPath();c.moveTo(cx0+ux*(R0+3*k),cx0+uy*(R0+3*k));c.lineTo(cx0+ux*(R0+9*k),cx0+uy*(R0+9*k));c.strokeStyle=col;c.lineWidth=1.5*k;c.stroke();
+      c.font=`600 ${11*k}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.fillStyle=col;c.fillText(lab,cx0+ux*(R0+15*k),cx0+uy*(R0+15*k))};
+    tick(0,'N','#9fc3ff');tick(90,'E','#9fc3ff');
+    c.font=`${11*k}px system-ui`;c.textAlign='left';c.textBaseline='bottom';c.fillStyle='rgba(230,236,248,.85)';c.fillText(MV.zen?'↑ zenith (overhead)':'↑ celestial north',5*k,S-4*k);
+    if(g.alt<0){c.textAlign='right';c.fillStyle='#ffd7a0';c.fillText('Below horizon',S-5*k,S-4*k)}
+    MV.ms=performance.now()-t0;
+  }
+  function riseSet(t,o){
+    const a=A(),k=o.lat.toFixed(3)+','+o.lon.toFixed(3),R=MV.rs;
+    if(R&&R.k===k&&t>=R.t0&&(!R.next||t<R.next))return R;
+    const ob=new a.Observer(o.lat,o.lon,0),d=new Date(t),r=a.SearchRiseSet(a.Body.Moon,ob,+1,d,2),s=a.SearchRiseSet(a.Body.Moon,ob,-1,d,2);
+    const nx=[r,s].filter(Boolean).map(x=>x.date.getTime());
+    return MV.rs={k,t0:t,next:nx.length?Math.min(...nx):t+3600e3,rise:r&&r.date.getTime(),set:s&&s.date.getTime()};
+  }
+  function ageDays(t){const a=A(),G=MV.age;if(G&&t>=G.nm&&t<G.nm+29.2*86400e3)return (t-G.nm)/86400e3;
+    const p=a.SearchMoonPhase(0,new Date(t),-31);if(!p)return null;MV.age={nm:p.date.getTime()};return (t-MV.age.nm)/86400e3}
+  function readouts(){
+    const g=MV.g,el=$('mvRead');if(!g||!el)return;const a=A(),t=st.t,o=g.o,d=new Date(t);
+    const il=a.Illumination(a.Body.Moon,d),ph=a.MoonPhase(d),lib=a.Libration(d);
+    const se=a.Equator(a.Body.Sun,d,new a.Observer(o.lat,o.lon,0),true,true);
+    const limb=g.chi-g.q,frac=il.phase_fraction;
+    const limbTxt=frac>0.985?'Full or nearly: the lit side faces you':frac<0.01?'New or nearly: the lit side faces away':`Lit side toward the <b>${dirWord(limb)}</b> (${clock(limb)} o'clock)`;
+    const R=riseSet(t,o),age=ageDays(t),mi=g.km/1.609344,arc=2*Math.asin(1737.4/g.km)/D2R*60;
+    const f=x=>x?dfmt.format(new Date(x)):'—';
+    const row=(k,v)=>`<div class="mvr"><span>${k}</span><b>${v}</b></div>`;
+    const h=row('Phase',`${phaseName(ph)} · ${(frac*100).toFixed(1)}% lit`)+
+      row('Age',age==null?'—':`${age.toFixed(1)} days since new moon`)+
+      row('As you see it',limbTxt)+
+      row('Altitude / azimuth',`${sg(g.alt)}° · ${g.az.toFixed(1)}° ${C16[Math.round(norm(g.az)/22.5)%16]}${g.alt<0?' (below the horizon)':''}`)+
+      row('Bright limb χ',`${g.chi.toFixed(1)}° from north through east`)+
+      row('Parallactic angle q',`${sg(g.q)}° (zenith's direction from north)`)+
+      row('Lunar axis',`${g.axis.toFixed(1)}° position angle of the Moon's north pole`)+
+      row('Libration from here',`lat ${sg(g.sub.lat,2)}°, lon ${sg(g.sub.lon,2)}° <span class="mu">(Earth's center: ${sg(lib.elat,2)}°, ${sg(lib.elon,2)}°)</span>`)+
+      row('Distance / size',`${Math.round(mi).toLocaleString()} mi · ${arc.toFixed(1)}′ across`)+
+      row('Next rise / set',`${f(R.rise)} · ${f(R.set)}`)+
+      row('Observer',`${o.src} (${fmtLL(o.lat,o.lon)})`);
+    if(el._h!==h){el._h=h;el.innerHTML=h}
+    const e2=$('mvErr');if(e2){e2.hidden=!MV.texErr;e2.textContent=MV.texErr}
+  }
+  function info(){if(!MV.open)return;drawCard(false);const now=performance.now();if(now-MV.ui<300)return;MV.ui=now;readouts()}
+  function init(){
+    const host=$('plugins');if(!host)return;loadTex();
+    const css=document.createElement('style');css.textContent=`
+#mvBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#mvBox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+#mvBox .mvBtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#mvBox .mvBtns button{border:1px solid var(--line);border-radius:9px}
+#mvBox .mvBtns button.on{background:var(--ink);color:#fff}
+#mvWrap{display:flex;justify-content:center;max-width:100%}
+#mvCv{display:block;border-radius:12px;max-width:100%}
+.mvr{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.mvr span{color:var(--mute)}.mvr b{font-weight:600}
+#mvBox .mu,#mvBox .note{color:var(--mute);font-size:12px;font-weight:400}#mvBox .note{margin:6px 0 2px}
+@media (max-width:600px){#mvBox .mu,#mvBox .note{font-size:13px}}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#mvBox{margin:4px 0;padding:2px 10px}#mvBox summary{padding:2px 0}}`;
+    document.head.appendChild(css);
+    const d=document.createElement('details');d.id='mvBox';
+    d.innerHTML=`<summary>☾ Moon as seen from here</summary>
+<div class="mvBtns"><button id="mvZen" class="on">Zenith up (as you see it)</button><button id="mvNorth">Celestial north up</button></div>
+<div id="mvWrap"><canvas id="mvCv" aria-label="The Moon as seen from the observer"></canvas></div>
+<div id="mvRead"></div><p id="mvErr" class="note" hidden></p>
+<p class="note"><b>How it is drawn:</b> the Moon's real surface on a sphere, turned by libration (the point of the Moon facing you) and the tilt of its axis, lit from the Sun's true direction. <b>Zenith up</b> turns the disk so the point straight over your head is at the top, the way the Moon sits in your sky; <b>Celestial north up</b> puts north at the top and east on the left, like most telescope photos. The N and E ticks show where north and east fall. Angles are position angles from north through east (Meeus, <i>Astronomical Algorithms</i>, ch. 48 and 14). The faint glow on the dark side is earthshine: sunlight bounced off Earth, strongest at a thin crescent (Earth is nearly full as seen from the Moon) and gone near full Moon. Real earthshine is about 1/10,000 as bright as direct sunlight (Glenar et al. 2019); it is brightened here so you can see it.</p>
+<p class="note">Moon map: NASA Scientific Visualization Studio CGI Moon Kit (LRO LROC WAC mosaic; public domain). Positions, phase, libration and rise/set: Astronomy Engine (Don Cross, MIT). Map ☾ and the Moon panel icon show the Moon from Earth's center, north up.</p>`;
+    host.appendChild(d);MV.cv=$('mvCv');MV.cx=MV.cv.getContext('2d');
+    d.addEventListener('toggle',()=>{MV.open=d.open;MV.key='';MV.ui=0;if(d.open){size();drawCard(true);readouts()}});
+    const set=z=>{MV.zen=z;$('mvZen').classList.toggle('on',z);$('mvNorth').classList.toggle('on',!z);MV.key='';drawCard(true)};
+    $('mvZen').onclick=()=>set(true);$('mvNorth').onclick=()=>set(false);
+    addEventListener('resize',()=>{if(MV.open){size();drawCard(true)}});
+  }
+  registerPlugin({name:'moon',init,info});
+  window.__moonR={MV,geom,icon,renderImg,chiMeeus,qMeeus,observer,lunarL,earthPhi,drawCard,readouts};
 })();
 
 }
