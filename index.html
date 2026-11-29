@@ -228,7 +228,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <span><i style="background:#505c70"></i>Astronomical twilight</span>
   <span><i style="background:#465267"></i>Night, no Moon</span>
   <span><i style="background:#9097a3"></i>Night, full Moon high†</span>
-  <span><i style="background:#f4f7fa;border:1px solid #b9c3cf"></i>Seasonal snow*</span>
+  <span><i style="background:#d9dee5;border:1px solid #b9c3cf"></i>Seasonal snow*</span>
   <span><i style="background:#c9dca6"></i>Summer green*</span>
   <span><i style="background:#d8cfb8"></i>Winter dormant*</span>
   <span>Dotted lines: coming path of ☀ and ☾</span>
@@ -541,7 +541,7 @@ function seasonLand(){
   ctx.globalAlpha=0.85*b;band(-23,snowS,'#c9dca6');ctx.globalAlpha=0.85*g;band(-23,snowS,'#d8cfb8');
   ctx.globalAlpha=1;
   // snow caps with a soft edge
-  for(let i=0;i<4;i++){ctx.globalAlpha=0.25+i*0.25;band(90,snowN+4-i*1.3,'#f4f7fa');band(snowS-4+i*1.3,-90,'#f4f7fa')}
+  for(let i=0;i<4;i++){ctx.globalAlpha=0.25+i*0.25;band(90,snowN+4-i*1.3,'#d9dee5');band(snowS-4+i*1.3,-90,'#d9dee5')}
   ctx.restore();
 }
 // --- measure tool: true great-circle distance ---
@@ -2014,7 +2014,7 @@ registerPlugin({name:'sats',
     const ht=$('cmpHeadTxt'),hh=headHTML(cur);if(ht._h!==hh){ht._h=hh;ht.textContent=hh}
   }
   // --- map ---
-  function label(c,txt,x,y,col){c.font='600 12px system-ui';c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=3.5;c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y)}
+  function label(c,txt,x,y,col){const fs=fpx(12,12);c.font=`600 ${fs}px system-ui`;c.textAlign='left';c.textBaseline='middle';haloText(c,txt,x,y,col,fs*0.29)} // sharp-canvas helpers: >=12 CSS px on phones
   function draw(c){
     if(!CP.on)return;const o=observer(),r=(cur&&cur.t===st.t&&cur.o.lat===o.lat&&cur.o.lon===o.lon)?cur:(cur=calc(st.t,o));
     const fitLike=st.proj==='fit'||st.proj==='dist',okPt=q=>!(fitLike&&q.lat<-60);
@@ -2292,7 +2292,9 @@ registerPlugin({name:'sats',
     if(w!==GV.cw||h!==GV.ch||dpr!==GV.dpr){GV.cw=w;GV.ch=h;GV.dpr=dpr;GV.cv.width=Math.round(w*dpr);GV.cv.height=Math.round(h*dpr);GV.cv.style.width=w+'px';GV.cv.style.height=h+'px';GV.key=''}
   }
   function setMode(m){GV.mode=m;document.querySelectorAll('#gvMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('gvFace').style.display=m==='pano'?'':'none';size();GV.key=''}
-  function setPicking(v){GV.picking=v;$('gvPick').classList.toggle('on',v);$('gvPick').textContent=v?'Tap the map…':'📌 Pick on map'}
+  function setPicking(v){
+    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}} // one tap tool at a time
+    GV.picking=v;$('gvPick').classList.toggle('on',v);$('gvPick').textContent=v?'Tap the map…':'📌 Pick on map'}
   function init(){
     const host=$('plugins');if(!host)return;
     const css=document.createElement('style');css.textContent=`
@@ -2327,6 +2329,9 @@ registerPlugin({name:'sats',
       const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
       setPicking(false);if(!q)return;GV.pick={lat:q.lat,lon:q.lon};GV.key='';GV.ui=0;
     },true);
+    // any other tap tool (Measure, Light at a point, Depth at a point, compass point) or a route pick cancels a pending pick
+    document.addEventListener('click',e=>{if(GV.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt'))setPicking(false)},true);
+    $('route').addEventListener('change',()=>{if(GV.picking)setPicking(false)});
     GV.cv.addEventListener('click',e=>{
       const r=GV.cv.getBoundingClientRect(),x=(e.clientX-r.left)*GV.cw/r.width,y=(e.clientY-r.top)*GV.ch/r.height;
       let best=null,bd=22*22;const pri={sun:0,moon:0,planet:1,star:2,con:3};
@@ -2486,10 +2491,12 @@ registerPlugin({name:'sats',
     // with 📍 Light at a point on, the same tap also shows the depth here
     const prevClick=cv.onclick;
     cv.onclick=e=>{
-      const wpOn=!!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on'));
-      if(OF.on&&(OF.ptOn||wpOn)){const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
-        if(q&&!(isFit()&&q.lat<-60)){OF.pt={lat:q.lat,lon:q.lon};ptUI()}}
-      if(OF.ptOn)return;return prevClick&&prevClick(e);
+      const wpOn=!!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on'));let q=null;
+      if(OF.on&&(OF.ptOn||wpOn)){const r=cv.getBoundingClientRect();q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}
+      // let the other tap tools read the tap first: showing the depth box above the map shifts the map down
+      const ret=OF.ptOn?undefined:prevClick&&prevClick(e);
+      if(q&&!(isFit()&&q.lat<-60)){OF.pt={lat:q.lat,lon:q.lon};ptUI()}
+      return ret;
     };
     const mb=$('meas'),pm=mb.onclick;mb.onclick=e=>{pm(e);if(meas.on&&OF.ptOn)setPt(false)};
     const ro=$('route'),pr=ro.onchange;ro.onchange=e=>{pr(e);if(meas.on&&OF.ptOn)setPt(false)};
@@ -2517,12 +2524,12 @@ registerPlugin({name:'sats',
   }
   function draw(c){
     if(!OF.on||!OF.data)return;const fitLike=isFit();
-    c.save();c.font='600 11px system-ui';c.textBaseline='middle';c.lineJoin='round';
+    const fs=fpx(11,12);c.save();c.font=`600 ${fs}px system-ui`;c.textBaseline='middle';c.lineJoin='round';
     for(const f of FEAT){if(fitLike&&f.lat<-60)continue;const [x,y]=proj(f.lat,f.lon);if(!isFinite(x)||!isFinite(y))continue;
       c.beginPath();if(f.t==='deep'){c.moveTo(x,y+4);c.lineTo(x-4,y-3);c.lineTo(x+4,y-3);c.closePath()}else c.arc(x,y,3,0,7);
       c.fillStyle=f.t==='deep'?'#fff':'#1d2430';c.fill();c.strokeStyle=f.t==='deep'?'#1d2430':'#fff';c.lineWidth=1.2;c.stroke();
-      const right=x<W-120;c.textAlign=right?'left':'right';const tx=x+(right?7:-7);
-      c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.85)';c.strokeText(f.n,tx,y);c.fillStyle='#1d2430';c.fillText(f.n,tx,y)}
+      const gap=Math.max(7,fs*0.4),right=x+gap+c.measureText(f.n).width<W-4;c.textAlign=right?'left':'right';const tx=x+(right?gap:-gap);
+      haloText(c,f.n,tx,y,'#1d2430',fs*0.27,'rgba(255,255,255,.85)')}
     if(OF.pt&&OF.ptOn){if(!(fitLike&&OF.pt.lat<-60)){const [x,y]=proj(OF.pt.lat,OF.pt.lon);
       c.strokeStyle='#1f5fa8';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.stroke();
       c.beginPath();c.moveTo(x-13,y);c.lineTo(x-4,y);c.moveTo(x+4,y);c.lineTo(x+13,y);c.moveTo(x,y-13);c.lineTo(x,y-4);c.moveTo(x,y+4);c.lineTo(x,y+13);c.stroke()}}
