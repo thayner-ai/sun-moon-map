@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Sun &amp; Moon Over a Flat Earth Map</title>
 <style>
+.controls .label .dsk{display:none}
 :root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--sun:#f2a516;--moon:#6b7c93;--acc:#2f6fd6}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
@@ -84,6 +85,22 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   main>.grid .row span[data-short]::after{content:attr(data-short);font-size:12.5px}
   main>.legend,main>p.legend{order:5}
   main>.notes{order:6}
+  /* tighter: one-row playback, one-line view buttons, Sun+Seasons left / Moon right */
+  .sub{display:none}
+  .controls .label .dsk{display:inline}
+  h1{font-size:15px;margin:0 0 1px}
+  .controls{flex-wrap:wrap}
+  main>.controls{gap:3px 4px}
+  .controls button{font-size:11.5px;padding:5px 6px;white-space:nowrap;line-height:1.2}
+  .controls button[data-short]{font-size:0}
+  .controls button[data-short]::after{content:attr(data-short);font-size:11.5px}
+  .controls .seg{flex-wrap:nowrap}
+  .controls select,.controls input[type=datetime-local]{font-size:11.5px;padding:4px 6px}
+  main>.grid{grid-template-areas:"sun moon" "seasons moon";gap:5px}
+  main>.grid>.card{padding:5px 9px}
+  main>.grid .card h3{font-size:12px;margin:0 0 2px}
+  main>.grid .row{font-size:12px;line-height:1.3}
+  main>.grid .row span[data-short]::after{font-size:12px}
 }
 </style>
 </head>
@@ -118,46 +135,46 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 </div>
 <p class="hint">Tap land to see it at true scale · tap ocean to pause or play</p>
 <div class="controls">
-  <div class="label">Playback</div>
+  <div class="label">Playback <span class="dsk">(speed per second)</span></div>
   <button class="solo on" id="live">● Live</button>
   <button class="solo" id="play">❚❚ Pause</button>
   <div class="seg" id="speeds">
-    <button data-s="1" class="on">Real time</button>
-    <button data-s="3600">1 hr/s</button>
-    <button data-s="21600">6 hr/s</button>
-    <button data-s="86400">1 day/s</button>
-    <button data-s="604800">1 wk/s</button>
-    <button data-s="2592000">1 mo/s</button>
+    <button data-s="1" class="on" data-short="Real">Real time</button>
+    <button data-s="3600" data-short="1 hr">1 hr/s</button>
+    <button data-s="21600" data-short="6 hr">6 hr/s</button>
+    <button data-s="86400" data-short="1 day">1 day/s</button>
+    <button data-s="604800" data-short="1 wk">1 wk/s</button>
+    <button data-s="2592000" data-short="1 mo">1 mo/s</button>
   </div>
-  <button class="solo" id="year">🌍 Watch a year</button>
+  <button class="solo" id="year" data-short="🌍 Year">🌍 Watch a year</button>
   <button class="solo" id="trace">✦ Trace</button>
-  <button class="solo" id="rev" title="Run time backward">⇄ Reverse</button>
+  <button class="solo" id="rev" title="Run time backward" data-short="⇄ Rev">⇄ Reverse</button>
   <div class="label">View</div>
   <div class="seg" id="proj">
-    <button data-p="polar">Pole · true N–S distance</button>
-    <button data-p="fe">Flat-Earth model</button>
-    <button data-p="area">Pole · true area</button>
-    <button data-p="fit" class="on">Best-fit distances</button>
-    <button data-p="dist">Distances-only</button>
-    <button data-p="flat">Flat rectangle</button>
+    <button data-p="polar" data-short="N–S true">Pole · true N–S distance</button>
+    <button data-p="fe" data-short="Flat-Earth">Flat-Earth model</button>
+    <button data-p="area" data-short="True area">Pole · true area</button>
+    <button data-p="fit" class="on" data-short="Best-fit">Best-fit distances</button>
+    <button data-p="dist" data-short="Distances">Distances-only</button>
+    <button data-p="flat" data-short="Rectangle">Flat rectangle</button>
   </div>
   <div class="seg" id="frame">
-    <button data-f="earth" class="on">Earth fixed</button>
-    <button data-f="sun">Sun fixed</button>
+    <button data-f="earth" class="on" data-short="Earth">Earth fixed</button>
+    <button data-f="sun" data-short="Sun">Sun fixed</button>
   </div>
   <button class="solo" id="meas">📏 Measure</button>
-  <button class="solo" id="me">📍 My location</button>
-  <button class="solo" id="fly">✈ Flight paths</button>
-  <button class="solo" id="trip">🧭 Trip planner</button>
+  <button class="solo" id="me" data-short="📍 Me">📍 My location</button>
+  <button class="solo" id="fly" data-short="✈ Flights">✈ Flight paths</button>
+  <button class="solo" id="trip" data-short="🧭 Trips">🧭 Trip planner</button>
   <select id="route" hidden aria-label="Pick a route"><option value="">Pick a route…</option></select>
   <div class="label">Date &amp; time</div>
   <input type="datetime-local" id="when">
   <button class="solo" id="now">Now</button>
   <div class="seg" id="jumps">
-    <button data-j="mar">Mar equinox</button>
-    <button data-j="jun">Jun solstice</button>
-    <button data-j="sep">Sep equinox</button>
-    <button data-j="dec">Dec solstice</button>
+    <button data-j="mar" data-short="Mar eq.">Mar equinox</button>
+    <button data-j="jun" data-short="Jun sol.">Jun solstice</button>
+    <button data-j="sep" data-short="Sep eq.">Sep equinox</button>
+    <button data-j="dec" data-short="Dec sol.">Dec solstice</button>
   </div>
 </div>
 
