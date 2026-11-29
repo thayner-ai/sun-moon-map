@@ -47,8 +47,8 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 .ropt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;margin:4px 0;padding:9px 10px;font-size:14px;background:var(--card)}
 .ropt.on{border-color:#0b7a75;background:#e6f5f4;color:var(--ink)}.ropt small{color:var(--mute)}
 .leg{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}.leg b{font-size:14px}
-.mbox.trk{background:#fff1e8;border-color:#f0a070;font-size:13px}.trk b{font-size:14px}.trk p{margin:4px 0}.trk small{color:var(--mute)}
-.trk i{display:inline-block;width:22px;border-top:3px dashed #e8590c;vertical-align:middle;margin-right:5px}
+.trk{font-size:13px}.trk b{font-size:14px}.trk p{margin:4px 0}.trk small{display:block;line-height:1.4;color:var(--mute)}
+#tTrack:not(:empty){border-top:1px solid var(--line);padding-top:4px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .notes{margin-top:12px}
 .notes h2{font-size:16px;margin:14px 0 6px}
@@ -525,42 +525,29 @@ function drawFlights(){
     ctx.strokeStyle=hi?'#d6336c':'rgba(122,62,160,.55)';ctx.lineWidth=hi?3:1.4;ctx.setLineDash(hi?[]:[5,4]);polyline(gcPath(A,B,90),false)}
   ctx.setLineDash([]);ctx.font='600 12px system-ui';ctx.textAlign='center';
   for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle='#7a3ea0';ctx.fill();ctx.fillStyle='#1d2430';ctx.fillText(k,x,y-8)}
-  for(const k of trkKeys(ROUTES)){const [a,b]=k.split('-'),T=TRACKS[k];if(!T.via)continue;
-    const hi=fly.sel&&(fly.sel===k||fly.sel===b+'-'+a);drawTrack(T,{lat:HUBS[a][0],lon:HUBS[a][1]},{lat:HUBS[b][0],lon:HUBS[b][1]},hi)}
   ctx.restore();
 }
-// --- typical tracks: how flights really fly (flightpaths.com recordings; no waypoints are published) ---
-// Drawn only where recorded flights share a named crossing: one great-circle bend over that place (real coordinates).
-// lo/hi = recorded range, med = median of the listed recordings (n), gc = source's shortest distance, all miles.
-const NOU=['New Caledonia, near Nouméa',-22.2756,166.4581],NAN=['Fiji, near Nadi',-17.7553,177.4431];
+// --- measured lengths: recorded flights on flightpaths.com (lengths only; no tracks are drawn) ---
+// lo/hi = recorded range, med = median of the listed recordings, gc = source's shortest distance, all miles; keyed from-to in flight direction.
 const TRACKS={
-  'LAX-SYD':{gc:7494,lo:7551,hi:7795,med:7665,n:40,via:NOU,share:'19 of 40',when:'Sep–Oct 2026'},
-  'SYD-LAX':{gc:7494,lo:7545,hi:7870,med:7677,n:40,via:NAN,share:'13 of 40',when:'Sep–Oct 2026'},
-  'SFO-SYD':{gc:7424,lo:7511,hi:7796,med:7670.5,n:20,via:NOU,share:'7 of 20',when:'Jul–Oct 2026'},
-  'LAX-BNE':{gc:7168,lo:7234,hi:7360,med:7273,n:20,via:NOU,share:'10 of 20',when:'Jan–Oct 2026'},
-  // recorded lengths only: no common crossing off the shortest path, so no line is drawn
-  'LAX-MEL':{gc:7927,lo:7968,hi:8349,when:'Aug–Nov 2026',why:'no common crossing (Fiji 5, New Caledonia 4, American Samoa 3 of 30)'},
-  'DFW-SYD':{gc:8580,lo:8665,hi:8775,when:'Oct–Nov 2026',why:'crosses Mexico like the shortest path; no other common crossing'},
-  'IAH-SYD':{gc:8597,lo:8783,hi:8984,when:'Jan–Nov 2026',why:'crosses Mexico like the shortest path; no other common crossing'},
-  'HNL-SYD':{gc:5077,lo:5175,hi:5290,when:'Apr 2026',why:'no common crossing (New Caledonia 1 of 10)'},
-  'SYD-SFO':{gc:7424,lo:7498,hi:7759,when:'Feb–Mar 2026',why:'no common crossing (New Caledonia 1 of 10)'},
-  'SYD-DFW':{gc:8580,lo:8695,hi:8919,when:'Aug–Oct 2026',why:'crosses Mexico like the shortest path; no other common crossing (French Polynesia 1 of 10)'}};
+  'LAX-SYD':{gc:7494,lo:7551,hi:7795,med:7665,when:'Sep–Oct 2026'},
+  'SYD-LAX':{gc:7494,lo:7545,hi:7870,med:7677,when:'Sep–Oct 2026'},
+  'SFO-SYD':{gc:7424,lo:7511,hi:7796,med:7670.5,when:'Jul–Oct 2026'},
+  'LAX-BNE':{gc:7168,lo:7234,hi:7360,med:7273,when:'Jan–Oct 2026'},
+  'LAX-MEL':{gc:7927,lo:7968,hi:8349,when:'Aug–Nov 2026'},
+  'DFW-SYD':{gc:8580,lo:8665,hi:8775,when:'Oct–Nov 2026'},
+  'IAH-SYD':{gc:8597,lo:8783,hi:8984,when:'Jan–Nov 2026'},
+  'HNL-SYD':{gc:5077,lo:5175,hi:5290,when:'Apr 2026'},
+  'SYD-SFO':{gc:7424,lo:7498,hi:7759,when:'Feb–Mar 2026'},
+  'SYD-DFW':{gc:8580,lo:8695,hi:8919,when:'Aug–Oct 2026'}};
 // Trip planner legs are keyed from→to in the trip's direction, so trip home picks the eastbound entry (e.g. SYD-LAX).
 const trkKeys=rs=>rs.flatMap(r=>{const [a,b]=r.split('-');return [r,b+'-'+a]}).filter(k=>TRACKS[k]);
 const pct=(m,g)=>(m/g-1)*100,mi0=m=>Math.round(m).toLocaleString();
-function drawTrack(T,A,B,hi){
-  const V={lat:T.via[1],lon:T.via[2]};ctx.save();ctx.strokeStyle='#e8590c';ctx.lineWidth=hi?3:2;ctx.setLineDash([10,4,2,4]);
-  polyline([...gcPath(A,V,60),...gcPath(V,B,60).slice(1)],false);ctx.setLineDash([]);
-  if(hi){const [x,y]=proj(V.lat,V.lon),L=x>ctx.canvas.width-150;ctx.font='600 12px system-ui';ctx.textAlign=L?'right':'left';ctx.lineWidth=3;ctx.strokeStyle='#fff';
-    ctx.strokeText('typical, varies daily',L?x-7:x+7,y+4);ctx.fillStyle='#a33d00';ctx.fillText('typical, varies daily',L?x-7:x+7,y+4)}
-  ctx.restore();
-}
 function trkHTML(k){const T=TRACKS[k],[a,b]=k.split('-');
   const rng=`recorded ${mi0(T.lo)}–${mi0(T.hi)} mi (+${pct(T.lo,T.gc).toFixed(1)}% to +${pct(T.hi,T.gc).toFixed(1)}%), ${T.when}`;
-  if(!T.via)return `<p><b>${a} → ${b}:</b> no typical track drawn, ${T.why}. Shortest ${mi0(T.gc)} mi; ${rng}.</p>`;
-  return `<p><b>${a} → ${b}</b> <i></i>via ${T.via[0]} (${T.share} recorded flights)<br>Typical <b>${mi0(T.med)} mi</b>, +${Math.round(pct(T.med,T.gc))}% vs shortest ${mi0(T.gc)} mi · ${rng}</p>`}
-const TRK_NOTE='<small>Typical track (varies daily with winds) · source: flightpaths.com recorded flights. The orange dash-dot line marks the usual corridor; real tracks bend more, so they run longer than the line.</small>';
-function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+(keys.some(k=>TRACKS[k].via)?TRK_NOTE:'<small>Source: flightpaths.com recorded flights.</small>'):'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
+  return `<p><b>${a} → ${b}</b><br>${T.med?`Typical <b>${mi0(T.med)} mi</b>, +${Math.round(pct(T.med,T.gc))}% vs shortest ${mi0(T.gc)} mi · `:`Shortest ${mi0(T.gc)} mi · `}${rng}</p>`}
+const TRK_NOTE='<small>Measured lengths of recorded flights (source: flightpaths.com, dates shown). Real tracks bend with winds, so they usually run 1–5% longer than the shortest route drawn.</small>';
+function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+TRK_NOTE:'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
   SYD:['Sydney',-33.9399,151.1753],MEL:['Melbourne',-37.6690,144.8410],BNE:['Brisbane',-27.3842,153.1175],AKL:['Auckland',-37.0082,174.7850],LHR:['London Heathrow',51.4700,-0.4543],FRA:['Frankfurt',50.0379,8.5622],NRT:['Tokyo Narita',35.7720,140.3929],SCL:['Santiago',-33.3930,-70.7858]};
@@ -609,7 +596,6 @@ function drawTrip(){
   if(!trip.on||trip.sel===null||!trip.rs)return;const r=trip.rs[trip.sel];ctx.save();
   ctx.strokeStyle='#0b7a75';ctx.lineWidth=3.5;ctx.setLineDash([]);
   for(const l of r.legs)polyline(gcPath(apPt(l[0]),apPt(l[1]),120),false);
-  for(const k of tk)if(TRACKS[k].via){const [a,b]=k.split('-');drawTrack(TRACKS[k],apPt(a),apPt(b),true)}
   const stops=[r.legs[0][0],...r.legs.map(l=>l[1])];ctx.font='700 14px system-ui';ctx.textAlign='center';
   stops.forEach((k,i)=>{const [x,y]=proj(AP[k][1],AP[k][2]);ctx.beginPath();ctx.arc(x,y,i===0||i===stops.length-1?7:5.5,0,7);ctx.fillStyle=i===0?'#0b7a75':i===stops.length-1?'#d6336c':'#fff';ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle='#1d2430';ctx.fillText(k,x,y-12)});
