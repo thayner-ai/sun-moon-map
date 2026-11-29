@@ -1357,6 +1357,7 @@ function skySub(body,time){ // sub-body point (lat/lon) from geocentric vector, 
   const v=Astronomy.GeoVector(body,time,true),r=Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(time),v),eq=Astronomy.EquatorFromVector(r);
   return {lat:eq.dec,lon:((eq.ra-Astronomy.SiderealTime(time))*15+540)%360-180};
 }
+window.__astro={Astronomy,skySub}; // shared with later plugins (45-compass)
 function skyShadow(time){ // where the Sun→Moon shadow axis meets a spherical Earth (center line); null if it misses
   const S=Astronomy.GeoVector(Astronomy.Body.Sun,time,true),M=Astronomy.GeoVector(Astronomy.Body.Moon,time,true);
   let dx=M.x-S.x,dy=M.y-S.y,dz=M.z-S.z;const n=Math.hypot(dx,dy,dz);dx/=n;dy/=n;dz/=n;
@@ -1824,6 +1825,7 @@ registerPlugin({name:'sats',
 // Magnetic declination: NOAA World Magnetic Model WMM2025 (valid 2024-11-13 to 2029-11-13), coefficients from
 // NOAA NCEI's WMM2025.COF as packaged in the geomagnetism npm module v0.2.0; checked against NOAA's WMM2025 test values.
 (function(){
+  const {Astronomy,skySub}=window.__astro; // vendored astronomy-engine from plugin 20-sky
   const WMM={epoch:2025,from:Date.UTC(2024,10,13,3),to:Date.UTC(2029,10,13,3),
     g:[-29351.8,-1410.8,-2556.6,2951.1,1649.3,1361,-2404.1,1243.8,453.6,895,799.5,55.7,-281.1,12.1,-233.2,368.9,187.2,-138.7,-142,20.9,64.4,63.8,76.9,-115.7,-40.9,14.9,-60.7,79.5,-77,-8.8,59.3,15.8,2.5,-11.1,14.2,23.2,10.8,-17.5,2,-21.7,16.9,15,-16.8,0.9,4.6,7.8,3,-0.2,-2.5,-13.1,2.4,8.6,-8.7,-12.9,-1.3,-6.4,0.2,2,-1,-0.6,-0.9,1.5,0.9,-2.7,-3.9,2.9,-1.5,-2.5,2.4,-0.6,-0.1,-0.6,-0.1,1.1,-1,-0.2,2.6,-2,-0.2,0.3,1.2,-1.3,0.6,0.6,0.5,-0.1,-0.4,-0.2,-1.3,-0.7],
     h:[0,4545.4,0,-3133.6,-815.1,0,-56.6,237.5,-549.5,0,278.6,-133.9,212,-375.6,0,45.4,220.2,-122.9,43,106.1,0,-18.4,16.8,48.8,-59.8,10.9,72.7,0,-48.9,-14.4,-1,23.4,-7.4,-25.1,-2.3,0,7.1,-12.6,11.4,-9.7,12.7,0.7,-5.2,3.9,0,-24.8,12.2,8.3,-3.3,-5.2,7.2,-0.6,0.8,10,0,3.3,0,2.4,5.3,-9.1,0.4,-4.2,-3.8,0.9,-9.1,0,0,2.9,-0.6,0.2,0.5,-0.3,-1.2,-1.7,-2.9,-1.8,-2.3,0,-1.3,0.7,1,-1.4,0,0.6,-0.1,0.8,0.1,-1,0.1,0.2],
@@ -1871,11 +1873,12 @@ registerPlugin({name:'sats',
   }
   const bodyLine=(nm,b,extra)=>`${nm} <b>${Math.round(b.az)%360}° ${comp(b.az)}</b>, ${b.alt>=0?`${b.alt.toFixed(1)}° up`:`${sgn(b.alt)}° (below horizon)`}${extra||''}`;
   const dayTxt=t=>{const a=new Date(t),b=new Date();return a.toDateString()===b.toDateString()?'today':a.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+  const f2=v=>(v<0?'−':'')+Math.abs(v).toFixed(2);
   const latTxt=v=>`${Math.abs(v).toFixed(1)}°${v>=0?'N':'S'}`;
   // --- UI ---
   function init(){
     const css=document.createElement('style');css.textContent=`
-#cmpBox{background:#f2f7f1;border-color:#9cc59a;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start}
+#cmpBox{background:#f2f7f1;border-color:#9cc59a;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start}
 #cmpBox .rose{flex:0 0 auto;width:156px;height:156px;touch-action:manipulation}
 #cmpBox .txt{flex:1 1 200px;min-width:0;font-size:13px;line-height:1.4}#cmpBox .txt b{font-size:14px}
 #cmpBox .txt .m{color:var(--mute);font-size:12px}#cmpBox .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -1889,7 +1892,7 @@ registerPlugin({name:'sats',
     const box=document.createElement('div');box.className='mbox';box.id='cmpBox';box.hidden=true;
     box.innerHTML=`<canvas class="rose" id="cmpRose" aria-label="Compass rose with the Sun and Moon directions"></canvas><div class="txt"><div id="cmpTxt"></div>
 <div class="tools"><button class="solo" id="cmpPt">📍 Pick a point</button>${'DeviceOrientationEvent' in window?'<button class="solo" id="cmpHead">Use phone heading</button>':''}<button class="solo x" id="cmpX" aria-label="Close compass">✕</button></div><div class="m" id="cmpHeadTxt"></div></div>`;
-    const ref=$('wpPt')||$('mebox');ref.parentNode.insertBefore(box,ref.nextSibling);
+    const stg=document.querySelector('main>.stage')||$('mebox');stg.parentNode.insertBefore(box,stg.nextSibling); // under the map
     $('cmpX').onclick=()=>setOn(false);
     $('cmpPt').onclick=()=>{const b=$('wpPtBtn');if(b&&!b.classList.contains('on'))b.click()};
     if($('cmpHead'))$('cmpHead').onclick=toggleHeading; // permission is only ever asked from this tap
@@ -1949,7 +1952,7 @@ registerPlugin({name:'sats',
     return `<div>${bodyLine('☀ Sun',S)}</div>`+
       `<div>${bodyLine('☾ Moon',M,` · ${phaseName(r.elong)} ${Math.round(r.illum*100)}%`)}</div>`+
       `<div class="m">From ${o.src}: ${fmtPt(o.lat,o.lon)}</div>`+
-      `<div class="m">Sun azimuth ${S.az.toFixed(2)}° (ephemeris) vs great-circle bearing to ☀ ${S.brg.toFixed(2)}°: <span class="${ok(S.dAz)}">Δ ${Math.abs(S.dAz).toFixed(2)}°</span>; altitude ${S.alt.toFixed(2)}° = 90° − ${S.arc.toFixed(2)}° arc (${Math.round(S.mi).toLocaleString()} mi).</div>`+
+      `<div class="m">Sun azimuth ${S.az.toFixed(2)}° (ephemeris) vs great-circle bearing to ☀ ${S.brg.toFixed(2)}°: <span class="${ok(S.dAz)}">Δ ${Math.abs(S.dAz).toFixed(2)}°</span>; altitude ${f2(S.alt)}° = 90° − ${S.arc.toFixed(2)}° arc (${Math.round(S.mi).toLocaleString()} mi).</div>`+
       `<div class="m">Moon azimuth ${M.az.toFixed(2)}° vs bearing to ☾ ${M.brg.toFixed(2)}°: Δ ${Math.abs(M.dAz).toFixed(2)}° (Moon parallax lowers it ${(M.gcAlt-M.alt).toFixed(2)}° below 90° − arc).</div>`+
       `<div class="m">Sun overhead at ${latTxt(S.sub.lat)} ${dayTxt(r.t)} · Moon overhead at ${latTxt(M.sub.lat)} (dotted lines on the map).</div>`+
       `<div class="m">Magnetic declination here: ${de} (NOAA World Magnetic Model WMM2025${r.wmmOk?'':', outside its 2024–2029 range'}). A magnetic compass needle points ${Math.abs(dec).toFixed(1)}° ${dec>=0?'east':'west'} of true north; the rose shows true north.</div>`;
