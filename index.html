@@ -1533,6 +1533,7 @@ registerPlugin({name:'sky',
   }
 });
 window.__sky={SKY,select:skySelect,compute:skyCompute};
+window.Astronomy=Astronomy; // shared with later plugins (ground view)
 
 }
 {/* plugin 30-sats.js */
@@ -2037,6 +2038,337 @@ registerPlugin({name:'sats',
   registerPlugin({name:'compass',init,draw,info});
   // test hook (accuracy check)
   window.__compass={calc,wmmDecl,observer,state:CP};
+})();
+
+}
+{/* plugin 46-ground.js */
+// Plugin "ground": 🔭 Sky from the ground. What the sky looks like from one place (My location, else a point picked on
+// the map, else Longmont, CO) at the map's time, in two views: a 360° horizon panorama and a fisheye dome looking up.
+// Data (loaded only when the panel is first opened):
+//   data/stars.json — Yale Bright Star Catalog, 5th ed. (Hoffleit & Warren 1991, NASA ADC / CDS V/50; public domain),
+//     via github.com/brettonw/YaleBrightStarCatalog (bsc5-short.json). All stars to V 5.0 plus the fainter stars the
+//     stick figures use. J2000 positions; proper motion not applied (under 0.02° for these stars since 2000).
+//   data/constellations.json — stick figures and names from d3-celestial by Olaf Frohn (BSD-3-Clause,
+//     github.com/ofrohn/d3-celestial), line ends matched to stars.json entries.
+// Positions: stars are precessed from J2000 to the date with the IAU 1976 precession angles (Lieske 1977; ζ, z, θ);
+// nutation and aberration (each under 0.006°) are left out. Sidereal time is the app's own gmst(). Sun from the app's
+// own positions() (same sun as the map). Moon (topocentric, with parallax) and the planets Mercury–Saturn from the
+// vendored Astronomy Engine (MIT). Refraction: Astronomy Engine's "normal" model (Saemundsson), applied to every
+// object's altitude. Sun and moon are drawn larger than life.
+(function(){
+  const GV={open:false,mode:'dome',face:180,lines:true,grid:true,stars:null,cons:null,names:null,loading:false,err:'',
+    pick:null,picking:false,key:'',lastDraw:0,drawn:[],sel:null,cw:0,ch:0,dpr:1,ms:0,P:null,Pday:-1,ui:0};
+  const DEF={lat:40.17,lon:-105.10,name:'Longmont, CO (default)'};
+  const A=()=>window.Astronomy;
+  const PL=[['Mercury','#b9b2a6'],['Venus','#fff3c4'],['Mars','#ff8a5c'],['Jupiter','#f3dcb2'],['Saturn','#e9d38f']];
+  const C16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const cmp=a=>C16[Math.round(norm(a)/22.5)%16];
+  const lerp=(a,b,f)=>a+(b-a)*f,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function observer(){
+    if(me.pos)return {lat:me.pos.lat,lon:me.pos.lon,name:'📍 My location',src:'me'};
+    if(GV.pick)return {lat:GV.pick.lat,lon:GV.pick.lon,name:'Picked point',src:'pick'};
+    return Object.assign({src:'def'},DEF);
+  }
+  // ---- data ----
+  function load(){
+    if(GV.stars||GV.loading)return;GV.loading=true;GV.err='';
+    Promise.all(['data/stars.json','data/constellations.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()})))
+      .then(([s,c])=>{
+        const n=s.stars.length,V=new Float64Array(n*3);
+        s.stars.forEach((x,i)=>{const ra=x[0]*D2R,de=x[1]*D2R;V[i*3]=Math.cos(de)*Math.cos(ra);V[i*3+1]=Math.cos(de)*Math.sin(ra);V[i*3+2]=Math.sin(de)});
+        GV.stars={raw:s.stars,V,n,alt:new Float32Array(n),az:new Float32Array(n),x:new Float32Array(n),y:new Float32Array(n)};
+        GV.names=new Map(s.names);
+        GV.cons=c.cons.map(k=>{const ra=k.p[0]*D2R,de=k.p[1]*D2R;return Object.assign({},k,{v:[Math.cos(de)*Math.cos(ra),Math.cos(de)*Math.sin(ra),Math.sin(de)]})});
+        GV.starCon=new Array(n).fill('');for(const k of GV.cons)for(const [a,b] of k.l){GV.starCon[a]=GV.starCon[a]||k.n;GV.starCon[b]=GV.starCon[b]||k.n}
+        GV.loading=false;GV.key='';
+      }).catch(e=>{GV.loading=false;GV.err='Could not load the star data ('+e.message+').';console.error('ground',e)});
+  }
+  // ---- astronomy ----
+  function precMatrix(t){ // IAU 1976 precession, J2000 -> mean equator and equinox of date (Meeus 21.2/21.3)
+    const T=(jd(t)-2451545)/36525,as=D2R/3600;
+    const ze=(2306.2181*T+0.30188*T*T+0.017998*T*T*T)*as,z=(2306.2181*T+1.09468*T*T+0.018203*T*T*T)*as,th=(2004.3109*T-0.42665*T*T-0.041833*T*T*T)*as;
+    const cz=Math.cos(ze),sz=Math.sin(ze),cZ=Math.cos(z),sZ=Math.sin(z),ct=Math.cos(th),s_=Math.sin(th);
+    return [cz*ct*cZ-sz*sZ,-sz*ct*cZ-cz*sZ,-s_*cZ, cz*ct*sZ+sz*cZ,-sz*ct*sZ+cz*cZ,-s_*sZ, cz*s_,-sz*s_,ct];
+  }
+  const mul=(a,b)=>{const r=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)r[i*3+j]=a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j];return r};
+  function horizMatrix(t,lat,lon){ // equator of date -> [East, North, Up]
+    const L=norm(gmst(jd(t)-2451545)+lon)*D2R,cL=Math.cos(L),sL=Math.sin(L),cp=Math.cos(lat*D2R),sp=Math.sin(lat*D2R);
+    return [-sL,cL,0, -sp*cL,-sp*sL,cp, cp*cL,cp*sL,sp];
+  }
+  function refr(h){ // refraction to add to a true (airless) altitude, degrees
+    const a=A();if(a&&a.Refraction)return a.Refraction('normal',h);
+    if(h<-1)h=-1;return 1.02/Math.tan((h+10.3/(h+5.11))*D2R)/60; // Saemundsson 1986 (same as above)
+  }
+  function vecAltAz(M,x,y,z){const e=M[0]*x+M[1]*y+M[2]*z,n=M[3]*x+M[4]*y+M[5]*z,u=M[6]*x+M[7]*y+M[8]*z;
+    const h=Math.asin(clamp(u,-1,1))/D2R;return {alt:h+refr(h),az:norm(Math.atan2(e,n)/D2R)}}
+  function sunLook(t,lat,lon){ // app's own sun (same as the map), topocentric difference is under 0.003°
+    const p=positions(t),d=p.sun.lat*D2R,H=(lon-p.sun.lon)*D2R,la=lat*D2R;
+    const u=Math.sin(la)*Math.sin(d)+Math.cos(la)*Math.cos(d)*Math.cos(H),e=-Math.cos(d)*Math.sin(H),n=Math.cos(la)*Math.sin(d)-Math.sin(la)*Math.cos(d)*Math.cos(H);
+    const h=Math.asin(clamp(u,-1,1))/D2R;return {alt:h+refr(h),true:h,az:norm(Math.atan2(e,n)/D2R),p};
+  }
+  function bodyLook(name,t,ob){const a=A(),d=new Date(t),eq=a.Equator(a.Body[name],d,ob,true,true),h=a.Horizon(d,ob,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth,ra:eq.ra*15,dec:eq.dec}}
+  function compute(t,o){
+    const day=Math.floor(t/86400e3);if(GV.Pday!==day){GV.P=precMatrix(t);GV.Pday=day}
+    const H=horizMatrix(t,o.lat,o.lon),M=mul(H,GV.P),out={t,o,H,M};
+    out.sun=sunLook(t,o.lat,o.lon);
+    const a=A();
+    if(a){const ob=new a.Observer(o.lat,o.lon,0);
+      out.moon=bodyLook('Moon',t,ob);const il=a.Illumination(a.Body.Moon,new Date(t));out.moon.frac=il.phase_fraction;out.moon.phase=il.phase_angle;
+      out.pl=PL.map(([nm,col])=>{const b=bodyLook(nm,t,ob);b.name=nm;b.col=col;try{b.mag=a.Illumination(a.Body[nm],new Date(t)).mag}catch(e){b.mag=1}return b});
+      // the sun in the same (Astronomy) frame, only for the moon's bright-limb direction
+      const s=bodyLook('Sun',t,ob);out.sunEq={ra:s.ra,dec:s.dec,alt:s.alt,az:s.az};
+    }
+    if(GV.stars){const S=GV.stars,V=S.V;for(let i=0;i<S.n;i++){const r=vecAltAz(M,V[i*3],V[i*3+1],V[i*3+2]);S.alt[i]=r.alt;S.az[i]=r.az}}
+    return out;
+  }
+  // ---- projection ----
+  const altMin=-18; // both views show 18° below the horizon (twilight ends there)
+  function projector(){
+    const w=GV.cw,h=GV.ch;
+    if(GV.mode==='dome'){
+      const R0=Math.min(w,h)/2-22,R=R0*90/(90-altMin),cx=w/2,cy=h/2;
+      return {dome:true,R,R0,cx,cy,f:(alt,az)=>{const r=(90-alt)/90*R,a=az*D2R;return [cx-r*Math.sin(a),cy-r*Math.cos(a)]}};
+    }
+    const top=14,bot=h-22,yH=top+(bot-top)*90/(90-altMin),c0=GV.face-180;
+    return {dome:false,top,bot,yH,w,f:(alt,az)=>[norm(az-c0)/360*w,yH-(alt/90)*(yH-top)]};
+  }
+  // ---- colors ----
+  const SKYC=[[10,[118,170,222]],[0,[140,175,214]],[-6,[60,86,138]],[-12,[24,36,72]],[-18,[10,15,34]],[-90,[6,9,22]]];
+  function skyColor(alt){for(let i=0;i<SKYC.length-1;i++){const [a1,c1]=SKYC[i],[a2,c2]=SKYC[i+1];if(alt>=a2){const f=alt>=a1?0:(a1-alt)/(a1-a2);return c1.map((v,j)=>Math.round(lerp(v,c2[j],f)))}}return SKYC[SKYC.length-1][1]}
+  const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  function starCol(k){k*=100;return k<3700?'#ffc890':k<5200?'#ffe2bb':k<6000?'#fff3e2':k<7500?'#fbfaff':k<10000?'#e2e9ff':'#cddaff'}
+  function twiName(a){return a>=-0.833?'Day':a>=-6?'Civil twilight':a>=-12?'Nautical twilight':a>=-18?'Astronomical twilight':'Night'}
+  // ---- drawing ----
+  function label(c,txt,x,y,col,halo,size=12,align='left'){
+    c.font=`600 ${size}px system-ui,sans-serif`;c.textAlign=align;c.textBaseline='middle';
+    c.lineJoin='round';c.lineWidth=3;c.strokeStyle=halo;c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y);
+  }
+  function phaseDisk(c,x,y,r,frac,ang,dim){ // lit side toward screen angle ang (radians, canvas convention)
+    c.save();c.translate(x,y);c.rotate(ang);c.globalAlpha=dim;
+    c.beginPath();c.arc(0,0,r,0,7);c.fillStyle='#39414f';c.fill();
+    const k=1-2*frac; // terminator ellipse x-radius (+ = toward dark side)
+    c.beginPath();c.arc(0,0,r,-Math.PI/2,Math.PI/2,false);c.ellipse(0,0,Math.abs(k)*r,r,0,Math.PI/2,-Math.PI/2,k>0);
+    c.closePath();c.fillStyle='#f6f1df';c.fill();
+    c.beginPath();c.arc(0,0,r,0,7);c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=1;c.stroke();c.restore();
+  }
+  function render(){
+    const cv2=GV.cv;if(!cv2||!GV.cw)return;
+    const t0=performance.now(),c=GV.cx,o=observer(),D=compute(st.t,o),P=projector(),w=GV.cw,h=GV.ch;
+    GV.D=D;GV.proj=P;GV.drawn=[];const LQ=[],q=(pri,...a)=>LQ.push([pri,a]); // labels placed last, most important first, no overlaps
+    c.setTransform(GV.dpr,0,0,GV.dpr,0,0);c.clearRect(0,0,w,h);
+    const sa=D.sun.alt,sky=skyColor(sa),night=sa<-6,txt=night?'#e9eef8':'#10213a',halo=night?'rgba(5,8,20,.85)':'rgba(255,255,255,.9)';
+    const f=clamp((-6-sa)/12,0,1),lim=lerp(0.5,5.0,f); // star fade 0 at −6°, full at −18°; limiting magnitude
+    const ground='#2d3a2c',groundN='#141a13',gcol=night?groundN:ground;
+    // background: ground then sky
+    c.save();
+    if(P.dome){c.beginPath();c.arc(P.cx,P.cy,P.R*(90-altMin)/90,0,7);c.fillStyle=gcol;c.fill();
+      c.beginPath();c.arc(P.cx,P.cy,P.R,0,7);c.fillStyle=rgb(sky);c.fill();}
+    else{c.fillStyle=gcol;c.fillRect(0,P.yH,w,P.bot-P.yH);c.fillStyle=rgb(sky);c.fillRect(0,P.top,w,P.yH-P.top);}
+    // skyClip: only the sky above the horizon
+    const skyClip=()=>{c.beginPath();if(P.dome)c.arc(P.cx,P.cy,P.R,0,7);else c.rect(0,P.top,w,P.yH-P.top);c.clip()};
+    const allClip=()=>{c.beginPath();if(P.dome)c.arc(P.cx,P.cy,P.R*(90-altMin)/90,0,7);else c.rect(0,P.top,w,P.bot-P.top);c.clip()};
+    // sunrise / sunset glow around the sun's direction on the horizon
+    if(sa>-18&&sa<14){const g=Math.exp(-Math.pow((sa+1.5)/6,2)),[gx,gy]=P.f(0,D.sun.az),gr=(P.dome?P.R:w*0.28)*0.85;
+      c.save();skyClip();const gr_=c.createRadialGradient(gx,gy,0,gx,gy,gr);gr_.addColorStop(0,`rgba(255,150,70,${0.75*g})`);gr_.addColorStop(0.45,`rgba(255,120,90,${0.32*g})`);gr_.addColorStop(1,'rgba(255,120,90,0)');
+      c.fillStyle=gr_;c.fillRect(0,0,w,h);c.restore();}
+    // altitude grid (30°, 60°) + horizon
+    c.save();allClip();c.strokeStyle=night?'rgba(200,215,255,.13)':'rgba(255,255,255,.35)';c.lineWidth=1;
+    if(P.dome){for(const a of [30,60]){c.beginPath();c.arc(P.cx,P.cy,P.R*(90-a)/90,0,7);c.stroke()}}
+    else{for(const a of [30,60]){const y=P.f(a,0)[1];c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}}
+    c.restore();
+    // generic polyline on the sky from a list of [alt,az] with seam breaks (panorama)
+    const poly=(pts)=>{c.beginPath();let px=null;for(const [al,az] of pts){const [x,y]=P.f(al,az);if(px===null||(!P.dome&&Math.abs(x-px)>w/2))c.moveTo(x,y);else c.lineTo(x,y);px=x}c.stroke()};
+    const eps=(23.4392911-0.0130042*(jd(st.t)-2451545)/36525)*D2R,cosE=[Math.cos(eps),Math.sin(eps)]; // mean obliquity of date
+    if(GV.grid){
+      c.save();skyClip();c.lineWidth=1.2;c.setLineDash([5,4]);
+      // celestial equator and ecliptic (of date)
+      const eqPts=[],ecPts=[];
+      for(let L=0;L<=360;L+=2){const l=L*D2R;
+        const r1=vecAltAz(D.H,Math.cos(l),Math.sin(l),0);eqPts.push([r1.alt,r1.az]);
+        const r2=vecAltAz(D.H,Math.cos(l),Math.sin(l)*cosE[0],Math.sin(l)*cosE[1]);ecPts.push([r2.alt,r2.az]);}
+      c.strokeStyle=night?'rgba(140,200,255,.45)':'rgba(30,80,150,.35)';poly(eqPts);
+      c.strokeStyle=night?'rgba(255,205,110,.5)':'rgba(170,110,0,.4)';poly(ecPts);
+      c.setLineDash([]);
+      // labels for the two lines at their highest visible point
+      const top=(pts)=>pts.reduce((b,p)=>p[0]>b[0]?p:b,[-99,0]);
+      const te=top(eqPts),tc=top(ecPts);
+      if(te[0]>3){const [x,y]=P.f(te[0],te[1]);q(4,c,'celestial equator',x,y-9,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+      if(tc[0]>3){const [x,y]=P.f(tc[0],tc[1]);q(4,c,'ecliptic',x,y+10,night?'#ffd27a':'#7a5200',halo,11,'center')}
+      // north celestial pole
+      const np=vecAltAz(D.H,0,0,1);if(np.alt>0){const [x,y]=P.f(np.alt,np.az);c.strokeStyle=night?'#9fd0ff':'#1e4f8f';c.lineWidth=1.3;c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();
+        q(3,c,'N pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+      const sp=vecAltAz(D.H,0,0,-1);if(sp.alt>0){const [x,y]=P.f(sp.alt,sp.az);c.strokeStyle=night?'#9fd0ff':'#1e4f8f';c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();q(3,c,'S pole',x,y+11,night?'#9fd0ff':'#1e4f8f',halo,11,'center')}
+      c.restore();
+    }
+    // stars and constellations
+    const S=GV.stars,small=w<520;
+    if(S&&f>0){
+      for(let i=0;i<S.n;i++){const [x,y]=P.f(S.alt[i],S.az[i]);S.x[i]=x;S.y[i]=y}
+      c.save();skyClip();
+      if(GV.lines){c.strokeStyle=`rgba(150,185,240,${0.55*f})`;c.lineWidth=1;c.beginPath();
+        for(const k of GV.cons)for(const [a,b] of k.l){if(S.alt[a]<-2&&S.alt[b]<-2)continue;if(!P.dome&&Math.abs(S.x[a]-S.x[b])>w/2)continue;c.moveTo(S.x[a],S.y[a]);c.lineTo(S.x[b],S.y[b])}
+        c.stroke();}
+      const sc=small?1:1.25;
+      for(let i=0;i<S.n;i++){const m=S.raw[i][2];if(S.alt[i]<0||m>lim+0.3)continue;
+        const a=clamp((lim+0.3-m)/0.8,0,1)*clamp(f*1.6,0,1),r=Math.max(0.55,(2.9-0.45*m))*sc;
+        c.globalAlpha=a;c.fillStyle=starCol(S.raw[i][3]);c.beginPath();c.arc(S.x[i],S.y[i],r,0,7);c.fill();
+        if(m<3.5)GV.drawn.push({x:S.x[i],y:S.y[i],kind:'star',i,name:GV.names.get(i)||'',alt:S.alt[i],az:S.az[i],mag:m});}
+      c.globalAlpha=1;
+      if(GV.lines&&f>0.3){for(const k of GV.cons){const r=vecAltAz(D.M,k.v[0],k.v[1],k.v[2]);if(r.alt<4)continue;const [x,y]=P.f(r.alt,r.az);
+        q(5,c,k.n,x,y,`rgba(170,195,240,${Math.min(1,f)})`,'rgba(5,8,20,.7)',small?11:12,'center');GV.drawn.push({x,y,kind:'con',name:k.n,alt:r.alt,az:r.az})}}
+      const nameLim=small?1.6:2.2;
+      for(const [i,nm] of GV.names){const m=S.raw[i][2];if(S.alt[i]<2||m>Math.min(lim,nameLim)&&nm!=='Polaris')continue;if(m>lim)continue;
+        q(2+m/10,c,nm,S.x[i]+5,S.y[i]-6,`rgba(255,244,214,${f})`,'rgba(5,8,20,.8)',12)}
+      c.restore();
+    }
+    // planets
+    c.save();allClip();
+    if(D.pl)for(const b of D.pl){if(b.alt<altMin)continue;const [x,y]=P.f(b.alt,b.az),below=b.alt<0;
+      const vis=below?0.35:(b.mag<lim+1.5||b.mag<-3.5)?1:0.45,r=clamp(3.4-0.5*b.mag,2.2,5)*(small?1:1.2);
+      c.globalAlpha=vis;c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=b.col;c.fill();c.lineWidth=1;c.strokeStyle='rgba(0,0,0,.6)';c.stroke();
+      q(1,c,b.name,x+r+3,y,night?'#ffe9b0':'#3b2a00',halo,12);c.globalAlpha=1;
+      GV.drawn.push({x,y,kind:'planet',name:b.name,alt:b.alt,az:b.az,mag:b.mag})}
+    c.restore();
+    // moon
+    const big=small?9:12;
+    if(D.moon&&D.moon.alt>=altMin){
+      const [mx,my]=P.f(D.moon.alt,D.moon.az),ang=limbAngle(D,P);
+      c.save();allClip();phaseDisk(c,mx,my,big,D.moon.frac,ang,D.moon.alt>=0?1:0.4);c.restore();
+      q(0,c,`Moon ${Math.round(D.moon.frac*100)}%`,mx+big+4,my+1,txt,halo,12);
+      GV.drawn.push({x:mx,y:my,kind:'moon',name:'Moon',alt:D.moon.alt,az:D.moon.az});
+    }
+    // sun, dimmed by twilight band when below the horizon
+    if(sa>=altMin){const [x,y]=P.f(sa,D.sun.az),dim=sa>=-0.833?1:sa>=-6?0.75:sa>=-12?0.5:0.3;
+      c.save();allClip();c.globalAlpha=dim;
+      if(sa>-1){const g=c.createRadialGradient(x,y,0,x,y,big*3);g.addColorStop(0,'rgba(255,230,140,.9)');g.addColorStop(1,'rgba(255,230,140,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,big*3,0,7);c.fill()}
+      c.beginPath();c.arc(x,y,big,0,7);c.fillStyle='#ffc93a';c.fill();c.strokeStyle='#8a5a00';c.lineWidth=1.2;c.stroke();c.restore();
+      q(0,c,sa<-0.833?'Sun (below horizon)':'Sun',x+big+4,y,sa<0?'#ffd98a':txt,halo,12);
+      GV.drawn.push({x,y,kind:'sun',name:'Sun',alt:sa,az:D.sun.az});}
+    // horizon line + cardinal points
+    c.strokeStyle=night?'rgba(220,230,255,.6)':'rgba(30,40,60,.6)';c.lineWidth=1.4;
+    if(P.dome){c.beginPath();c.arc(P.cx,P.cy,P.R,0,7);c.stroke();
+      const Ro=P.R*(90-altMin)/90;c.strokeStyle='rgba(120,130,150,.6)';c.lineWidth=1;c.beginPath();c.arc(P.cx,P.cy,Ro,0,7);c.stroke();
+      for(const [nm,az] of [['N',0],['E',90],['S',180],['W',270]]){const r=Ro+11,a=az*D2R;label(c,nm,P.cx-r*Math.sin(a),P.cy-r*Math.cos(a),'#1d2430','rgba(255,255,255,.95)',13,'center')}
+      for(let az=45;az<360;az+=90){const a=az*D2R,r=(P.R+Ro)/2;label(c,C16[az/22.5],P.cx-r*Math.sin(a),P.cy-r*Math.cos(a),'rgba(220,226,235,.8)','rgba(0,0,0,.4)',10,'center')}
+      q(6,c,'zenith',P.cx,P.cy+10,night?'rgba(220,230,255,.6)':'rgba(20,30,50,.55)','rgba(0,0,0,0)',10,'center');
+      c.beginPath();c.arc(P.cx,P.cy,1.8,0,7);c.fillStyle=night?'rgba(220,230,255,.7)':'rgba(20,30,50,.6)';c.fill();
+    }else{c.beginPath();c.moveTo(0,P.yH);c.lineTo(w,P.yH);c.stroke();
+      for(let az=0;az<360;az+=45){const x=P.f(0,az)[0];c.strokeStyle='rgba(220,226,235,.6)';c.beginPath();c.moveTo(x,P.yH);c.lineTo(x,P.yH+5);c.stroke();
+        for(const xx of x<1?[7,w-7]:[x])label(c,C16[az/22.5],xx,P.bot+10,'#1d2430','rgba(255,255,255,.95)',az%90?11:13,'center')}
+      for(const a of [30,60]){const y=P.f(a,0)[1];q(3.5,c,a+'°',3,y-7,night?'rgba(220,230,255,.75)':'rgba(20,30,50,.7)',halo,10)}
+      label(c,'−18°',3,P.bot-7,'rgba(220,226,235,.75)','rgba(0,0,0,.5)',10);
+    }
+    c.restore();
+    // place queued labels: skip any that would overlap one already placed
+    LQ.sort((a,b)=>a[0]-b[0]);const boxes=[];
+    for(const [pri,a] of LQ){let [cc,txt,x,y,col,hl,sz=12,al='left']=a;cc.font=`600 ${sz}px system-ui,sans-serif`;const tw=cc.measureText(txt).width;
+      x=al==='center'?clamp(x,tw/2+2,w-tw/2-2):Math.min(x,w-tw-2);a[2]=x; // keep labels inside the canvas
+      // sun, moon and planets may also try just above or below their first spot
+      for(const dy of pri<2?[0,-sz-2,sz+2]:[0]){const x0=al==='center'?x-tw/2:x,bx=[x0-2,y+dy-sz/2-1,x0+tw+2,y+dy+sz/2+1];
+        if(boxes.some(b=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1]))continue;boxes.push(bx);a[3]=y+dy;label(...a);break}}
+    // selected object ring
+    if(GV.sel){const s=GV.drawn.find(d=>d.kind===GV.sel.kind&&d.name===GV.sel.name&&(d.kind!=='star'||d.i===GV.sel.i));
+      if(s){c.strokeStyle='#ff5a5a';c.lineWidth=2;c.beginPath();c.arc(s.x,s.y,big+3,0,7);c.stroke();GV.sel=s}}
+    GV.ms=performance.now()-t0;GV.lastDraw=st.t;
+  }
+  // screen angle from the moon toward the sun (the bright limb), via a small step along the great circle
+  function limbAngle(D,P){
+    const v=(alt,az)=>{const h=alt*D2R,a=az*D2R;return [Math.cos(h)*Math.sin(a),Math.cos(h)*Math.cos(a),Math.sin(h)]};
+    const m=v(D.moon.alt,D.moon.az),s=v(D.sunEq?D.sunEq.alt:D.sun.alt,D.sunEq?D.sunEq.az:D.sun.az);
+    const k=s[0]*m[0]+s[1]*m[1]+s[2]*m[2];let d=[s[0]-k*m[0],s[1]-k*m[1],s[2]-k*m[2]];const n=Math.hypot(...d)||1;d=d.map(x=>x/n);
+    const e=0.01,q=[m[0]+e*d[0],m[1]+e*d[1],m[2]+e*d[2]],qa=Math.asin(q[2]/Math.hypot(...q))/D2R,qz=norm(Math.atan2(q[0],q[1])/D2R);
+    const [x0,y0]=P.f(D.moon.alt,D.moon.az),[x1,y1]=P.f(qa,qz);return Math.atan2(y1-y0,x1-x0);
+  }
+  // position angle of the bright limb, measured from north through east on the sky (Meeus 48.5), for the readout/test
+  function chiMeeus(D){const a=D.sunEq.ra*D2R,d=D.sunEq.dec*D2R,a1=D.moon.ra*D2R,d1=D.moon.dec*D2R;
+    return norm(Math.atan2(Math.cos(d)*Math.sin(a-a1),Math.sin(d)*Math.cos(d1)-Math.cos(d)*Math.sin(d1)*Math.cos(a-a1))/D2R)}
+  // ---- UI ----
+  function size(){
+    const wrap=GV.wrap;if(!wrap)return;const cssW=Math.floor(wrap.clientWidth);if(!cssW)return;
+    let w=cssW,h;
+    if(GV.mode==='dome'){const s=Math.min(cssW,620,Math.max(300,Math.floor(window.innerHeight*0.8)));w=s;h=s}
+    else h=Math.round(clamp(cssW*0.5,230,380));
+    const dpr=Math.min(window.devicePixelRatio||1,3);
+    if(w!==GV.cw||h!==GV.ch||dpr!==GV.dpr){GV.cw=w;GV.ch=h;GV.dpr=dpr;GV.cv.width=Math.round(w*dpr);GV.cv.height=Math.round(h*dpr);GV.cv.style.width=w+'px';GV.cv.style.height=h+'px';GV.key=''}
+  }
+  function setMode(m){GV.mode=m;document.querySelectorAll('#gvMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('gvFace').style.display=m==='pano'?'':'none';size();GV.key=''}
+  function setPicking(v){GV.picking=v;$('gvPick').classList.toggle('on',v);$('gvPick').textContent=v?'Tap the map…':'📌 Pick on map'}
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#gvBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#gvBox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+#gvBox .gvtools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0}
+#gvBox .gvtools label{display:inline-flex;align-items:center;gap:5px;min-height:32px}#gvBox .gvtools input{width:18px;height:18px}
+#gvWrap{width:100%;display:flex;justify-content:center}#gvCv{display:block;border-radius:10px;touch-action:manipulation;max-width:100%}
+#gvFrom,#gvSel{font-size:12.5px;color:var(--mute);margin:4px 0}#gvFrom b,#gvSel b{color:var(--ink)}
+#gvRead{font-variant-numeric:tabular-nums;font-size:12.5px}#gvRead div{padding:2px 0;border-top:1px solid var(--line)}#gvRead span{color:var(--mute)}
+#gvNote{font-size:11px;color:var(--mute);margin:6px 0 2px}
+@media (min-width:900px) and (orientation:landscape){#gvBody{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;align-items:start}}`;
+    document.head.appendChild(css);
+    const d=document.createElement('details');d.id='gvBox';
+    d.innerHTML=`<summary>🔭 Sky from the ground</summary>
+<div class="gvtools"><div class="seg" id="gvMode"><button data-m="dome" class="on">Dome (look up)</button><button data-m="pano">Horizon</button></div>
+<div class="seg" id="gvFace" style="display:none"><button data-f="0">N</button><button data-f="90">E</button><button data-f="180" class="on">S</button><button data-f="270">W</button></div></div>
+<div class="gvtools"><label><input type="checkbox" id="gvLines" checked> Constellations</label><label><input type="checkbox" id="gvGrid" checked> Equator &amp; ecliptic</label><button class="solo" id="gvPick">📌 Pick on map</button></div>
+<p id="gvFrom"></p>
+<div id="gvBody"><div><div id="gvWrap"><canvas id="gvCv" aria-label="Sky as seen from the ground"></canvas></div><p id="gvSel">Tap a star, planet, the Sun or the Moon for details.</p></div><div id="gvRead"></div></div>
+<p id="gvNote">Dome: looking straight up, north at the top and east on the left (as the sky looks overhead); the outer ring is 0° to 18° below the horizon. Horizon: all 360° around you, altitude up the side. Stars fade in as the sun sinks from −6° to −18°. Sun and Moon drawn larger than life. Stars: Yale Bright Star Catalog (public domain); stick figures: d3-celestial (BSD); Moon and planets: Astronomy Engine (MIT). Precession: IAU 1976; standard refraction applied.</p>`;
+    host.appendChild(d);
+    GV.cv=$('gvCv');GV.cx=GV.cv.getContext('2d');GV.wrap=$('gvWrap');
+    d.addEventListener('toggle',()=>{GV.open=d.open;if(d.open){load();size();GV.key=''}});
+    document.querySelectorAll('#gvMode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+    document.querySelectorAll('#gvFace button').forEach(b=>b.onclick=()=>{GV.face=+b.dataset.f;document.querySelectorAll('#gvFace button').forEach(x=>x.classList.toggle('on',x===b));GV.key=''});
+    $('gvLines').onchange=e=>{GV.lines=e.target.checked;GV.key=''};$('gvGrid').onchange=e=>{GV.grid=e.target.checked;GV.key=''};
+    $('gvPick').onclick=()=>setPicking(!GV.picking);
+    // one-shot map pick: caught on the map's container before the map's own tap handlers, so the tap does nothing else
+    cv.parentNode.addEventListener('click',e=>{
+      if(!GV.picking||e.target!==cv)return;e.stopPropagation();e.preventDefault();
+      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+      setPicking(false);if(!q)return;GV.pick={lat:q.lat,lon:q.lon};GV.key='';GV.ui=0;
+    },true);
+    GV.cv.addEventListener('click',e=>{
+      const r=GV.cv.getBoundingClientRect(),x=(e.clientX-r.left)*GV.cw/r.width,y=(e.clientY-r.top)*GV.ch/r.height;
+      let best=null,bd=22*22;const pri={sun:0,moon:0,planet:1,star:2,con:3};
+      for(const s of GV.drawn){const dd=(s.x-x)**2+(s.y-y)**2-(pri[s.kind]<2?60:0);if(dd<bd){bd=dd;best=s}}
+      GV.sel=best;GV.key='';selText();
+    });
+    if(window.ResizeObserver)new ResizeObserver(()=>{if(GV.open)size()}).observe(GV.wrap);
+    window.addEventListener('resize',()=>{if(GV.open)size()});
+  }
+  const dg=a=>(a<0?'−':'')+Math.abs(a).toFixed(1)+'°';
+  function selText(){const el=$('gvSel');if(!el)return;const s=GV.sel;if(!s){el.textContent='Tap a star, planet, the Sun or the Moon for details.';return}
+    let n=s.name;if(s.kind==='star'){const con=GV.starCon[s.i];n=(s.name||'Star')+(con?` (${con})`:'')}
+    el.innerHTML='';const b=document.createElement('b');b.textContent=n;el.appendChild(b);
+    el.appendChild(document.createTextNode(` · ${s.alt>=0?'up':'below horizon'} ${dg(s.alt)} · az ${Math.round(s.az)}° ${cmp(s.az)}`+(s.mag!=null?` · mag ${s.mag.toFixed(1)}`:'')));
+  }
+  function info(){
+    if(!GV.open)return;
+    const o=observer(),D=GV.D;
+    const now=performance.now();if(now-GV.ui<500)return;GV.ui=now;
+    const f=$('gvFrom');const ft=`From <b>${o.name}</b> · ${fmtPt(o.lat,o.lon)}${o.src==='def'?' · tap 📍 My location or 📌 Pick on map':o.src==='pick'?' (📍 My location takes over when on)':''}`;
+    if(f._h!==ft){f._h=ft;f.innerHTML=ft}
+    if(GV.err){$('gvRead').textContent=GV.err;return}
+    if(!D)return;
+    const rows=[];const r=(k,v)=>rows.push(`<div><span>${k}</span> ${v}</div>`);
+    r('Sky',`${twiName(D.sun.alt)} · sun ${dg(D.sun.alt)}`);
+    r('☀ Sun',`${dg(D.sun.alt)} · ${Math.round(D.sun.az)}° ${cmp(D.sun.az)}`);
+    if(D.moon)r('☾ Moon',`${dg(D.moon.alt)} · ${Math.round(D.moon.az)}° ${cmp(D.moon.az)} · ${Math.round(D.moon.frac*100)}% lit`);
+    if(D.pl){const up=D.pl.filter(b=>b.alt>0);r('Planets up',up.length?up.map(b=>`${b.name} ${dg(b.alt)} ${cmp(b.az)}`).join(', '):'none')}
+    if(GV.loading)r('Stars','loading…');
+    const h=rows.join('');const el=$('gvRead');if(el._h!==h){el._h=h;el.innerHTML=h}
+    selText();
+  }
+  function draw(){
+    if(!GV.open||!GV.cw)return;
+    const o=observer(),k=[GV.mode,GV.face,GV.lines,GV.grid,o.lat.toFixed(3),o.lon.toFixed(3),!!GV.stars,GV.cw,GV.ch,GV.dpr].join('|');
+    if(k===GV.key&&Math.abs(st.t-GV.lastDraw)<1000)return; // the sky turns 0.004° a second: redraw each second when live
+    GV.key=k;render();
+  }
+  registerPlugin({name:'ground',init,draw,info});
+  // test hook (accuracy check and timing)
+  window.__ground={GV,compute,observer,precMatrix,chiMeeus,limbAngle,projector,render,setMode,
+    starLook:(t,o,i)=>{const D=compute(t,o);return {alt:GV.stars.alt[i],az:GV.stars.az[i]}}};
 })();
 
 }
