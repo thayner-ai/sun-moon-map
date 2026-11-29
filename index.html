@@ -3391,11 +3391,13 @@ const GL=(()=>{
   function render(p){
     if(!R3){if(!G.err)boot().catch(()=>{});return}
     const t0=performance.now();size();camSet(p);
-    // base: re-painted when the 🌊 layer or the seasonal tint (Sun 30 days back) changes, at most 4 times a second while time runs fast
-    const O=window.__ocean&&window.__ocean.OF,rel=O&&O.on&&O.tex?'r':'s',bk=rel+'|'+(rel==='r'?'':positions(st.t-30*86400000).sun.lat.toFixed(1))+'|'+p.eps.toFixed(2);
-    if(bk!==G.bKey&&(t0-G.bT>250||bk[0]!==G.bKey[0])){G.bKey=bk;G.bT=t0;globeEq(XB,G.TW,()=>drawBase(p,relief));texB.needsUpdate=true}
-    // day/night: the map's shade() on the globe's own grid, every frame the time moves
-    if(st.t!==G.sT){G.sT=st.t;shade(p,gS,false,true);texS.needsUpdate=true}
+    // base: re-painted when the 🌊 layer or the seasonal tint (Sun 30 days back, 0.5° steps) changes, at most once a second while time runs fast
+    // (a 4096 × 2048 paint and upload; the tint is an illustration that lags the Sun by a month, so a 1 s step is invisible)
+    const O=window.__ocean&&window.__ocean.OF,rel=O&&O.on&&O.tex?'r':'s',bk=rel+'|'+(rel==='r'?'':Math.round(positions(st.t-30*86400000).sun.lat*2))+'|'+p.eps.toFixed(2);
+    if(bk!==G.bKey&&(t0-G.bT>1000||bk[0]!==G.bKey[0])){G.bKey=bk;G.bT=t0;globeEq(XB,G.TW,()=>drawBase(p,relief));texB.needsUpdate=true}
+    // day/night: the map's shade() on the globe's own grid (0.7° cells), every frame the time moves by 20 s or more (the edge moves 0.08° in 20 s:
+    // under a cell, so at real time the 131,000-cell pass runs every 20 s instead of every frame while you turn the globe)
+    if(G.sT===null||Math.abs(st.t-G.sT)>=20e3){G.sT=st.t;shade(p,gS,false,true);texS.needsUpdate=true}
     // line layers: up to 10 times a second while time moves, twice a second when paused (picks up layer switches)
     if((st.t!==G.oTT&&t0-G.oT>=100)||t0-G.oT>=500){G.oT=t0;G.oTT=st.t;
       globeEq(XO,G.OW,()=>{drawTrails();drawTrace(p);for(const pl of PLUGINS){if(pl.name==='world')continue;try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}});texO.needsUpdate=true}
