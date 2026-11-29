@@ -539,7 +539,7 @@ function drawMeasure(){
     let L=0,px=null,py=null;for(const [la,lo] of path){const [x,y]=proj(la,lo);if(px!==null&&!(st.proj==='flat'&&Math.abs(x-px)>W/2))L+=Math.hypot(x-px,y-py);px=x;py=y}
     const ang=gcAngle(a,b),pxPerRad=isFit()?FM.s:AZ()?(st.proj==='area'?R/2:R/Math.PI):W/(2*Math.PI);
     const mi=ang*3958.8,km=ang*6371.0,ratio=ang?L/(ang*pxPerRad):1;
-    $('mbox').innerHTML=`True distance: <b>${Math.round(mi).toLocaleString()} mi</b> (${Math.round(km).toLocaleString()} km) along the shortest route (pink line).<br>On this map that line is drawn <b>${Math.round(Math.abs(ratio-1)*100)===0?'at true length</b>, the same as':ratio>=1?Math.round((ratio-1)*100)+'% longer</b> than':Math.round((1-ratio)*100)+'% shorter</b> than'} true scale. Tap again to start a new measurement.`;
+    $('mbox').innerHTML=`True distance: <b>${Math.round(mi).toLocaleString()} mi</b> (${Math.round(km).toLocaleString()} km) along the shortest route (pink line).<br>On this map that line is drawn <b>${Math.round(Math.abs(ratio-1)*100)===0?'at true length</b> (true scale).':ratio>=1?Math.round((ratio-1)*100)+'% longer</b> than true scale.':Math.round((1-ratio)*100)+'% shorter</b> than true scale.'} Tap again to start a new measurement.`;
   }
   for(const p of meas.pts){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fillStyle='#d6336c';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
   ctx.restore();
