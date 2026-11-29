@@ -1,0 +1,78 @@
+# Evidence page — every measured number and its source
+
+All sources accessed 2026-11-29. Model numbers come from the app's own code (index.html: Flat-Earth view `feXY`/`feDist`, `FE_SUN=8794`, `FE_MI=69.09`; `positions()` for Sun/Moon), cross-checked with astronomy-engine (npm). The calculation script used for review was /tmp/evcalc/calc.js (not committed).
+
+"Computed table" = a published table that is itself calculated from an ephemeris, not a sighting.
+
+## Test 1 — 24-hour sun, Antarctic stations (Dec 21, 2025)
+| Number | Value | Source | Type |
+|---|---|---|---|
+| McMurdo midnight sun span | Oct 24 – Feb 20 (2023 season) | https://brr.fyi/posts/sunset | Resident log |
+| Vostok mean December sunshine | 708.8 h | https://en.wikipedia.org/wiki/Vostok_Station (climate table; underlying source not checked) | Measured (secondary) |
+| Vostok coordinates | 78°27′52″S 106°50′14″E | same | — |
+| South Pole: one sunrise/one sunset per year; last sun Mar 20, 2024 | — | https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness (Apr 4, 2024) | Agency report |
+| Coastal "couple of weeks around Christmas" quote | — | https://www.antarctica.gov.au/about-antarctica/environment/weather/sunlight-hours | Agency |
+| Rothera | Not measured (no dated station statement found; en.wikipedia.org/wiki/Rothera and timeanddate Rothera blocked) | — | — |
+
+## Test 2 — Sunrise/sunset Dec 21, 2025 (all Computed table)
+| City | Rise | Set | Day length | Source |
+|---|---|---|---|---|
+| Sydney (AEDT) | 5:40 am | 8:05 pm | 14:24:46 | https://timeanddate.com/sun/australia/sydney?month=12 |
+| Buenos Aires (ART) | 5:37 am | 8:06 pm | 14:28:51 | https://timeanddate.com/sun/argentina/buenos-aires?month=12 |
+| Cape Town (SAST) | 5:31 am | 7:57 pm | 14:25:06 | https://timeanddate.com/sun/south-africa/cape-town?month=12 |
+| New York (EST) | 7:16 am | 4:31 pm | 9:15:16 | https://timeanddate.com/sun/usa/new-york?month=12 |
+| Tokyo (JST) | 6:47 | 16:31 | (transit 11:39, alt 30.9°) | https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1312.html.en (NAOJ) |
+USNO API (aa.usno.navy.mil/api/rstt/oneday) was unreachable from this session (robots/proxy).
+
+## Test 3 — Polaris
+| Polaris J2000 | RA 02h 31m 49.09s, Dec +89° 15′ 50.8″ | https://wikiwand.com/en/articles/Polaris | Catalog (globe input) |
+Measured altitudes: Not measured.
+
+## Test 4 — Flights (FlightConnections; fastest scheduled time as shown on the route page)
+| Route | Time | Airlines | Published distance | Page last updated | URL |
+|---|---|---|---|---|---|
+| SYD→SCL | 12 h 50 m | LATAM, Qantas | 7,043 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-syd-to-scl |
+| SCL→SYD | 15 h | LATAM, Qantas | 7,043 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-scl-to-syd |
+| JNB→PER | 9 h 40 m | Qantas, SAA | 5,160 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-jnb-to-per |
+| PER→JNB | 11 h 10 m | Qantas, SAA | 5,160 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-per-to-jnb |
+| AKL→EZE | 12 h | China Eastern | 6,404 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-akl-to-eze |
+| EZE→AKL | 14 h 40 m | China Eastern | 6,404 mi | 11-24-2026 | https://www.flightconnections.com/flights-from-eze-to-akl |
+| SYD→JNB | 14 h 30 m | Qantas | 6,846 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-syd-to-jnb |
+| JNB→SYD | 11 h 55 m | Qantas | 6,846 mi | 11-24-2026 | https://www.flightconnections.com/flights-from-jnb-to-syd |
+| PER→LHR | 17 h 50 m | Qantas | 9,010 mi | 10-31-2026 | https://www.flightconnections.com/flights-from-per-to-lhr |
+| LHR→PER | 16 h 45 m | Qantas | 9,010 mi | 11-18-2026 | https://www.flightconnections.com/flights-from-lhr-to-per |
+| 787-9 cruise | 490 kt TAS, Mach 0.85 | https://skybrary.aero/aircraft/b789 |
+| Jet stream max | > 275 mph | https://www.noaa.gov/jetstream/global/jet-stream |
+SYD→SCL 770 min and SCL→SYD 900 min also match the app's existing FlightConnections data (index.html, Nov 2026).
+Airport coordinates used for model distances: standard published airport reference points (SYD −33.9461,151.1772; SCL −33.3930,−70.7858; JNB −26.1392,28.2460; PER −31.9403,115.9669; AKL −37.0082,174.7850; EZE −34.8222,−58.5358; LHR 51.4700,−0.4543) — from memory, not separately sourced; errors of ~0.01° change distances by < 1 mi.
+
+## Test 5 — Day length
+Dec values as Test 2. Tokyo Jun 21, 2025: rise 4:25, transit 11:43 (alt 77.8°), set 19:00 JST — https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1306.html.en (Computed table).
+Vostok: Dec sunshine 708.8 h; "no sunshine at all between May and August" — https://en.wikipedia.org/wiki/Vostok_Station.
+Southern June tables: Not measured (timeanddate ?month=6 and sunrise-sunset.net blocked).
+
+## Test 6 — Lunar eclipse Mar 3, 2026
+| NASA phase table (prediction, reference only) | pen 8:44, partial 9:50, total 11:04–12:03, partial ends 13:17, pen ends 14:23 UTC | https://science.nasa.gov/moon/eclipses/march-2026-total-lunar-eclipse-your-questions-answered/ (Jan 29, 2026) |
+| Photos: total phase over Price, Utah; total + waning partial over Ho Chi Minh City "soon after sunset" (no clock times) | https://www.space.com/stargazing/lunar-eclipses/the-total-lunar-eclipse-2026-dazzles-in-incredible-photos-from-around-the-world (Mar 4, 2026) |
+Timed contact observations: Not measured.
+
+## Test 7 — Moon orientation
+Quote: "From Earth's northern hemisphere, the Moon's north pole appears at the top" (south pole at top from the south) — https://www.planetary.org/articles/can-the-moon-be-upside-down (Kate Howells, Sep 25, 2020). Qualitative; no angle.
+
+## Test 8 — Noon Sun angle, Mar 21, 2018 (ESA CESAR PDF)
+https://cesar.esa.int/upload/201808/eratosthenescaude21mar2018_v2_03apr2018.pdf
+| Site | Coords | Stick | Shadow | Shadow angle | Sun altitude (90 − angle) |
+|---|---|---|---|---|---|
+| Caude | 40°27′33.46″N 3°52′31.28″W | 100 cm | 86.0 cm | 40.6955° | 49.30° |
+| Caude | same | 100 cm | 83.9 cm | 39.9966° | 50.00° |
+| Granada | 37°10′36.62″N 3°35′54.30″W | 101 cm | 76.5 cm | 37.1412° | 52.86° |
+Reykjavik / Quito / Sydney / Ushuaia: Not measured (model predictions only).
+
+## Test 9 — Sigma Octantis
+| σ Oct J2000 | RA 21h 08m 46.86357s, Dec −88° 57′ 23.3983″ | https://en.wikipedia.org/wiki/Sigma_Octantis |
+Measured altitudes: Not measured.
+
+## Test 10 — Sun's size
+| Sunset vertical diameter, Ostia, Feb 2, 2011 | 1970 ± 10″ (sunset lasted 190 ± 1 s; ephemeris 1947.6″) | https://arxiv.org/pdf/1106.2201 (Sigismondi) |
+| Solar radius from SOHO/MDI | 960.12 ± 0.09″ | https://arxiv.org/abs/1203.4898v1 (Emilio, Kuhn, Bush & Scholl 2012) — abstract does not state "at 1 AU" explicitly; page assumes the standard 1 AU reference |
+Ostia coordinates used: 41.735 N, 12.282 E (approximate; not sourced).
