@@ -1275,7 +1275,7 @@ function skyPlanetsInfo(){
     const p=SKY.planets.find(q=>q.name===nm);if(!p)continue;
     let txt=`${nm}: overhead at ${Math.abs(p.lat).toFixed(1)}°${p.lat>=0?'N':'S'}, ${Math.abs(p.lon).toFixed(1)}°${p.lon>=0?'E':'W'}`;
     if(ob){const eq=Astronomy.Equator(Astronomy.Body[nm],t,ob,true,true),h=Astronomy.Horizon(t,ob,eq.ra,eq.dec,'normal');
-      txt+=` · from you ${Math.round(h.azimuth)}° ${skyComp(h.azimuth)}, ${h.altitude.toFixed(0)}° ${h.altitude>=0?'up':'below'}`}
+      txt+=` · from you ${Math.round(h.azimuth)}° ${skyComp(h.azimuth)}, ${Math.abs(h.altitude).toFixed(0)}° ${h.altitude>=0?"up":"below horizon"}`}
     const r=document.createElement('div');r.className='skyRow';r.textContent=txt;box.appendChild(r);
   }
 }
@@ -1330,6 +1330,7 @@ registerPlugin({name:'sky',
     if(SKY.planetsOn&&(!SKY._lastInfo||Math.abs(performance.now()-SKY._lastInfo)>1000)){SKY._lastInfo=performance.now();skyPlanetsInfo()}
   }
 });
+window.__sky={SKY,select:skySelect,compute:skyCompute};
 
 }
 {/* plugin 30-sats.js */
