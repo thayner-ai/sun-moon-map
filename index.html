@@ -848,7 +848,7 @@ function draw(){
   trail(q=>[q.sun.lat,q.sun.lon],st.frame==='sun'?Math.max(span,30*86400000):Math.min(span,86400000),120,'#c27d00');
   trail(q=>[q.moon.lat,q.moon.lon],st.frame==='sun'?Math.min(Math.max(span,29.53*86400000),29.53*86400000):Math.min(span,86400000),120,'#3d4d66');
   // markers
-  const [mx,my]=proj(p.moon.lat,p.moon.lon);{const a=mapSunDir(p);drawPhase(ctx,mx,my,mk(13),p.elong,a==null?undefined:{limbTo:a})} // turned so its bright limb faces the map's ☀; never dimmed (it marks the sublunar point, not anyone's sky)
+  const [mx,my]=proj(p.moon.lat,p.moon.lon);{const a=mapSunDir(p);drawPhase(ctx,mx,my,mk(13),p.elong,a==null?{small:true}:{limbTo:a,small:true})} // turned so its bright limb faces the map's ☀; never dimmed (it marks the sublunar point, not anyone's sky)
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
   if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,mk(3),0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(mk(14),fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
   traceRecord(p);drawTrace(p);
