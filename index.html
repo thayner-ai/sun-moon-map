@@ -557,7 +557,7 @@ function trkHTML(k){const T=TRACKS[k],[a,b]=k.split('-');
   if(!T.via)return `<p><b>${a} → ${b}:</b> no typical track drawn, ${T.why}. Shortest ${mi0(T.gc)} mi; ${rng}.</p>`;
   return `<p><b>${a} → ${b}</b> <i></i>via ${T.via[0]} (${T.share} recorded flights)<br>Typical <b>${mi0(T.med)} mi</b>, +${Math.round(pct(T.med,T.gc))}% vs shortest ${mi0(T.gc)} mi · ${rng}</p>`}
 const TRK_NOTE='<small>Typical track (varies daily with winds) · source: flightpaths.com recorded flights. The dashed amber line marks the usual corridor; real tracks bend more, so they run longer than the line.</small>';
-function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+TRK_NOTE:'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
+function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+(keys.some(k=>TRACKS[k].via)?TRK_NOTE:'<small>Source: flightpaths.com recorded flights.</small>'):'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
   SYD:['Sydney',-33.9399,151.1753],MEL:['Melbourne',-37.6690,144.8410],BNE:['Brisbane',-27.3842,153.1175],AKL:['Auckland',-37.0082,174.7850],LHR:['London Heathrow',51.4700,-0.4543],FRA:['Frankfurt',50.0379,8.5622],NRT:['Tokyo Narita',35.7720,140.3929],SCL:['Santiago',-33.3930,-70.7858]};
