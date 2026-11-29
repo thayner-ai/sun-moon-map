@@ -1810,6 +1810,167 @@ registerPlugin({name:'sats',
 })();
 
 }
+{/* plugin 50-ocean.js */
+// Plugin "ocean": 🌊 Ocean floor (water removed). Color relief of land and seafloor from NOAA ETOPO 2022, drawn under the
+// coastline, graticule, day/night shading and lines. Data: etopo2022-0p25.png (built by tools/build-ocean-floor.py):
+// ETOPO 2022 v1 60 arc-second ice-surface grid (NOAA NCEI, public domain, DOI 10.25921/fd45-gt74), averaged to 0.25° cells
+// (1440 × 720, about 17 mi), Int16 meters; PNG rows 0–719 = high byte, 720–1439 = low byte of (meters + 32768).
+// Loaded only when the layer is first turned on. Each view is rendered once by inverse-projecting every output pixel with the
+// app's own inverse projection (unproj; the Best-fit/Distances cells use the same invBil/fitCellLL math as unproj and setup),
+// cached per view, size and Route true center; Sun-fixed rotation is applied when drawing, like the shading.
+(function(){
+  const FT=3.28084,GW=1440,GH=720;
+  const OF={on:false,data:null,loading:false,err:'',tex:null,cv:null,key:'',ms:0,loadMs:0,bytes:0,ptOn:false,pt:null,lastUI:0};
+  // color stops in feet: seafloor (blue, deeper = darker, trenches purple) and land (green → tan → brown → snow)
+  const SEA=[[0,[200,236,240]],[-600,[150,214,226]],[-3000,[96,176,212]],[-6600,[62,134,196]],[-13000,[44,98,172]],[-16500,[36,76,150]],[-20000,[26,44,108]],[-24000,[46,24,92]],[-36000,[84,8,64]]];
+  const LANDC=[[0,[150,196,132]],[1000,[196,214,150]],[3000,[226,212,154]],[6000,[204,166,112]],[10000,[168,126,88]],[15000,[214,204,194]],[20000,[255,255,255]]];
+  function ramp(S,v){ // S ordered from 0 outward
+    const neg=S[1][0]<0;if(neg?v>=S[0][0]:v<=S[0][0])return S[0][1];
+    for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(neg?v>=b[0]:v<=b[0]){const f=(v-a[0])/(b[0]-a[0]);return [a[1][0]+(b[1][0]-a[1][0])*f,a[1][1]+(b[1][1]-a[1][1])*f,a[1][2]+(b[1][2]-a[1][2])*f]}}
+    return S[S.length-1][1];
+  }
+  const colorFt=ft=>ft<0?ramp(SEA,ft):ramp(LANDC,ft);
+  // Labeled features: published spot locations; each was checked against the grid (deepest / shallowest cell within 0.25°–0.5°).
+  const FEAT=[
+    {n:'Challenger Deep',lat:11.3717,lon:142.5883,t:'deep'}, // Greenaway et al. 2021: 10,935 m; grid's deepest Mariana cell 11.375°N 142.375°E
+    {n:'Tonga Trench',lat:-23.2583,lon:-174.7267,t:'deep'},   // Horizon Deep; grid's deepest Tonga cell 23.125°S 174.625°W
+    {n:'Puerto Rico Trench',lat:19.7136,lon:-67.3108,t:'deep'},// Vescovo dive 2018 (8,376 m); grid's deepest cell 19.625°N 67.875°W
+    {n:'Mid-Atlantic Ridge',lat:30,lon:-42.5,t:'ridge'},       // grid crest at 30°N: −2,504 m at 42.5°W vs −5,500 m on both flanks
+    {n:'Bering land bridge shelf',lat:65.75,lon:-169,t:'shelf'}// grid −36 to −52 m across the strait (published 30–50 m)
+  ];
+  function elev(lat,lon){ // bilinear meters (cell centers at (i+.5)/4°)
+    const Z=OF.data;if(!Z)return null;
+    const x=(lon+180)*4-.5,y=Math.min(GH-1,Math.max(0,(90-lat)*4-.5)),x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,y1=Math.min(GH-1,y0+1);
+    const g=(j,i)=>Z[j*GW+((i%GW)+GW)%GW];
+    return (g(y0,x0)*(1-fx)+g(y0,x0+1)*fx)*(1-fy)+(g(y1,x0)*(1-fx)+g(y1,x0+1)*fx)*fy;
+  }
+  async function load(){
+    if(OF.data||OF.loading)return;OF.loading=true;OF.err='';ui();const t0=performance.now();
+    try{
+      const r=await fetch('etopo2022-0p25.png');if(!r.ok)throw new Error('HTTP '+r.status);const blob=await r.blob();OF.bytes=blob.size;
+      let bmp;try{bmp=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'})}catch(e){bmp=await createImageBitmap(blob)}
+      const c=document.createElement('canvas');c.width=GW;c.height=GH*2;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0);
+      const d=x.getImageData(0,0,GW,GH*2).data,Z=new Int16Array(GW*GH),n=GW*GH;
+      for(let k=0;k<n;k++)Z[k]=((d[k*4]<<8)|d[(k+n)*4])-32768;
+      OF.data=Z;buildTex();OF.loadMs=performance.now()-t0;
+    }catch(e){OF.err='Could not load the elevation data ('+e.message+').';console.error('ocean',e)}
+    OF.loading=false;OF.key='';ui();
+  }
+  function buildTex(){ // color × hillshade per grid cell (light from the northwest, 45° up, 10× vertical exaggeration)
+    const Z=OF.data,T=new Uint8ClampedArray(GW*GH*4),VE=10,cell=6371000*Math.PI/720,L=[-0.5,0.5,Math.SQRT1_2];
+    for(let j=0;j<GH;j++){const lat=90-(j+.5)/4,dx=2*cell*Math.max(0.05,Math.cos(lat*D2R)),jn=Math.max(0,j-1),js=Math.min(GH-1,j+1),dy=(js-jn)*cell;
+      for(let i=0;i<GW;i++){const k=j*GW+i,z=Z[k];
+        const gx=(Z[j*GW+(i+1)%GW]-Z[j*GW+(i+GW-1)%GW])/dx*VE,gy=(Z[jn*GW+i]-Z[js*GW+i])/dy*VE;
+        const hs=Math.max(0,(-gx*L[0]-gy*L[1]+L[2])/Math.sqrt(gx*gx+gy*gy+1)),f=0.4+0.6*hs/Math.SQRT1_2;
+        const c=colorFt(z*FT),o=k*4;T[o]=c[0]*f;T[o+1]=c[1]*f;T[o+2]=c[2]*f;T[o+3]=255}}
+    OF.tex=T;
+  }
+  function viewKey(){return [st.proj,W,H,isRoute()?RC.key:''].join('|')}
+  function render(){ // in the app's W×H units (never cv.width: the canvas may be high-DPI)
+    const t0=performance.now(),w=W,h=H;
+    if(!OF.cv){OF.cv=document.createElement('canvas')}OF.cv.width=w;OF.cv.height=h;
+    const x=OF.cv.getContext('2d'),img=x.createImageData(w,h),d=img.data,T=OF.tex;
+    const put=(o,lat,lon)=>{ // bilinear color sample
+      const u=(lon+180)*4-.5,v=Math.min(GH-1,Math.max(0,(90-lat)*4-.5)),i0=Math.floor(u),j0=Math.floor(v),fu=u-i0,fv=v-j0,j1=Math.min(GH-1,j0+1),
+        a=(j0*GW+((i0%GW)+GW)%GW)*4,b=(j0*GW+(((i0+1)%GW)+GW)%GW)*4,c=(j1*GW+((i0%GW)+GW)%GW)*4,e=(j1*GW+(((i0+1)%GW)+GW)%GW)*4;
+      for(let q=0;q<3;q++)d[o+q]=(T[a+q]*(1-fu)+T[b+q]*fu)*(1-fv)+(T[c+q]*(1-fu)+T[e+q]*fu)*fv;d[o+3]=255};
+    if(isFit()){fitInit();const nr=FIT.nr,nl=FIT.nl,B=FM.bb,done=new Uint8Array(w*h);
+      for(let k=0;k<nr;k++)for(let jj=0;jj<nl;jj++){const o=(k*nl+jj)*4,q=fitCell(k,jj);
+        const i0=Math.max(0,Math.floor(B[o]-.5)),i1=Math.min(w-1,Math.ceil(B[o+1]-.5)),j0=Math.max(0,Math.floor(B[o+2]-.5)),j1=Math.min(h-1,Math.ceil(B[o+3]-.5));
+        for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const p=j*w+i;if(done[p])continue;const s=invBil(i+.5,j+.5,q);if(!s)continue;
+          const g=fitCellLL(k,jj,s[0],s[1]);if(g.lat<-60)continue; // Best-fit / Distances maps stop at 60°S
+          done[p]=1;put(p*4,g.lat,g.lon)}}
+    }else{const R0=ROT;ROT=0; // unrotated; Sun-fixed rotation is applied in draw
+      try{for(let j=0;j<h;j++)for(let i=0;i<w;i++){const g=unproj(i+.5,j+.5);if(g)put((j*w+i)*4,g.lat,g.lon)}}finally{ROT=R0}}
+    x.putImageData(img,0,0);OF.key=viewKey();OF.ms=performance.now()-t0;OF.views=OF.views||{};OF.views[OF.key]=Math.round(OF.ms);
+  }
+  function paint(){ // called from the land step of draw(), inside the map clip
+    if(!OF.tex)return false;if(OF.key!==viewKey())render();
+    ctx.save();ctx.imageSmoothingEnabled=true;
+    if(isFit()){ctx.translate(FM.px[0],FM.py[0]);ctx.rotate(-ROT*D2R);ctx.translate(-FM.px[0],-FM.py[0]);ctx.drawImage(OF.cv,0,0,W,H)}
+    else if(isRoute())ctx.drawImage(OF.cv,0,0,W,H);
+    else if(AZ()){ctx.translate(CX,CY);ctx.rotate(-ROT*D2R);ctx.translate(-CX,-CY);ctx.drawImage(OF.cv,0,0,W,H)}
+    else{const dx=(((ROT%360)+540)%360-180)/360*W;for(const o of [-W,0,W])ctx.drawImage(OF.cv,dx+o,0,W,H)}
+    ctx.restore();return true;
+  }
+  const origSeason=seasonLand;
+  seasonLand=function(){if(OF.on&&paint())return;return origSeason.apply(this,arguments)}; // relief replaces the seasonal land tint while on
+  // --- UI ---
+  const fmtFt=m=>{const f=Math.round(m*FT/10)*10;return (f<0?'−':'')+Math.abs(f).toLocaleString('en-US')+' ft'};
+  const fmtM=m=>(m<0?'−':'')+Math.abs(Math.round(m)).toLocaleString('en-US')+' m';
+  function legendHTML(){
+    const stops=[0,-600,-6600,-13000,-20000,-36000],lnd=[20000,10000,3000];
+    const sw=ft=>{const c=colorFt(ft).map(v=>Math.round(v));return `<span><i style="background:rgb(${c})"></i>${ft>0?'+':ft<0?'−':''}${Math.abs(ft).toLocaleString('en-US')}</span>`};
+    return `<div class="ofleg">${lnd.map(sw).join('')}${stops.map(sw).join('')}<span>ft</span></div>`;
+  }
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#ofBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#ofBox .oft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#ofBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-weight:600}#ofBox input{width:18px;height:18px}
+.ofleg{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;color:var(--mute);margin:4px 0;font-variant-numeric:tabular-nums}.ofleg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.25)}
+#ofNote{font-size:11.5px;color:var(--mute);margin:4px 0 2px}
+#ofPt{background:#eaf2fb;border-color:#8fb3dd}#ofPt .x{float:right;margin:-2px -4px 0 6px;padding:2px 8px}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#ofBox{margin:4px 0;padding:2px 10px}}`;
+    document.head.appendChild(css);
+    const b=document.createElement('div');b.id='ofBox';
+    b.innerHTML=`<div class="oft"><label><input type="checkbox" id="ofOn"> 🌊 Ocean floor (water removed)</label><button class="solo" id="ofPtBtn" hidden>📍 Depth at a point</button></div><div id="ofMore" hidden></div>`;
+    host.appendChild(b);
+    $('ofOn').onchange=e=>{OF.on=e.target.checked;if(OF.on)load();if(!OF.on)setPt(false);ui()};
+    $('ofPtBtn').onclick=()=>setPt(!OF.ptOn);
+    const pb=document.createElement('div');pb.className='mbox';pb.id='ofPt';pb.hidden=true;
+    const stage=document.querySelector('.stage');stage.parentNode.insertBefore(pb,stage);
+    // taps: in depth mode a tap reads the spot (and does not pause / open the true-scale view);
+    // with 📍 Light at a point on, the same tap also shows the depth here
+    const prevClick=cv.onclick;
+    cv.onclick=e=>{
+      const wpOn=!!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on'));
+      if(OF.on&&(OF.ptOn||wpOn)){const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+        if(q&&!(isFit()&&q.lat<-60)){OF.pt={lat:q.lat,lon:q.lon};ptUI()}}
+      if(OF.ptOn)return;return prevClick&&prevClick(e);
+    };
+    const mb=$('meas'),pm=mb.onclick;mb.onclick=e=>{pm(e);if(meas.on&&OF.ptOn)setPt(false)};
+    const ro=$('route'),pr=ro.onchange;ro.onchange=e=>{pr(e);if(meas.on&&OF.ptOn)setPt(false)};
+    const wb=$('wpPtBtn');if(wb){const pw=wb.onclick;wb.onclick=e=>{pw(e);if(wb.classList.contains('on')&&OF.ptOn)setPt(false)}}
+  }
+  function setPt(on){
+    OF.ptOn=on;$('ofPtBtn').classList.toggle('on',on);
+    if(on){if(meas.on)$('meas').click();const wb=$('wpPtBtn');if(wb&&wb.classList.contains('on'))wb.click()} // one tap tool at a time
+    if(!on&&!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on')))OF.pt=null;
+    ptUI();
+  }
+  function ptUI(){
+    const pb=$('ofPt'),wpOn=!!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on')),show=OF.on&&(OF.ptOn||(wpOn&&OF.pt));pb.hidden=!show;if(!show)return;
+    let h='<button class="solo x" id="ofPtX" aria-label="Close">✕</button>🌊 ';
+    if(!OF.pt)h+='<b style="font-size:14px">Depth at a point</b>: tap anywhere on the map.';
+    else{const m=elev(OF.pt.lat,OF.pt.lon);
+      h+=m==null?'Loading elevation data…':`<b style="font-size:15px">${fmtFt(m)}</b> (${fmtM(m)}) ${m<0?'below':'above'} sea level · ${fmtPt(OF.pt.lat,OF.pt.lon)}<br><span style="color:var(--mute);font-size:12px">Average over a 0.25° cell (about 17 mi across), so trench bottoms and peaks read shallower and lower than their spot values. Tap again to move.</span>`}
+    pb.innerHTML=h;$('ofPtX').onclick=()=>{if(OF.ptOn)setPt(false);else{OF.pt=null;ptUI()}};
+  }
+  function ui(){
+    const m=$('ofMore');if(!m)return;$('ofPtBtn').hidden=!OF.on;m.hidden=!OF.on;
+    if(OF.on)m.innerHTML=(OF.loading?'<div id="ofNote">Loading elevation data (1.2 MB)…</div>':OF.err?`<div id="ofNote">${OF.err}</div>`:'')+legendHTML()+
+      '<div id="ofNote">Land and seafloor colored by elevation, with shaded relief (10× vertical exaggeration). The dark line is today\'s coastline. Data: NOAA ETOPO 2022 (ice surface on Greenland and Antarctica), averaged to 0.25° cells (about 17 mi), so the deepest trench floors and highest peaks are smoothed: Challenger Deep shows about −31,600 ft here vs −35,876 ft measured.</div>';
+    ptUI();
+  }
+  function draw(c){
+    if(!OF.on||!OF.data)return;const fitLike=isFit();
+    c.save();c.font='600 11px system-ui';c.textBaseline='middle';c.lineJoin='round';
+    for(const f of FEAT){if(fitLike&&f.lat<-60)continue;const [x,y]=proj(f.lat,f.lon);if(!isFinite(x)||!isFinite(y))continue;
+      c.beginPath();if(f.t==='deep'){c.moveTo(x,y+4);c.lineTo(x-4,y-3);c.lineTo(x+4,y-3);c.closePath()}else c.arc(x,y,3,0,7);
+      c.fillStyle=f.t==='deep'?'#fff':'#1d2430';c.fill();c.strokeStyle=f.t==='deep'?'#1d2430':'#fff';c.lineWidth=1.2;c.stroke();
+      const right=x<W-120;c.textAlign=right?'left':'right';const tx=x+(right?7:-7);
+      c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.85)';c.strokeText(f.n,tx,y);c.fillStyle='#1d2430';c.fillText(f.n,tx,y)}
+    if(OF.pt&&OF.ptOn){if(!(fitLike&&OF.pt.lat<-60)){const [x,y]=proj(OF.pt.lat,OF.pt.lon);
+      c.strokeStyle='#1f5fa8';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.stroke();
+      c.beginPath();c.moveTo(x-13,y);c.lineTo(x-4,y);c.moveTo(x+4,y);c.lineTo(x+13,y);c.moveTo(x,y-13);c.lineTo(x,y-4);c.moveTo(x,y+4);c.lineTo(x,y+13);c.stroke()}}
+    c.restore();
+  }
+  registerPlugin({name:'ocean',init,draw});
+  window.__ocean={OF,elev,FEAT,colorFt,stats:()=>{const Z=OF.data;let a=1e9,b=-1e9;for(const v of Z){if(v<a)a=v;if(v>b)b=v}return {min:a,max:b}}};
+})();
+
+}
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
 setup();requestAnimationFrame(frame);
 </script>
