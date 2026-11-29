@@ -1741,7 +1741,7 @@ registerPlugin({name:'sats',
     d.innerHTML=`<summary>🌍 Light around the world</summary>
 <div class="wptools"><label><input type="checkbox" id="wpDots"> Dots on map</label><button class="solo" id="wpPtBtn">📍 Light at a point</button></div>
 <div id="wpWhen"></div><div id="wpList"></div>
-<p id="wpNote">Sorted west to east. Day means the top of the sun is above a sea-level horizon (−0.833°, the sunrise/sunset standard). Twilight: civil to −6°, nautical to −12°, astronomical to −18°. Local times use each place's time zone. Same sun position as the map; the shading's day edge is drawn at 0°, so a thin strip shaded as twilight can still read Day here.</p>`;
+<p id="wpNote">Sorted west to east. Day means the top of the sun is above a sea-level horizon (−0.833°, the sunrise/sunset standard). Twilight: civil to −6°, nautical to −12°, astronomical to −18°. Local times use each place's time zone. Same sun position and the same day edge (−0.833°) as the map shading.</p>`;
     host.appendChild(d);
     d.addEventListener('toggle',()=>{WP.open=d.open;WP.lastUI=0});
     $('wpDots').onchange=e=>{WP.dots=e.target.checked};
