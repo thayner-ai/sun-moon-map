@@ -1030,9 +1030,9 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
   function ringLine(c,lat,lon,rad){
     const fitLike=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5,segs=[];let seg=null,px=null,py=null;
     const pt=b=>{const [la,lo]=dest(lat,lon,b,rad);return fitLike&&la<-60?null:proj(la,lo)};
-    // adaptive: split a step until its chord midpoint is within 0.003 px of the projected curve (stretched or squeezed map areas)
+    // adaptive: split a step until its chord midpoint is within 0.2 px of the projected curve (stretched or squeezed map areas)
     const sub=(b0,p0,b1,p1,d)=>{const bm=(b0+b1)/2,pm=pt(bm);if(!pm)return;
-      if(d<14&&Math.hypot(pm[0]-(p0[0]+p1[0])/2,pm[1]-(p0[1]+p1[1])/2)>0.003){sub(b0,p0,bm,pm,d+1);seg.push(pm[0],pm[1]);sub(bm,pm,b1,p1,d+1)}};
+      if(d<14&&Math.hypot(pm[0]-(p0[0]+p1[0])/2,pm[1]-(p0[1]+p1[1])/2)>0.2){sub(b0,p0,bm,pm,d+1);seg.push(pm[0],pm[1]);sub(bm,pm,b1,p1,d+1)}};
     let pb=null,pp=null;
     for(let i=0;i<=360;i++){const b=i,q=pt(b);
       if(!q){seg=null;px=null;pp=null;continue}
