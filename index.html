@@ -2106,7 +2106,7 @@ registerPlugin({name:'sats',
     const u=Math.sin(la)*Math.sin(d)+Math.cos(la)*Math.cos(d)*Math.cos(H),e=-Math.cos(d)*Math.sin(H),n=Math.cos(la)*Math.sin(d)-Math.sin(la)*Math.cos(d)*Math.cos(H);
     const h=Math.asin(clamp(u,-1,1))/D2R;return {alt:h+refr(h),true:h,az:norm(Math.atan2(e,n)/D2R),p};
   }
-  function bodyLook(name,t,ob){const a=A(),d=new Date(t),eq=a.Equator(a.Body[name],d,ob,true,true),h=a.Horizon(d,ob,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth,ra:eq.ra*15,dec:eq.dec}}
+  function bodyLook(name,t,ob){const a=A(),d=new Date(t),eq=a.Equator(a.Body[name],d,ob,true,true),g=a.Horizon(d,ob,eq.ra,eq.dec,''),h=g.altitude<-1?g:a.Horizon(d,ob,eq.ra,eq.dec,'normal'); // refraction only near/above the horizon, so below-horizon heights match the compass (geometric)return {alt:h.altitude,az:h.azimuth,ra:eq.ra*15,dec:eq.dec}}
   function compute(t,o){
     const day=Math.floor(t/86400e3);if(GV.Pday!==day){GV.P=precMatrix(t);GV.Pday=day}
     const H=horizMatrix(t,o.lat,o.lon),M=mul(H,GV.P),out={t,o,H,M};
