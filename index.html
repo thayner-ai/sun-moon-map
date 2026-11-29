@@ -453,6 +453,8 @@ function skyLux(sa){if(sa<=-18)return 0;const x=Math.max(0,-sa),i=Math.min(17,Ma
 function moonPhaseK(elong){const sep=elong<=180?elong:360-elong,a=180-sep;return Math.pow(10,-0.4*(0.026*a+4e-9*a*a*a*a))} // 1 at full Moon
 function moonLux(s,k){if(s<=0)return 0;const X=1/Math.sqrt(1-0.96*(1-s*s));return 0.32*k*s*Math.pow(10,-0.112*(X-1))} // s = sin(Moon altitude)
 const LUX_HI=Math.log10(skyLux(-0.833)),LUX_LO=-3; // sunrise ≈450 lux .. starlight 0.001 lux
+// lookup tables for the per-pixel loop: sky light every 0.05° (0° to −18°, starlight floor included), Moon light per 0.001 of sin(altitude) for a full Moon
+const SKY_T=new Float32Array(361).map((_,i)=>Math.max(skyLux(-i*0.05),0.001)),MOON_T=new Float32Array(1001).map((_,i)=>moonLux(i/1000,1));
 function nightTone(E){return Math.min(1,Math.max(0,(LUX_HI-Math.log10(E))/(LUX_HI-LUX_LO)))} // 0 = as light as sunrise, 1 = moonless night
 function shade(p){
   const g=grid,d=g.img.data,ss=Math.sin(p.sun.lat*D2R),cs=Math.cos(p.sun.lat*D2R),
@@ -468,7 +470,8 @@ function shade(p){
     if(sa>-0.833){r=255;gg=244;b=214;a=0.38*Math.min(1,Math.max(0.2,0.2+sa/45))} // warm daylight tint, brightest under sun; day starts at sunrise (-0.833°, as the readouts)
     else{ // below sunrise: one blue-gray tone set by the total light (sky glow from the Sun below the horizon + moonlight + starlight)
       const ma=isFE()?(()=>{const [px,py]=feXY(Math.asin(g.sl[k])/D2R,lon);return (FE_MOON-Math.hypot(px-fmx,py-fmy))/FE_MOON})():g.sl[k]*sm+g.cl[k]*cm*Math.cos((lon-p.moon.lon)*D2R);
-      const n=nightTone(Math.max(skyLux(sa),0.001)+moonLux(ma,mk));
+      const si=-sa*20,i0=si|0,E0=si>=360?0.001:SKY_T[i0]+(SKY_T[i0+1]-SKY_T[i0])*(si-i0);
+      const n=nightTone(ma>0?E0+mk*MOON_T[Math.min(1000,ma*1000|0)]:E0);
       r=120-77*n;gg=140-82*n;b=180-95*n;a=0.18+0.68*n}
     d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;
   }
