@@ -1815,8 +1815,9 @@ registerPlugin({name:'sats',
 // SUBSTELLAR points: the spot on Earth where that star (or point of the sky) is straight overhead, like the ☀ and ☾ dots.
 //   latitude = declination, longitude = right ascension − Greenwich sidereal time (the app's own gmst(), same as the ☀ and ☾).
 // Data (loaded only when this panel is used):
-//   data/stars.json, data/constellations.json: d3-celestial by Olaf Frohn (BSD-3-Clause; stars from the HYG database,
-//     Hipparcos / Yale Bright Star Catalog / Gliese), J2000 positions; shared with the "Sky from the ground" plugin.
+//   data/stars.json: Yale Bright Star Catalog 5th ed. (Hoffleit & Warren 1991, NASA ADC/CDS V/50, public domain), J2000;
+//   data/constellations.json: stick figures and names from d3-celestial by Olaf Frohn (BSD-3-Clause), as star index pairs.
+//     Both files are built by, and shared with, the "Sky from the ground" plugin (same format, byte-identical).
 //   data/zodiac.json: which IAU constellation lies at each point along the ecliptic, generated with astronomy-engine's
 //     Constellation() (MIT, Don Cross), which applies the official IAU boundaries (Delporte 1930; B1875 table from
 //     Roman 1987, CDS VizieR VI/42). Rows every 0.25° of ecliptic latitude, boundaries to 0.001° of longitude.
@@ -1861,16 +1862,19 @@ registerPlugin({name:'sats',
     const Z=SA.data.zod,i=Math.max(0,Math.min(Z.rows.length-1,Math.round((bJ-Z.b0)/Z.db))),row=Z.rows[i],l=norm(lJ);
     let s=row[0][1];for(const [l0,c] of row){if(l0<=l)s=c;else break}return s;
   }
+  // labeled constellations: d3-celestial rank 1 (the major figures) plus Ursa Minor for Polaris
+  const MAJOR=new Set(['And','Aql','Ari','Aur','Boo','CMa','Car','Cas','Cen','Cet','Cyg','Eri','Gem','Leo','Ori','Peg','Per','Sgr','Sco','Tau','UMa','Vir','UMi']);
   const cname=id=>(SA.data&&SA.data.names[id])||id;
   // --- data ---
   function load(){
     if(SA.data||SA.loading)return SA.loading;
     const j=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
     SA.loading=Promise.all([j('data/stars.json'),j('data/constellations.json'),j('data/zodiac.json')]).then(([s,c,z])=>{
-      const F=s.fields,ix=k=>F.indexOf(k),stars=s.stars.map(a=>({hip:a[ix('hip')],ra:a[ix('ra')],dec:a[ix('dec')],mag:a[ix('mag')],name:a[ix('name')]||''}));
-      const names={};for(const k of c.constellations)names[k.id]=k.name;
+      // shared format (ground-view): stars [[raDeg,decDeg,vMag,tempK/100]], names [[index,name]]; cons [{id,n,p:[ra,dec],l:[[i,j]]}]
+      const stars=s.stars.map(a=>({ra:a[0],dec:a[1],mag:a[2],name:''}));for(const [i,n] of s.names)if(stars[i])stars[i].name=n;
+      const names={};for(const k of c.cons)names[k.id]=k.n;
       let nl=0;const labelNames=new Set();for(const x of stars){if(x.name&&nl<15){labelNames.add(x.name);nl++}}labelNames.add('Polaris');
-      SA.data={stars,draw:stars.filter(x=>x.mag<=4),cons:c.constellations,names,zod:z,labelNames};SA.key='';SA.lastUI=0;
+      SA.data={stars,cons:c.cons,names,zod:z,labelNames};SA.key='';SA.lastUI=0;
     }).catch(e=>{console.error('skyabove data',e);SA.loading=null;const n=$('saErr');if(n){n.hidden=false;n.textContent='Could not load the star data ('+e.message+').'}});
     return SA.loading;
   }
@@ -1878,9 +1882,9 @@ registerPlugin({name:'sats',
   function prep(t){
     const k=Math.round(t/DAY);if(SA.key===k&&SA.cache)return SA.cache;
     const P=precMat(t),d=SA.data,pr=(ra,dec)=>radec(mul(P,vec(ra,dec)));
-    const stars=d.draw.map(x=>Object.assign({},x,pr(x.ra,x.dec)));
-    const lines=[];for(const c of d.cons)for(const pl of c.lines)lines.push(pl.map(([ra,dec])=>pr(ra,dec)));
-    const labels=d.cons.filter(c=>c.rank===1||c.id==='UMi').map(c=>Object.assign({id:c.id,name:c.name},pr(c.c[0],c.c[1])));
+    const all=d.stars.map(x=>Object.assign({},x,pr(x.ra,x.dec))),stars=all.filter(x=>x.mag<=4); // figures may use fainter stars; dots to mag 4
+    const lines=[];for(const c of d.cons)for(const [i,j] of c.l)if(all[i]&&all[j])lines.push([all[i],all[j]]);
+    const labels=d.cons.filter(c=>MAJOR.has(c.id)).map(c=>Object.assign({id:c.id,name:c.n},pr(c.p[0],c.p[1])));
     const row=d.zod.rows[Math.round((0-d.zod.b0)/d.zod.db)];
     let iau=row.map(([l0,id])=>({id,l:fromJ2000Ecl(l0,0,t,P).l}));
     if(iau.length>1&&iau[0].id===iau[iau.length-1].id)iau=iau.slice(1); // row starts at J2000 longitude 0 inside Pisces: not a real boundary
@@ -1943,8 +1947,8 @@ registerPlugin({name:'sats',
         boxes.push([q[0]-10,q[1]-10,q[0]+10,q[1]+10]);label(c,nm,q[0],q[1]-fs*1.4,'#3d4d66',fs,boxes)}
     }
     if(SA.stars){
-      for(const s of C.stars){if(!s.name||!SA.data.labelNames.has(s.name)||!s._q)continue;const [x,y]=s._q; // try right-up, right-down, left-up
-        label(c,s.name,x+5,y-fs*0.6,'#2e1f66',fs,boxes,'left')||label(c,s.name,x+5,y+fs*0.7,'#2e1f66',fs,boxes,'left')||label(c,s.name,x-5,y-fs*0.6,'#2e1f66',fs,boxes,'right')}
+      for(const s of C.stars){if(!s.name||!SA.data.labelNames.has(s.name)||!s._q)continue;const [x,y]=s._q; // try right-up, right-down, left-up, higher up (Polaris next to the N. Pole label)
+        label(c,s.name,x+5,y-fs*0.6,'#2e1f66',fs,boxes,'left')||label(c,s.name,x+5,y+fs*0.7,'#2e1f66',fs,boxes,'left')||label(c,s.name,x-5,y-fs*0.6,'#2e1f66',fs,boxes,'right')||label(c,s.name,x+4,y-fs*1.6,'#2e1f66',fs,boxes,'left')}
       for(const k of C.labels){const q=P2(k.dec,wrap180(k.ra-G));if(q)label(c,k.name.toUpperCase(),q[0],q[1],'rgba(88,58,160,.95)',fs*0.85,boxes)}
     }
     c.restore();
@@ -1983,7 +1987,7 @@ registerPlugin({name:'sats',
 <p class="note"><b>How to read this map:</b> each star is drawn at the spot on Earth where it is straight overhead right now, the same way the ☀ and ☾ show where the sun and moon are overhead. As time runs, the whole star pattern sweeps west once every sidereal day (23 h 56 m 4 s), turning around the poles; Polaris stays about 0.6° from the North Pole. From the ground, the same stars appear to circle Polaris instead (see "Sky from the ground").</p>
 <p class="note"><b>Ecliptic:</b> the brown line is the sun's yearly path; the ☀ always sits on it. On its north side: the 12 tropical zodiac signs, equal 30° slices counted from the March equinox point. On its south side (colored band): the 13 IAU constellations the line actually runs through (including Ophiuchus), with their official boundaries, which are unequal in size. Precession has shifted the signs about one constellation (roughly a month of the sun's travel) from the star patterns they are named after. This is reference only: positions, not horoscopes or predictions.</p>
 <p class="note"><b>Lunar nodes:</b> the nodes are where the Moon's path (dashed line: its average path, tilted 5.1° to the ecliptic) crosses the ecliptic. ☊ is the north (ascending) node, ☋ the south (descending) node. Eclipses happen only when the sun and moon are near a node. They drift backward (westward) through the zodiac once every 18.6 years. Markers show the mean node; the true node wobbles up to about 2° around it.</p>
-<p class="note">Star data: d3-celestial (Olaf Frohn, BSD license; HYG database). Constellation boundaries: IAU (Delporte 1930) via astronomy-engine. Positions precessed from J2000 to the map date (IAU 1976). Stars brighter than magnitude 4 shown.</p>`;
+<p class="note">Stars: Yale Bright Star Catalog (public domain). Stick figures: d3-celestial (Olaf Frohn, BSD license). Constellation boundaries: IAU (Delporte 1930) via astronomy-engine. Positions precessed from J2000 to the map date (IAU 1976). Stars brighter than magnitude 4 shown.</p>`;
     host.appendChild(d);
     d.addEventListener('toggle',()=>{SA.open=d.open;SA.lastUI=0;if(d.open)load()});
     const tog=(id,k)=>{$(id).onclick=()=>{SA[k]=!SA[k];$(id).classList.toggle('on',SA[k]);if(SA[k])load()}};
