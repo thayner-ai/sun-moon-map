@@ -1810,6 +1810,183 @@ registerPlugin({name:'sats',
 })();
 
 }
+{/* plugin 60-skyabove.js */
+// Plugin "skyabove": ✨ Stars overhead, the ecliptic with the zodiac, and the Moon's nodes, all drawn at their
+// SUBSTELLAR points: the spot on Earth where that star (or point of the sky) is straight overhead, like the ☀ and ☾ dots.
+//   latitude = declination, longitude = right ascension − Greenwich sidereal time (the app's own gmst(), same as the ☀ and ☾).
+// Data (loaded only when this panel is used):
+//   data/stars.json, data/constellations.json: d3-celestial by Olaf Frohn (BSD-3-Clause; stars from the HYG database,
+//     Hipparcos / Yale Bright Star Catalog / Gliese), J2000 positions; shared with the "Sky from the ground" plugin.
+//   data/zodiac.json: which IAU constellation lies at each point along the ecliptic, generated with astronomy-engine's
+//     Constellation() (MIT, Don Cross), which applies the official IAU boundaries (Delporte 1930; B1875 table from
+//     Roman 1987, CDS VizieR VI/42). Rows every 0.25° of ecliptic latitude, boundaries to 0.001° of longitude.
+// Precession: J2000 -> date with the IAU 1976 (Lieske 1977) angles zeta, z, theta, rigorous rotation matrix (Meeus ch. 21).
+//   Proper motion, nutation and aberration are left out (each under 0.03° for these stars at today's date).
+// Lunar nodes: mean node from Meeus (Astronomical Algorithms 2nd ed., eq. 47.7); true node = mean + Meeus's 5 largest
+//   periodic terms (ch. 47), about 0.25° from the exact osculating node.
+(function(){
+  const SA={open:false,stars:false,zod:false,nodes:false,data:null,loading:null,key:'',cache:null,lastUI:0,ft:[]};
+  const DAY=86400000,ICRS_EPS=23.4392911;
+  // --- math ---
+  function precMat(t){ // IAU 1976 precession matrix, J2000 mean equator -> mean equator of date
+    const T=(jd(t)-2451545)/36525,as=D2R/3600;
+    const ze=(2306.2181*T+0.30188*T*T+0.017998*T*T*T)*as,z=(2306.2181*T+1.09468*T*T+0.018203*T*T*T)*as,th=(2004.3109*T-0.42665*T*T-0.041833*T*T*T)*as;
+    const cz=Math.cos(ze),sz=Math.sin(ze),cZ=Math.cos(z),sZ=Math.sin(z),ct=Math.cos(th),st_=Math.sin(th);
+    return [[cz*ct*cZ-sz*sZ,-sz*ct*cZ-cz*sZ,-st_*cZ],[cz*ct*sZ+sz*cZ,-sz*ct*sZ+cz*cZ,-st_*sZ],[cz*st_,-sz*st_,ct]];
+  }
+  const vec=(ra,dec)=>{const a=ra*D2R,d=dec*D2R;return [Math.cos(d)*Math.cos(a),Math.cos(d)*Math.sin(a),Math.sin(d)]};
+  const mul=(M,v)=>[M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];
+  const mulT=(M,v)=>[M[0][0]*v[0]+M[1][0]*v[1]+M[2][0]*v[2],M[0][1]*v[0]+M[1][1]*v[1]+M[2][1]*v[2],M[0][2]*v[0]+M[1][2]*v[1]+M[2][2]*v[2]];
+  const radec=v=>({ra:norm(Math.atan2(v[1],v[0])*R2D),dec:Math.asin(Math.max(-1,Math.min(1,v[2])))*R2D});
+  const eclVec=(l,b,e)=>{const v=vec(l,b),c=Math.cos(e*D2R),s=Math.sin(e*D2R);return [v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]}; // ecliptic -> equatorial
+  const vecEcl=(v,e)=>{const c=Math.cos(e*D2R),s=Math.sin(e*D2R),r=radec([v[0],v[1]*c+v[2]*s,-v[1]*s+v[2]*c]);return {l:r.ra,b:r.dec}};
+  const epsOf=t=>23.439-0.0000004*(jd(t)-2451545); // same mean obliquity as positions()
+  // ecliptic of date (l,b) -> J2000 ecliptic, for the IAU table
+  function toJ2000Ecl(l,b,t,P){return vecEcl(mulT(P||precMat(t),eclVec(l,b,epsOf(t))),ICRS_EPS)}
+  function fromJ2000Ecl(l,b,t,P){return vecEcl(mul(P||precMat(t),eclVec(l,b,ICRS_EPS)),epsOf(t))}
+  function subOf(ra,dec,t){return {lat:dec,lon:wrap180(ra-gmst(jd(t)-2451545))}}
+  function subJ2000(ra,dec,t){const r=radec(mul(precMat(t),vec(ra,dec)));return subOf(r.ra,r.dec,t)}
+  function nodes(t){ // Meeus 47.7 (mean) + ch. 47 periodic terms (true), degrees on the ecliptic of date
+    const T=(jd(t)-2451545)/36525,s=x=>Math.sin(norm(x)*D2R);
+    const mean=norm(125.0445479-1934.1362891*T+0.0020754*T*T+T*T*T/467441-T*T*T*T/60616000);
+    const Dm=297.8501921+445267.1114034*T,M=357.5291092+35999.0502909*T,Mp=134.9633964+477198.8675055*T,F=93.2720950+483202.0175233*T;
+    const tru=norm(mean-1.4979*s(2*(Dm-F))-0.1500*s(M)-0.1226*s(2*Dm)+0.1176*s(2*F)-0.0801*s(2*(Mp-F)));
+    return {mean,tru};
+  }
+  const SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+  const GLYPH=['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'].map(g=>g+'︎');
+  const signOf=l=>{const i=Math.floor(norm(l)/30);return {i,name:SIGNS[i],deg:norm(l)-i*30}};
+  const dm=d=>{let m=Math.round(d*60);return `${Math.floor(m/60)}°${String(m%60).padStart(2,'0')}′`};
+  function iauAt(lJ,bJ){ // IAU abbreviation at a J2000 ecliptic point
+    const Z=SA.data.zod,i=Math.max(0,Math.min(Z.rows.length-1,Math.round((bJ-Z.b0)/Z.db))),row=Z.rows[i],l=norm(lJ);
+    let s=row[0][1];for(const [l0,c] of row){if(l0<=l)s=c;else break}return s;
+  }
+  const cname=id=>(SA.data&&SA.data.names[id])||id;
+  // --- data ---
+  function load(){
+    if(SA.data||SA.loading)return SA.loading;
+    const j=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
+    SA.loading=Promise.all([j('data/stars.json'),j('data/constellations.json'),j('data/zodiac.json')]).then(([s,c,z])=>{
+      const F=s.fields,ix=k=>F.indexOf(k),stars=s.stars.map(a=>({hip:a[ix('hip')],ra:a[ix('ra')],dec:a[ix('dec')],mag:a[ix('mag')],name:a[ix('name')]||''}));
+      const names={};for(const k of c.constellations)names[k.id]=k.name;
+      let nl=0;const labelNames=new Set();for(const x of stars){if(x.name&&nl<15){labelNames.add(x.name);nl++}}labelNames.add('Polaris');
+      SA.data={stars,draw:stars.filter(x=>x.mag<=4),cons:c.constellations,names,zod:z,labelNames};SA.key='';SA.lastUI=0;
+    }).catch(e=>{console.error('skyabove data',e);SA.loading=null;const n=$('saErr');if(n){n.hidden=false;n.textContent='Could not load the star data ('+e.message+').'}});
+    return SA.loading;
+  }
+  // per-day cache: star and line positions precessed to the date, IAU boundaries on the ecliptic of date
+  function prep(t){
+    const k=Math.round(t/DAY);if(SA.key===k&&SA.cache)return SA.cache;
+    const P=precMat(t),d=SA.data,pr=(ra,dec)=>radec(mul(P,vec(ra,dec)));
+    const stars=d.draw.map(x=>Object.assign({},x,pr(x.ra,x.dec)));
+    const lines=[];for(const c of d.cons)for(const pl of c.lines)lines.push(pl.map(([ra,dec])=>pr(ra,dec)));
+    const labels=d.cons.filter(c=>c.rank===1||c.id==='UMi').map(c=>Object.assign({id:c.id,name:c.name},pr(c.c[0],c.c[1])));
+    const row=d.zod.rows[Math.round((0-d.zod.b0)/d.zod.db)];
+    const iau=row.map(([l0,id])=>({id,l:fromJ2000Ecl(l0,0,t,P).l}));
+    SA.key=k;SA.cache={P,stars,lines,labels,iau};return SA.cache;
+  }
+  // --- drawing helpers ---
+  const FS=(px,min)=>typeof fpx==='function'?fpx(px,min):px;
+  function label(c,t,x,y,ink,fs,boxes,align){
+    c.font=`600 ${fs}px system-ui`;const w=c.measureText(t).width,x0=align==='left'?x:align==='right'?x-w:x-w/2,b=[x0-2,y-fs/2-2,x0+w+2,y+fs/2+2];
+    if(boxes){for(const q of boxes)if(b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])return false;boxes.push(b)}
+    c.textAlign=align||'center';c.textBaseline='middle';
+    if(typeof haloText==='function')haloText(c,t,x,y,ink,Math.max(3,fs/4));
+    else{c.lineJoin='round';c.lineWidth=Math.max(3,fs/4);c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(t,x,y);c.fillStyle=ink;c.fillText(t,x,y)}
+    return true;
+  }
+  const fitLike=()=>st.proj==='fit'||st.proj==='dist';
+  function P2(lat,lon){if(fitLike()&&lat<-60)return null;const q=proj(lat,lon);return isFinite(q[0])&&isFinite(q[1])?q:null}
+  const jumpy=(a,b)=>(st.proj==='flat'&&Math.abs(a[0]-b[0])>W/2)||(st.proj==='route'&&Math.hypot(a[0]-b[0],a[1]-b[1])>R/2);
+  function path(c,pts){ // pts [[lat,lon]..]: polyline with seam breaks, skips hidden points
+    c.beginPath();let pv=null;for(const [la,lo] of pts){const q=P2(la,lo);if(!q){pv=null;continue}if(!pv||jumpy(pv,q))c.moveTo(q[0],q[1]);else c.lineTo(q[0],q[1]);pv=q}c.stroke();
+  }
+  const eclPt=(l,b,eps,G)=>{const e=eqFromEcl(norm(l),b,eps);return [e.dec,wrap180(e.ra-G)]};
+  function draw(c,p){
+    if(!SA.data||!(SA.stars||SA.zod||SA.nodes))return;
+    const t0=performance.now(),t=st.t,G=gmst(jd(t)-2451545),C=prep(t),eps=p.eps,boxes=[],fs=FS(12,12),small=fs>15;
+    c.save();
+    if(SA.stars){
+      c.strokeStyle='rgba(88,58,160,.55)';c.lineWidth=1.1;c.beginPath();
+      for(const pl of C.lines){let pv=null;for(const r of pl){const q=P2(r.dec,wrap180(r.ra-G));if(!q){pv=null;continue}if(!pv||jumpy(pv,q))c.moveTo(q[0],q[1]);else c.lineTo(q[0],q[1]);pv=q}}
+      c.stroke();
+      for(const s of C.stars){const q=P2(s.dec,wrap180(s.ra-G));if(!q)continue;s._q=q;
+        const r=Math.max(1.1,3.6-0.65*s.mag)*(small?1.4:1);c.beginPath();c.arc(q[0],q[1],r,0,7);c.fillStyle='#3b2a7a';c.fill();c.lineWidth=0.8;c.strokeStyle='rgba(255,255,255,.9)';c.stroke()}
+    }
+    if(SA.zod){ // ecliptic track, tropical signs (north side), IAU constellations (south side)
+      const pts=[];for(let l=0;l<=360;l+=2)pts.push(eclPt(l,0,eps,G));
+      c.strokeStyle='#b5651d';c.lineWidth=2.2;path(c,pts);
+      c.lineWidth=1.6;for(let i=0;i<12;i++){c.strokeStyle='#b5651d';path(c,[eclPt(i*30,-1.5,eps,G),eclPt(i*30,5,eps,G)])}
+      const B=-5;C.iau.forEach((s,i)=>{const n=C.iau[i+1]||{l:C.iau[0].l+360},l1=s.l,l2=n.l>l1?n.l:n.l+360,seg=[];for(let l=l1;l<=l2;l+=Math.min(2,(l2-l1)/2+1e-9))seg.push(eclPt(l,B,eps,G));seg.push(eclPt(l2,B,eps,G));
+        c.strokeStyle=i%2?'#0b7a75':'#7a3fa0';c.lineWidth=3;path(c,seg);c.lineWidth=1.2;path(c,[eclPt(l1,B-1.5,eps,G),eclPt(l1,B+1.5,eps,G)])});
+      for(let i=0;i<12;i++){const [la,lo]=eclPt(i*30+15,small?9:8,eps,G),q=P2(la,lo);if(q)label(c,small?GLYPH[i]:GLYPH[i]+' '+SIGNS[i],q[0],q[1],'#8a4a10',fs,boxes)}
+      C.iau.forEach((s,i)=>{if(s.id===(C.iau[i-1]||{}).id)return;const n=C.iau[i+1]||{l:C.iau[0].l+360},l2=n.l>s.l?n.l:n.l+360,[la,lo]=eclPt((s.l+l2)/2,small?-11:-10,eps,G),q=P2(la,lo);
+        if(q)label(c,small?s.id:cname(s.id),q[0],q[1],i%2?'#0b5f5b':'#5d2c80',fs,boxes)});
+      const q0=P2(...eclPt(0,0,eps,G));if(q0){c.beginPath();c.arc(q0[0],q0[1],4,0,7);c.fillStyle='#b5651d';c.fill();label(c,'March equinox point',q0[0],q0[1]+fs*1.3,'#8a4a10',fs*0.92,boxes)}
+    }
+    if(SA.nodes){
+      const N=nodes(t),inc=5.145;
+      const op=[];for(let l=0;l<=360;l+=3)op.push(eclPt(l,inc*Math.sin((l-N.tru)*D2R),eps,G));
+      c.setLineDash([5,5]);c.strokeStyle='rgba(61,77,102,.75)';c.lineWidth=1.4;path(c,op);c.setLineDash([]);
+      for(const [l,g,nm] of [[N.mean,'☊','North node'],[N.mean+180,'☋','South node']]){const q=P2(...eclPt(l,0,eps,G));if(!q)continue;
+        c.beginPath();c.arc(q[0],q[1],9,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle='#3d4d66';c.lineWidth=2;c.stroke();
+        c.font=`700 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='#3d4d66';c.fillText(g,q[0],q[1]+0.5);
+        boxes.push([q[0]-10,q[1]-10,q[0]+10,q[1]+10]);label(c,nm,q[0],q[1]-fs*1.4,'#3d4d66',fs,boxes)}
+    }
+    if(SA.stars){
+      for(const s of C.stars){if(!s.name||!SA.data.labelNames.has(s.name)||!s._q)continue;label(c,s.name,s._q[0]+5,s._q[1]-fs*0.6,'#2e1f66',fs,boxes,'left')}
+      for(const k of C.labels){const q=P2(k.dec,wrap180(k.ra-G));if(q)label(c,k.name.toUpperCase(),q[0],q[1],'rgba(88,58,160,.95)',fs*0.85,boxes)}
+    }
+    c.restore();
+    SA.ft.push(performance.now()-t0);if(SA.ft.length>120)SA.ft.shift();
+  }
+  // --- panel ---
+  function where(l,b,t,P){const s=signOf(l),j=toJ2000Ecl(l,b,t,P);return {sign:s,iau:iauAt(j.l,j.b)}}
+  function render(){
+    if(!SA.data)return;const t=st.t,P=precMat(t),n=jd(t)-2451545,sl=sunEcl(n),m=moonEcl(n),N=nodes(t);
+    const S=where(sl,0,t,P),M=where(m.lam,m.bet,t,P),NN=where(N.mean,0,t,P),SN=where(N.mean+180,0,t,P);
+    const row=(ico,who,w,extra)=>`<div class="sarow"><span class="i">${ico}</span><span><b>${who}</b> in sign <b>${w.sign.name}</b> ${dm(w.sign.deg)} · in constellation <b>${cname(w.iau)}</b>${extra||''}</span></div>`;
+    const dn=a=>Math.abs(((a+540)%360)-180),dS=Math.min(dn(sl-N.mean),dn(sl-N.mean-180));
+    const h=row('☀','Sun',S)+row('☾','Moon',M)+
+      row('☊','North node',NN,` <span class="mu">(mean ${norm(N.mean).toFixed(2)}°, true ${norm(N.tru).toFixed(2)}°)</span>`)+
+      row('☋','South node',SN)+
+      `<div class="sarow"><span class="i"></span><span class="mu">The sun is ${dS.toFixed(0)}° from the nearest node. Eclipses happen only when it is within about 18° (solar) or 12° (lunar).</span></div>`;
+    const L=$('saList');if(L._h!==h){L._h=h;L.innerHTML=h}
+  }
+  function info(){const now=performance.now();if(!SA.open||now-SA.lastUI<300)return;SA.lastUI=now;render()}
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#saBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#saBox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+#saBox .saBtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#saBox .saBtns button{border:1px solid var(--line);border-radius:9px}
+#saBox .saBtns button.on{background:var(--ink);color:#fff}
+.sarow{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;padding:4px 0;border-top:1px solid var(--line)}.sarow .i{text-align:center}
+#saBox .mu,#saBox .note{color:var(--mute);font-size:12px}#saBox .note{margin:6px 0 2px}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#saBox{margin:4px 0;padding:2px 10px}#saBox summary{padding:2px 0}}`;
+    document.head.appendChild(css);
+    const d=document.createElement('details');d.id='saBox';
+    d.innerHTML=`<summary>✨ Stars, zodiac &amp; lunar nodes</summary>
+<div class="saBtns"><button class="solo" id="saStars">✨ Stars overhead</button><button class="solo" id="saZod">♈︎ Ecliptic &amp; zodiac</button><button class="solo" id="saNodes">☊ Lunar nodes</button></div>
+<div id="saList"><span class="mu">Loading star data…</span></div><p id="saErr" class="note" hidden></p>
+<p class="note"><b>How to read this map:</b> each star is drawn at the spot on Earth where it is straight overhead right now, the same way the ☀ and ☾ show where the sun and moon are overhead. As time runs, the whole star pattern sweeps west once every sidereal day (23 h 56 m 4 s), turning around the poles; Polaris stays within about 0.7° of the North Pole. From the ground, the same stars appear to circle Polaris instead (see "Sky from the ground").</p>
+<p class="note"><b>Ecliptic:</b> the brown line is the sun's yearly path; the ☀ always sits on it. Above the line: the 12 tropical zodiac signs, equal 30° slices counted from the March equinox point. Below it: the 13 IAU constellations the line actually runs through (including Ophiuchus), with their official boundaries, which are unequal in size. Precession has shifted the signs about one constellation (roughly a month of the sun's travel) from the star patterns they are named after. This is reference only: positions, not horoscopes or predictions.</p>
+<p class="note"><b>Lunar nodes:</b> the nodes are where the Moon's path (dashed line, tilted 5.1° to the ecliptic) crosses the ecliptic. ☊ is the north (ascending) node, ☋ the south (descending) node. Eclipses happen only when the sun and moon are near a node. They drift backward (westward) through the zodiac once every 18.6 years. Markers show the mean node; the true node wobbles up to about 1.7° around it.</p>
+<p class="note">Star data: d3-celestial (Olaf Frohn, BSD license; HYG database). Constellation boundaries: IAU (Delporte 1930) via astronomy-engine. Positions precessed from J2000 to the map date (IAU 1976). Stars brighter than magnitude 4 shown.</p>`;
+    host.appendChild(d);
+    d.addEventListener('toggle',()=>{SA.open=d.open;SA.lastUI=0;if(d.open)load()});
+    const tog=(id,k)=>{$(id).onclick=()=>{SA[k]=!SA[k];$(id).classList.toggle('on',SA[k]);if(SA[k])load()}};
+    tog('saStars','stars');tog('saZod','zod');tog('saNodes','nodes');
+  }
+  registerPlugin({name:'skyabove',init,draw,info});
+  // test hook (accuracy checks)
+  window.__skyabove={SA,load,precMat,subOf,subJ2000,nodes,signOf,toJ2000Ecl,fromJ2000Ecl,iauAt,where,
+    star:(name,t)=>{const s=SA.data.stars.find(x=>x.name===name);return s&&subJ2000(s.ra,s.dec,t)},
+    frameMs:()=>{const a=SA.ft.slice().sort((x,y)=>x-y);return a.length?{n:a.length,median:a[a.length>>1],p95:a[Math.floor(a.length*.95)]}:null}};
+})();
+
+}
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
 setup();requestAnimationFrame(frame);
 </script>
