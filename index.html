@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<!-- map-only zoom: the page never pinch-zooms (Chrome restored that zoom on refresh); the map zooms inside its frame instead -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d2430">
 <link rel="icon" href="icon-192.png">
@@ -17,7 +18,14 @@ main{max-width:860px;margin:0 auto;padding:14px 12px 40px}
 h1{font-size:20px;margin:4px 0 2px}
 .sub{color:var(--mute);font-size:13px;margin:0 0 10px}
 .stage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;position:relative}
+html{touch-action:pan-y}
 canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+/* map: one finger scrolls the page at 1x (pan-y); once zoomed the map takes every gesture (JS sets .zoomed) */
+#c{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#c.zoomed{touch-action:none}
+.mapzoom{position:absolute;display:flex;flex-direction:column;gap:6px;z-index:2;pointer-events:none}
+.mapzoom button{pointer-events:auto;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);font-size:22px;line-height:1;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15);touch-action:manipulation}
+.mapzoom button:disabled{opacity:.45;cursor:default}
+.mapzoom .zl{pointer-events:none;font-size:13px;text-align:center;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 0;font-variant-numeric:tabular-nums}
 .clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute);margin:0 0 6px}.clock b{color:var(--ink)}
 .clock b{font-size:15px}
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -109,6 +117,8 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   main>.grid .row{font-size:12px;line-height:1.3}
   main>.grid .row span[data-short]::after{font-size:12px}
 }
+/* phones: with page zoom off, keep small UI text readable at 100% (>= 13 CSS px), plugin panels included */
+@media(max-width:560px){html body :is(.label,.hint,.inote,.legend,.lnote,.note,.mu,small,#skyNote,#skyBox p,#skyList span,#wpWhen,.wprow .d,#wpNote,#gvFrom,#gvSel,#gvRead,#gvRead *,#gvNote,#cmpTxt .m,#cmpTxt span,#cmpBox .tools button){font-size:13px}#cmpBox #cmpTxt .m{font-size:13px}#skyBox p[style]{font-size:13px!important}#proj button::after{font-size:13px}}
 </style>
 </head>
 <body>
@@ -305,14 +315,27 @@ const st={t:Date.now(),speed:1,dir:1,playing:true,proj:'fit',frame:'earth',live:
 let W=900,H=900,R=430,CX=450,CY=450;
 // --- high-DPI canvases: backing store = CSS size x devicePixelRatio (max 3); drawing code stays in canvas units (W x H) via setTransform ---
 let TXS=1; // map units per on-screen px (about 2.4 on a phone, where the 900-unit map is shown about 370 px wide; less when pinch-zoomed)
-const fpx=(px,minCss)=>Math.max(px,(minCss||0)*TXS); // font size in map units: px as before, but never under minCss CSS px on screen
-// zoom: also follow pinch-zoom (visualViewport.scale), capped at 4096 px on the longest side and 8 MP (about 32 MB) for memory and frame rate
+// --- map-only zoom/pan view (never saved: every load starts at 1x). VZ.z = zoom 1..12; VZ.x/VZ.y = map point (W/H units) at the top-left of the frame.
+//     draw() applies it as one transform on top of the W x H system, so land, shading, lines, markers, labels and plugins all zoom together.
+//     Line widths stay the same on screen (ctx.stroke() strokes with the zoom divided out, see below); text keeps its size through fpx().
+const VZ={z:1,x:0,y:0,max:12};
+const fpx=(px,minCss)=>Math.max(px,(minCss||0)*TXS)/VZ.z; // font size in map units: px as before, never under minCss CSS px on screen, same on-screen size at any map zoom
+const mk=v=>v/Math.sqrt(VZ.z); // marker size/offset in map units: on screen it grows only by the square root of the map zoom (use for dots, icons, label offsets)
+// SHARED TAP HELPER: window.mapPt(e) -> {x,y} in W/H map units for any event or Touch with clientX/clientY, with the zoom/pan inverted.
+// Every tap->map conversion must use it (then unproj(x,y) for lat/lon); never (clientX-rect.left)*W/rect.width, which is wrong once zoomed.
+// Map taps arrive as click events on #c fired by the zoom code after a real tap (pans, pinches and double-taps never click).
+function scrPt(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}} // frame units, zoom ignored
+window.mapPt=e=>{const s=scrPt(e);return {x:s.x/VZ.z+VZ.x,y:s.y/VZ.z+VZ.y}};
+// zoomed map: stroke() with the zoom divided out, so every line keeps its on-screen width (the path itself is already zoomed). strokeText is untouched (halo widths follow fpx).
+{const S=CanvasRenderingContext2D.prototype.stroke;ctx.stroke=function(p){if(VZ.z===1||p)return S.apply(this,arguments);const m=this.getTransform(),z=VZ.z;this.setTransform(m.a/z,m.b/z,m.c/z,m.d/z,m.e,m.f);S.call(this);this.setTransform(m)}}
+// zoom: (timeline only now) follow page pinch-zoom (visualViewport.scale), capped at 4096 px on the longest side and 8 MP. The page no longer pinch-zooms (viewport
+// user-scalable=no), so this is normally 1; the map zooms in its own frame and is redrawn at the zoomed view each frame, so its backing store stays CSS x DPR.
 const vvScale=()=>Math.max(1,(window.visualViewport&&visualViewport.scale)||1);
 function hiDPI(c,g,w,h,zoom){const cw=c.getBoundingClientRect().width||w;let d=Math.min(window.devicePixelRatio||1,3)*(zoom?vvScale():1);
   const lim=Math.min(4096/(cw*Math.max(1,h/w)),Math.sqrt(8e6/(cw*cw*h/w)));if(d>lim)d=lim;
   const bw=Math.max(1,Math.round(cw*d)),bh=Math.max(1,Math.round(cw*d*h/w));
   if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh}g.setTransform(bw/w,0,0,bh/h,0,0);return cw}
-function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,true)/vvScale())} // labels keep their on-screen size when pinch-zoomed, so zooming in also un-crowds them
+function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,false));vzPlace()} // TXS: map units per CSS px at 1x; fpx() divides by the map zoom
 // halo text: round-joined light stroke under a darker fill
 function haloText(g,t,x,y,ink,lw,halo){g.lineJoin='round';g.lineWidth=lw;g.strokeStyle=halo||'rgba(255,255,255,.9)';g.strokeText(t,x,y);g.fillStyle=ink;g.fillText(t,x,y)}
 const AZ=()=>st.proj!=='flat';
@@ -574,7 +597,7 @@ function drawMeasure(){
     const mi=ang*3958.8,km=ang*6371.0,ratio=ang?L/(ang*pxPerRad):1;
     $('mbox').innerHTML=`True distance: <b>${Math.round(mi).toLocaleString()} mi</b> (${Math.round(km).toLocaleString()} km) along the shortest route (pink line).<br>On this map that line is drawn <b>${Math.round(Math.abs(ratio-1)*100)===0?'at true length</b> (true scale).':ratio>=1?Math.round((ratio-1)*100)+'% longer</b> than true scale.':Math.round((1-ratio)*100)+'% shorter</b> than true scale.'} Tap again to start a new measurement.`;
   }
-  for(const p of meas.pts){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fillStyle='#d6336c';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
+  for(const p of meas.pts){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,mk(6),0,7);ctx.fillStyle='#d6336c';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
   ctx.restore();
 }
 // --- my location (browser geolocation; never stored or sent anywhere) ---
@@ -615,7 +638,7 @@ function drawBearing(to,color){
 }
 function drawMe(){if(!me.pos)return;
   if($('meLines')&&$('meLines').checked){const p=positions(st.t);drawBearing(p.moon,'#3d4d66');drawBearing(p.sun,'#c27d00')}
-  const [x,y]=proj(me.pos.lat,me.pos.lon);ctx.save();ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#2f6fd6';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
+  const [x,y]=proj(me.pos.lat,me.pos.lon);ctx.save();ctx.beginPath();ctx.arc(x,y,mk(7),0,7);ctx.fillStyle='#2f6fd6';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
 // --- flight paths: shortest (great-circle) routes between major hubs ---
 // Airport reference points, one set for Flights, Measure and Trip planner (4 decimals ≈ 36 ft). Sources, checked 2026-11-28: US airports FAA 5010 data via airnav.com;
 // IST DHMI AIP LTFM AD 2.2 ARP (41°16'31"N 28°45'07"E); all others OurAirports airports.csv (github.com/davidmegginson/ourairports-data).
@@ -631,8 +654,8 @@ function drawFlights(){
   for(const r of ROUTES){const [a,b]=r.split('-'),A={lat:HUBS[a][0],lon:HUBS[a][1]},B={lat:HUBS[b][0],lon:HUBS[b][1]},hi=r===fly.sel;
     ctx.strokeStyle=hi?'#d6336c':'rgba(122,62,160,.55)';ctx.lineWidth=hi?3:1.4;ctx.setLineDash(hi?[]:[5,4]);polyline(gcPath(A,B,90),false)}
   const fs=fpx(12,12);ctx.setLineDash([]);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';
-  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle='#7a3ea0';ctx.fill()}
-  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);haloText(ctx,k,x,y-Math.max(8,fs*0.45),'#1d2430',fs*0.22,'rgba(255,255,255,.8)')}
+  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,mk(3.5),0,7);ctx.fillStyle='#7a3ea0';ctx.fill()}
+  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);haloText(ctx,k,x,y-Math.max(mk(8),fs*0.45),'#1d2430',fs*0.22,'rgba(255,255,255,.8)')}
   ctx.restore();
 }
 // --- measured lengths: recorded flights on flightpaths.com (lengths only; no tracks are drawn) ---
@@ -704,8 +727,8 @@ function drawTrip(){
   ctx.strokeStyle='#0b7a75';ctx.lineWidth=3.5;ctx.setLineDash([]);
   for(const l of r.legs)polyline(gcPath(apPt(l[0]),apPt(l[1]),120),false);
   const stops=[r.legs[0][0],...r.legs.map(l=>l[1])],fs=fpx(14,12);ctx.font=`700 ${fs}px system-ui`;ctx.textAlign='center';
-  stops.forEach((k,i)=>{const [x,y]=proj(AP[k][1],AP[k][2]);ctx.beginPath();ctx.arc(x,y,i===0||i===stops.length-1?7:5.5,0,7);ctx.fillStyle=i===0?'#0b7a75':i===stops.length-1?'#d6336c':'#fff';ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=2;ctx.stroke();
-    haloText(ctx,k,x,y-Math.max(12,fs*0.6),'#1d2430',fs*0.22,'rgba(255,255,255,.85)')});
+  stops.forEach((k,i)=>{const [x,y]=proj(AP[k][1],AP[k][2]);ctx.beginPath();ctx.arc(x,y,mk(i===0||i===stops.length-1?7:5.5),0,7);ctx.fillStyle=i===0?'#0b7a75':i===stops.length-1?'#d6336c':'#fff';ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=2;ctx.stroke();
+    haloText(ctx,k,x,y-Math.max(mk(12),fs*0.6),'#1d2430',fs*0.22,'rgba(255,255,255,.85)')});
   ctx.restore();
 }
 function polyline(pts,closeIt){ // pts [[lat,lon]...] with seam breaking
@@ -722,12 +745,12 @@ function drawPhase(c,x,y,r,elong){
   for(let t=-90;t<=90;t+=6){const th=t*D2R;c.lineTo(x+s*r*Math.cos(th),y+r*Math.sin(th))}
   for(let t=90;t>=-90;t-=6){const th=t*D2R;c.lineTo(x+s*k*r*Math.cos(th),y+r*Math.sin(th))}
   c.closePath();c.fillStyle='#f4f1e6';c.fill();
-  c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle='#1d2430';c.lineWidth=Math.max(1,r/8);c.stroke();c.restore();
+  c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle='#1d2430';c.lineWidth=Math.max(1,r*(c===ctx?VZ.z:1)/8);c.stroke();c.restore();
 }
 function drawSun(x,y){
   ctx.save();ctx.translate(x,y);ctx.strokeStyle='#1d2430';ctx.lineWidth=2;
-  for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(15*Math.cos(a),15*Math.sin(a));ctx.lineTo(22*Math.cos(a),22*Math.sin(a));ctx.stroke()}
-  ctx.beginPath();ctx.arc(0,0,11,0,7);ctx.fillStyle='#f2a516';ctx.fill();ctx.stroke();ctx.restore();
+  const k=mk(1);for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(15*k*Math.cos(a),15*k*Math.sin(a));ctx.lineTo(22*k*Math.cos(a),22*k*Math.sin(a));ctx.stroke()}
+  ctx.beginPath();ctx.arc(0,0,11*k,0,7);ctx.fillStyle='#f2a516';ctx.fill();ctx.stroke();ctx.restore();
 }
 function trail(fn,span,n,color){
   const cur=positions(st.t).sun.lon;const pts=[];for(let i=0;i<=n;i++){const p=positions(st.t+st.dir*span*i/n);const q=fn(p);if(st.frame==='sun')q[1]=q[1]-p.sun.lon+cur;pts.push(q)}
@@ -762,7 +785,7 @@ function drawTrace(p){
   ctx.restore();
 }
 function draw(){
-  ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  vzClamp();{const kx=cv.width/W,ky=cv.height/H,z=VZ.z;ctx.setTransform(kx*z,0,0,ky*z,-VZ.x*z*kx,-VZ.y*z*ky)} // view transform (zoom/pan) on top of W x H
   if(isRoute()){const pk=routePick();
     if(!pk){document.querySelector('#proj [data-p="fit"]').click();routeMsg('Route true needs a pick: turn on ✈ Flight paths and pick a route, or pick a trip in 🧭 Trip planner.');return}
     if(pk.key!==RC.key){routeCenter(pk);setup();}}
@@ -811,9 +834,9 @@ function draw(){
   trail(q=>[q.sun.lat,q.sun.lon],st.frame==='sun'?Math.max(span,30*86400000):Math.min(span,86400000),120,'#c27d00');
   trail(q=>[q.moon.lat,q.moon.lon],st.frame==='sun'?Math.min(Math.max(span,29.53*86400000),29.53*86400000):Math.min(span,86400000),120,'#3d4d66');
   // markers
-  const [mx,my]=proj(p.moon.lat,p.moon.lon);drawPhase(ctx,mx,my,13,p.elong);
+  const [mx,my]=proj(p.moon.lat,p.moon.lon);drawPhase(ctx,mx,my,mk(13),p.elong);
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
-  if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,3,0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(14,fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
+  if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,mk(3),0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(mk(14),fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
   traceRecord(p);drawTrace(p);
   drawFlights();drawTrip();drawMeasure();drawMe();routeNote();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}info(p);for(const pl of PLUGINS){try{pl.info&&pl.info(p)}catch(e){console.error(pl.name,e)}}
 }
@@ -883,12 +906,73 @@ document.querySelectorAll('#jumps button').forEach(b=>b.onclick=()=>{
   setLive(false);const y=new Date(st.t).getUTCFullYear(),L={mar:0,jun:90,sep:180,dec:270}[b.dataset.j];st.t=findSeason(y,L);lastNext=0;
   if(st.playing)$('play').click()});
 cv.onclick=e=>{
-  const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+  const m=mapPt(e),q=unproj(m.x,m.y);
   if(!meas.on){const h=q&&hitTest(q);if(h)openInset(h);else $('play').click();return}
   if(!q)return;
   if(meas.pts.length>=2)meas.pts=[];meas.pts.push(q);
   if(meas.pts.length===1)$('mbox').textContent='First point set. Tap a second point.';
 };
+// --- map-only zoom/pan gestures (VZ above). Touch: two-finger pinch zooms around the fingers (and pans with them); one finger pans once zoomed
+//     (at 1x one finger still scrolls the page); double-tap zooms 2x toward the tap. Mouse: wheel / trackpad pinch zooms at the pointer, drag pans,
+//     double-click zooms 2x. Buttons +, −, ⟲ in the map's top-right corner. A tap (moved < 8 CSS px) becomes one click on #c ~300 ms later
+//     (so a double-tap is not also two taps); real browser clicks on #c are swallowed so pans never fire Measure / pause. Handlers use mapPt(e).
+function vzClamp(){const z=VZ.z=Math.min(VZ.max,Math.max(1,VZ.z||1));VZ.x=Math.min(W-W/z,Math.max(0,VZ.x));VZ.y=Math.min(H-H/z,Math.max(0,VZ.y));if(z<1.0001){VZ.z=1;VZ.x=VZ.y=0}}
+function vzAt(s,z){const mx=s.x/VZ.z+VZ.x,my=s.y/VZ.z+VZ.y;VZ.z=Math.min(VZ.max,Math.max(1,z));VZ.x=mx-s.x/VZ.z;VZ.y=my-s.y/VZ.z;vzClamp();vzUI()} // zoom keeping frame point s fixed
+function vzReset(){VZ.z=1;VZ.x=VZ.y=0;vzUI()}
+const vzBox=document.createElement('div');vzBox.className='mapzoom';
+vzBox.innerHTML='<button type="button" id="vzIn" aria-label="Zoom in the map" title="Zoom in">+</button><button type="button" id="vzOut" aria-label="Zoom out the map" title="Zoom out">−</button><button type="button" id="vzReset" aria-label="Reset map zoom" title="Reset zoom">⟲</button><div class="zl" id="vzLvl" hidden></div>';
+cv.parentNode.insertBefore(vzBox,cv.nextSibling);
+function vzPlace(){if(!vzBox.isConnected)return;vzBox.style.top=(cv.offsetTop+6)+'px';vzBox.style.left=(cv.offsetLeft+cv.offsetWidth-44-6)+'px'}
+function vzUI(){const z=VZ.z;cv.classList.toggle('zoomed',z>1);$('vzOut').disabled=$('vzReset').disabled=z<=1;$('vzIn').disabled=z>=VZ.max;
+  const l=$('vzLvl');l.hidden=z<=1;l.textContent=(z<10?z.toFixed(1):Math.round(z))+'×'}
+const vzMid=()=>({x:VZ.x+W/VZ.z/2,y:VZ.y+H/VZ.z/2}),vzCtr=()=>({x:W/2,y:H/2});
+$('vzIn').onclick=()=>vzAt(vzCtr(),VZ.z*2);$('vzOut').onclick=()=>vzAt(vzCtr(),VZ.z/2);$('vzReset').onclick=vzReset;
+// taps -> one synthetic click on #c (isTrusted false); browser clicks on the map are swallowed here, before any other listener (window, capture)
+addEventListener('click',e=>{if(e.target===cv&&e.isTrusted){e.stopImmediatePropagation();e.preventDefault()}},true);
+const VT={pend:0,last:null,DBL:300,TAP:8};
+// a second touch/press starting within DBL of a tap holds that tap's click until we know whether it is a double-tap
+function vzHold(){if(VT.last&&performance.now()-VT.last.t<VT.DBL){clearTimeout(VT.pend);VT.last.held=true}}
+function vzFlush(){const l=VT.last;if(l&&l.held){VT.last=null;l.fire()}} // the held press was not a tap: the first tap still clicks
+function vzTap(cx,cy){const now=performance.now(),l=VT.last;
+  if(l&&(l.held||now-l.t<VT.DBL)&&Math.hypot(cx-l.cx,cy-l.cy)<30){clearTimeout(VT.pend);VT.last=null;vzAt(scrPt({clientX:cx,clientY:cy}),VZ.z*2);return} // double-tap: 2x toward the tap
+  if(l){clearTimeout(VT.pend);VT.last=null;l.fire()} // not a double-tap: the first tap (if its click is still pending) clicks now
+  const f=scrPt({clientX:cx,clientY:cy}); // the frame point tapped; if the page shifts before the click fires (a box opening above the map), the click keeps that point
+  const fire=()=>{const r=cv.getBoundingClientRect();cv.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,clientX:r.left+f.x*r.width/W,clientY:r.top+f.y*r.height/H}))};
+  VT.last={t:now,cx,cy,fire};VT.pend=setTimeout(()=>{VT.last=null;fire()},VT.DBL)}
+function vzPanBy(dcx,dcy){const r=cv.getBoundingClientRect();VZ.x-=dcx*W/r.width/VZ.z;VZ.y-=dcy*H/r.height/VZ.z;vzClamp()}
+// touch (Touch Events, so preventDefault can stop page scrolling only when the map owns the gesture)
+const TS={mode:null,sx:0,sy:0,lx:0,ly:0,d0:0,z0:1,m0:null};
+const tMid=(a,b)=>({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2});
+function pinchStart(t){const a=t[0],b=t[1];TS.mode='pinch';TS.d0=Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));TS.z0=VZ.z;TS.m0=mapPt(tMid(a,b))}
+cv.addEventListener('touchstart',e=>{const t=e.touches;
+  if(t.length>=2){e.preventDefault();vzFlush();pinchStart(t);return}
+  vzHold();TS.mode='tap';TS.sx=TS.lx=t[0].clientX;TS.sy=TS.ly=t[0].clientY;if(VZ.z>1)e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',e=>{const t=e.touches;
+  if(TS.mode==='pinch'&&t.length>=2){e.preventDefault();const a=t[0],b=t[1],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s=scrPt(tMid(a,b));
+    VZ.z=Math.min(VZ.max,Math.max(1,TS.z0*d/TS.d0));VZ.x=TS.m0.x-s.x/VZ.z;VZ.y=TS.m0.y-s.y/VZ.z;vzClamp();vzUI();return}
+  if(t.length!==1||!TS.mode)return;const x=t[0].clientX,y=t[0].clientY;
+  if(TS.mode==='tap'&&Math.hypot(x-TS.sx,y-TS.sy)>=VT.TAP){TS.mode=VZ.z>1?'pan':null;vzFlush()} // at 1x: not ours, the page scrolls
+  if(TS.mode==='pan'){e.preventDefault();vzPanBy(x-TS.lx,y-TS.ly)}else if(VZ.z>1)e.preventDefault();
+  TS.lx=x;TS.ly=y},{passive:false});
+function touchEnd(e){const t=e.touches;
+  if(TS.mode==='tap'&&!t.length&&e.type==='touchend'){e.preventDefault();const c=e.changedTouches[0];vzTap(c.clientX,c.clientY);TS.mode=null;return}
+  if(TS.mode==='pinch'){if(t.length>=2){pinchStart(t);return}if(t.length===1){TS.mode=VZ.z>1?'pan':null;TS.lx=t[0].clientX;TS.ly=t[0].clientY;return}}
+  if(!t.length){TS.mode=null;vzFlush()}}
+cv.addEventListener('touchend',touchEnd,{passive:false});cv.addEventListener('touchcancel',touchEnd);
+// mouse / pen (pointer events; touch is handled above)
+const MS={id:null,sx:0,sy:0,lx:0,ly:0,pan:false};
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;MS.id=e.pointerId;MS.sx=MS.lx=e.clientX;MS.sy=MS.ly=e.clientY;MS.pan=false;vzHold();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==MS.id)return;
+  if(!MS.pan&&Math.hypot(e.clientX-MS.sx,e.clientY-MS.sy)>=VT.TAP){MS.pan=true;vzFlush()}
+  if(MS.pan&&VZ.z>1){vzPanBy(e.clientX-MS.lx,e.clientY-MS.ly);cv.style.cursor='grabbing'}MS.lx=e.clientX;MS.ly=e.clientY});
+const mEnd=e=>{if(e.pointerId!==MS.id)return;MS.id=null;cv.style.cursor='';if(e.type==='pointerup'&&!MS.pan)vzTap(e.clientX,e.clientY);else vzFlush()};
+cv.addEventListener('pointerup',mEnd);cv.addEventListener('pointercancel',mEnd);
+cv.addEventListener('wheel',e=>{const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+  if(VZ.z<=1&&dy>0&&!e.ctrlKey)return; // zooming out at 1x: let the page scroll
+  e.preventDefault();vzAt(scrPt(e),VZ.z*Math.exp(-dy*(e.ctrlKey?0.01:0.002)))},{passive:false}); // ctrlKey = trackpad pinch
+// a refresh always opens at the top, unzoomed
+try{history.scrollRestoration='manual'}catch(_){}
+addEventListener('pageshow',()=>{scrollTo(0,0)});
 $('me').onclick=()=>{
   if(me.pos){me.pos=null;$('mebox').hidden=true;$('me').classList.remove('on');return}
   $('mebox').hidden=false;$('mebox').textContent='Finding your location…';
@@ -1508,7 +1592,7 @@ registerPlugin({name:'sky',
     if(SKY.planetsOn){
       if(Math.abs(st.t-SKY.pT)>120000){SKY.pT=st.t;const t=new Date(st.t);SKY.planets=SKY_PL.map(([nm,c])=>Object.assign({name:nm,color:c},skySub(Astronomy.Body[nm],t)))}
       ctx.save();ctx.font=`600 ${fpx(12,10.5)}px system-ui`;ctx.textAlign='left';ctx.textBaseline='middle';
-      for(const p of SKY.planets){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#1d2430';ctx.fillText(p.name,x+8,y)}
+      for(const p of SKY.planets){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,mk(5),0,7);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#1d2430';ctx.fillText(p.name,x+mk(8),y)}
       ctx.restore();
     }
     const e=SKY.sel;if(!e)return;
@@ -1679,9 +1763,9 @@ registerPlugin({name:'sats',
         const pts=[];for(let m=-46;m<=46;m+=1.5){const q=geo(S.iss,new Date(st.t+m*60e3));if(q)pts.push([q.lat,q.lon])}
         c.save();c.strokeStyle='rgba(200,30,60,.8)';c.lineWidth=1.8;c.setLineDash([6,4]);polyline(pts,false);c.setLineDash([]);
         const [x,y]=proj(g.lat,g.lon);
-        c.fillStyle='#c81e3c';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.rect(x-6,y-4,12,8);c.fill();c.stroke();
-        c.fillStyle='#c81e3c';c.fillRect(x-14,y-1.5,7,3);c.fillRect(x+7,y-1.5,7,3);
-        const fs=fpx(13,11);c.font=`600 ${fs}px system-ui`;c.textAlign='center';haloText(c,'ISS',x,y-Math.max(10,fs*0.5),'#1d2430',fs*0.22);c.restore();
+        const k=mk(1);c.fillStyle='#c81e3c';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.rect(x-6*k,y-4*k,12*k,8*k);c.fill();c.stroke();
+        c.fillStyle='#c81e3c';c.fillRect(x-14*k,y-1.5*k,7*k,3*k);c.fillRect(x+7*k,y-1.5*k,7*k,3*k);
+        const fs=fpx(13,11);c.font=`600 ${fs}px system-ui`;c.textAlign='center';haloText(c,'ISS',x,y-Math.max(mk(10),fs*0.5),'#1d2430',fs*0.22);c.restore();
       }
     }
     if(S.issOn&&S.iss&&me.pos){const key=me.pos.lat.toFixed(2)+','+me.pos.lon.toFixed(2);
@@ -1797,7 +1881,7 @@ registerPlugin({name:'sats',
     cv.onclick=e=>{
       if(WP.pointOn&&meas.on)setPoint(false);
       if(!WP.pointOn)return prevClick(e);
-      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+      const m=mapPt(e),q=unproj(m.x,m.y);
       if(!q)return;WP.pt={lat:q.lat,lon:q.lon};WP.lastUI=0;
     };
     const mb=$('meas'),prevMeas=mb.onclick;mb.onclick=e=>{prevMeas(e);if(meas.on&&WP.pointOn)setPoint(false)};
@@ -1838,13 +1922,13 @@ registerPlugin({name:'sats',
       const fs=fpx(11,12);c.save();c.font=`600 ${fs}px system-ui`;c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
       for(const k of CITIES){if(fitLike&&k.lat<-60)continue; // Best-fit / Distances maps stop at 60°S
         const s=stateOf(sunAlt(st.t,k.lat,k.lon)),[x,y]=proj(k.lat,k.lon);if(!isFinite(x)||!isFinite(y))continue;
-        c.beginPath();c.arc(x,y,4.5,0,7);c.fillStyle=s.col;c.fill();c.strokeStyle=s.min===H0?'#1d2430':'#fff';c.lineWidth=1.5;c.stroke();
-        const lbl=k.name.replace(/,.*$/,'').replace(' Station','');haloText(c,lbl,x+7,y,'#1d2430',fs*0.24,'rgba(255,255,255,.85)')}
+        c.beginPath();c.arc(x,y,mk(4.5),0,7);c.fillStyle=s.col;c.fill();c.strokeStyle=s.min===H0?'#1d2430':'#fff';c.lineWidth=1.5;c.stroke();
+        const lbl=k.name.replace(/,.*$/,'').replace(' Station','');haloText(c,lbl,x+mk(7),y,'#1d2430',fs*0.24,'rgba(255,255,255,.85)')}
       c.restore();
     }
     if(WP.pointOn&&WP.pt&&!(fitLike&&WP.pt.lat<-60)){const [x,y]=proj(WP.pt.lat,WP.pt.lon);
-      c.save();c.strokeStyle='#0b7a75';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.stroke();
-      c.beginPath();c.moveTo(x-13,y);c.lineTo(x-4,y);c.moveTo(x+4,y);c.lineTo(x+13,y);c.moveTo(x,y-13);c.lineTo(x,y-4);c.moveTo(x,y+4);c.lineTo(x,y+13);c.stroke();c.restore()}
+      const a=mk(13),b=mk(4);c.save();c.strokeStyle='#0b7a75';c.lineWidth=2.5;c.beginPath();c.arc(x,y,mk(8),0,7);c.stroke();
+      c.beginPath();c.moveTo(x-a,y);c.lineTo(x-b,y);c.moveTo(x+b,y);c.lineTo(x+a,y);c.moveTo(x,y-a);c.lineTo(x,y-b);c.moveTo(x,y+b);c.lineTo(x,y+a);c.stroke();c.restore()}
   }
   registerPlugin({name:'world',init,draw,info});
   // test hook: rows for any time (used by the accuracy check)
@@ -2326,7 +2410,7 @@ registerPlugin({name:'sats',
     // one-shot map pick: caught on the map's container before the map's own tap handlers, so the tap does nothing else
     cv.parentNode.addEventListener('click',e=>{
       if(!GV.picking||e.target!==cv)return;e.stopPropagation();e.preventDefault();
-      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+      const m=mapPt(e),q=unproj(m.x,m.y); // shared helper: inverts the map zoom/pan
       setPicking(false);if(!q)return;GV.pick={lat:q.lat,lon:q.lon};GV.key='';GV.ui=0;
     },true);
     // any other tap tool (Measure, Light at a point, Depth at a point, compass point) or a route pick cancels a pending pick
@@ -2492,7 +2576,7 @@ registerPlugin({name:'sats',
     const prevClick=cv.onclick;
     cv.onclick=e=>{
       const wpOn=!!($('wpPtBtn')&&$('wpPtBtn').classList.contains('on'));let q=null;
-      if(OF.on&&(OF.ptOn||wpOn)){const r=cv.getBoundingClientRect();q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}
+      if(OF.on&&(OF.ptOn||wpOn)){const m=mapPt(e);q=unproj(m.x,m.y)} // shared helper: inverts the map zoom/pan
       // let the other tap tools read the tap first: showing the depth box above the map shifts the map down
       const ret=OF.ptOn?undefined:prevClick&&prevClick(e);
       if(q&&!(isFit()&&q.lat<-60)){OF.pt={lat:q.lat,lon:q.lon};ptUI()}
@@ -2738,7 +2822,7 @@ try{new ResizeObserver(sizeAll).observe(cv)}catch(e){}
 // pinch-zoom: re-render the map's backing store at the new scale ~150 ms after the gesture settles (drawn at the same CSS size)
 let vvT=0;const vvSize=()=>{clearTimeout(vvT);vvT=setTimeout(()=>{sizeMap();hiDPI(tl,tc,900,70,true)},150)};
 if(window.visualViewport){visualViewport.addEventListener('resize',vvSize);visualViewport.addEventListener('scroll',vvSize)}
-setup();sizeAll();requestAnimationFrame(frame);
+setup();sizeAll();vzUI();scrollTo(0,0);requestAnimationFrame(frame);
 </script>
 </body>
 </html>
