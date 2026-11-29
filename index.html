@@ -1025,24 +1025,35 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
 <div class="lt"><table><thead><tr><th>Day</th><th>Shooting light</th><th>Golden AM</th><th>Golden PM</th><th>Moonrise</th><th>Moonset</th><th>Moon</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   // small circle at angular distance rad (deg) from (lat,lon): where that body's geocentric altitude is 90-rad.
-  // Sampled every 0.5° of bearing, projected with the view's proj(), broken at the Best-fit 60°S cut and at jumps (Flat seam, Route true antipode).
+  // Sampled every 1° of bearing (refined adaptively below), projected with the view's proj(), broken at the Best-fit 60°S cut and at jumps (Flat seam, Route true antipode).
   function ringLine(c,lat,lon,rad,label){
     const fitLike=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5,segs=[];let seg=null,px=null,py=null;
-    for(let i=0;i<=720;i++){const [la,lo]=dest(lat,lon,i/2,rad);
-      if(fitLike&&la<-60){seg=null;px=null;continue}
-      const [x,y]=proj(la,lo);if(px===null||Math.hypot(x-px,y-py)>jump){seg=[];segs.push(seg)}seg.push(x,y);px=x;py=y}
+    const pt=b=>{const [la,lo]=dest(lat,lon,b,rad);return fitLike&&la<-60?null:proj(la,lo)};
+    // adaptive: split a step until its chord midpoint is within 0.01 px of the projected curve (stretched or squeezed map areas)
+    const sub=(b0,p0,b1,p1,d)=>{const bm=(b0+b1)/2,pm=pt(bm);if(!pm)return;
+      if(d<14&&Math.hypot(pm[0]-(p0[0]+p1[0])/2,pm[1]-(p0[1]+p1[1])/2)>0.003){sub(b0,p0,bm,pm,d+1);seg.push(pm[0],pm[1]);sub(bm,pm,b1,p1,d+1)}};
+    let pb=null,pp=null;
+    for(let i=0;i<=360;i++){const b=i,q=pt(b);
+      if(!q){seg=null;px=null;pp=null;continue}
+      const [x,y]=q;if(px===null||Math.hypot(x-px,y-py)>jump){seg=[];segs.push(seg)}else sub(pb,pp,b,q,0);seg.push(x,y);px=x;py=y;pb=b;pp=q}
     c.beginPath();for(const S of segs){for(let i=0;i<S.length;i+=2)i?c.lineTo(S[i],S[i+1]):c.moveTo(S[i],S[i+1])}c.stroke();
     if(label){ // one label per line, at the drawn point nearest the map center
       let bx=null,by=null,bd=1e9;const cx=isFit()?FM.px[0]:W/2,cy=isFit()?FM.py[0]:H/2;
       for(const S of segs)for(let i=0;i<S.length;i+=2){const d=Math.hypot(S[i]-cx,S[i+1]-cy);if(d<bd){bd=d;bx=S[i];by=S[i+1]}}
       if(bx!==null){c.save();c.setLineDash([]);c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(label,bx,by);c.fillStyle='rgba(29,36,48,.75)';c.fillText(label,bx,by);c.restore()}}
   }
+  // Flat-Earth model: its shading is a spotlight (sun "altitude" = (FE_SUN - distance)/69.09 mi), so its lines are circles around the model sun
+  function feRing(c,p,h,label){const [x0,y0]=proj(p.sun.lat,p.sun.lon),r=(FE_SUN-h*FE_MI)/FE_MI/180*R;
+    c.save();c.beginPath();c.arc(CX,CY,R,0,7);c.clip();c.beginPath();c.arc(x0,y0,r,0,7);c.stroke();c.restore();
+    if(label){const d=Math.hypot(x0-CX,y0-CY),ux=d?(CX-x0)/d:0,uy=d?(CY-y0)/d:1,bx=x0+ux*r,by=y0+uy*r;if(Math.hypot(bx-CX,by-CY)<R){
+      c.save();c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(label,bx,by);c.fillStyle='rgba(29,36,48,.75)';c.fillText(label,bx,by);c.restore()}}}
+  const sunRing=(c,p,h,l)=>isFE()?feRing(c,p,h,l):ringLine(c,p.sun.lat,p.sun.lon,90-h,l);
   const TWI=[[-6,'civil'],[-12,'nautical'],[-18,'astro']];
   function draw(c,p){
     c.save();
-    if(LT.twiOn){c.strokeStyle='rgba(29,36,48,.32)';c.lineWidth=1;c.setLineDash([]);for(const [h,l] of TWI)ringLine(c,p.sun.lat,p.sun.lon,90-h,l)}
+    if(LT.twiOn){c.strokeStyle='rgba(29,36,48,.32)';c.lineWidth=1;c.setLineDash([]);for(const [h,l] of TWI)sunRing(c,p,h,l)}
     // sunrise/sunset line: sun's center at -0.833° (refraction + semidiameter), the same altitude the Light & moon times use
-    if(LT.termOn){c.strokeStyle='rgba(176,92,0,.95)';c.lineWidth=1.8;c.setLineDash([]);ringLine(c,p.sun.lat,p.sun.lon,90-SUN_H0)}
+    if(LT.termOn){c.strokeStyle='rgba(176,92,0,.95)';c.lineWidth=1.8;c.setLineDash([]);sunRing(c,p,SUN_H0)}
     c.restore();
     if(!LT.moonOn)return;
     // moonrise/moonset line: same standard altitude as the moonrise/moonset times (MOON_H0, parallax, semidiameter and refraction)
