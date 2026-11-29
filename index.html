@@ -1771,13 +1771,13 @@ registerPlugin({name:'sats',
   function ptHTML(t){
     const {lat,lon}=WP.pt,r=look(t,lat,lon,'pt'),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
     return `<button class="solo x" id="wpPtX" aria-label="Close">✕</button>📍 <b style="font-size:14px">${fmtPt(lat,lon)}</b><br>`+
-      `${chip(r.s)} <b>${r.state}</b> · sun ${degTxt(r.alt)} ${r.alt<0?'below':'above'} the horizon<br>`+
+      `${chip(r.s)} <b>${r.state}</b> · sun ${Math.abs(r.alt).toFixed(1)}° ${r.alt<0?'below':'above'} the horizon<br>`+
       `${nextText(r,t,tz)} <span style="color:var(--mute);font-size:12px">· your time zone (${tz.replace(/_/g,' ')}); tap again to move the point</span>`;
   }
   function render(t){
     if(WP.pointOn&&WP.pt){const pb=$('wpPt'),h=ptHTML(t);if(pb._h!==h){pb._h=h;pb.innerHTML=h;bindX()}}
     if(!WP.open)return;
-    $('wpWhen').textContent='Map time: '+new Date(t).toUTCString().replace(':00 GMT',' UTC').replace(/^\w+, /,'')+(st.live?' (live)':'');
+    $('wpWhen').textContent='Map time: '+fmt('UTC',{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(t))+' UTC'+(st.live?' (live)':'');
     let h='';
     for(const c of CITIES){const r=look(t,c.lat,c.lon,c.name),d=new Date(t);
       const lt=fmt(c.tz,{weekday:'short',hour:'numeric',minute:'2-digit'}).format(d);
