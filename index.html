@@ -47,8 +47,8 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 .ropt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;margin:4px 0;padding:9px 10px;font-size:14px;background:var(--card)}
 .ropt.on{border-color:#0b7a75;background:#e6f5f4;color:var(--ink)}.ropt small{color:var(--mute)}
 .leg{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}.leg b{font-size:14px}
-.mbox.trk{background:#fff4e0;border-color:#e0a030;font-size:13px}.trk b{font-size:14px}.trk p{margin:4px 0}.trk small{color:var(--mute)}
-.trk i{display:inline-block;width:22px;border-top:3px dashed #c47a00;vertical-align:middle;margin-right:5px}
+.mbox.trk{background:#fff1e8;border-color:#f0a070;font-size:13px}.trk b{font-size:14px}.trk p{margin:4px 0}.trk small{color:var(--mute)}
+.trk i{display:inline-block;width:22px;border-top:3px dashed #e8590c;vertical-align:middle;margin-right:5px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .notes{margin-top:12px}
 .notes h2{font-size:16px;margin:14px 0 6px}
@@ -542,21 +542,24 @@ const TRACKS={
   'LAX-MEL':{gc:7927,lo:7968,hi:8349,when:'Aug–Nov 2026',why:'no common crossing (Fiji 5, New Caledonia 4, American Samoa 3 of 30)'},
   'DFW-SYD':{gc:8580,lo:8665,hi:8775,when:'Oct–Nov 2026',why:'crosses Mexico like the shortest path; no other common crossing'},
   'IAH-SYD':{gc:8597,lo:8783,hi:8984,when:'Jan–Nov 2026',why:'crosses Mexico like the shortest path; no other common crossing'},
-  'HNL-SYD':{gc:5077,lo:5175,hi:5290,when:'Apr 2026',why:'no common crossing (New Caledonia 1 of 10)'}};
+  'HNL-SYD':{gc:5077,lo:5175,hi:5290,when:'Apr 2026',why:'no common crossing (New Caledonia 1 of 10)'},
+  'SYD-SFO':{gc:7424,lo:7498,hi:7759,when:'Feb–Mar 2026',why:'no common crossing (New Caledonia 1 of 10)'},
+  'SYD-DFW':{gc:8580,lo:8695,hi:8919,when:'Aug–Oct 2026',why:'crosses Mexico like the shortest path; no other common crossing (French Polynesia 1 of 10)'}};
+// Trip planner legs are keyed from→to in the trip's direction, so trip home picks the eastbound entry (e.g. SYD-LAX).
 const trkKeys=rs=>rs.flatMap(r=>{const [a,b]=r.split('-');return [r,b+'-'+a]}).filter(k=>TRACKS[k]);
 const pct=(m,g)=>(m/g-1)*100,mi0=m=>Math.round(m).toLocaleString();
 function drawTrack(T,A,B,hi){
-  const V={lat:T.via[1],lon:T.via[2]};ctx.save();ctx.strokeStyle='#c47a00';ctx.lineWidth=hi?3:2;ctx.setLineDash([8,5]);
+  const V={lat:T.via[1],lon:T.via[2]};ctx.save();ctx.strokeStyle='#e8590c';ctx.lineWidth=hi?3:2;ctx.setLineDash([10,4,2,4]);
   polyline([...gcPath(A,V,60),...gcPath(V,B,60).slice(1)],false);ctx.setLineDash([]);
-  if(hi){const [x,y]=proj(V.lat,V.lon);ctx.font='600 12px system-ui';ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#fff';
-    ctx.strokeText('typical, varies daily',x+7,y+4);ctx.fillStyle='#8a5600';ctx.fillText('typical, varies daily',x+7,y+4)}
+  if(hi){const [x,y]=proj(V.lat,V.lon),L=x>ctx.canvas.width-150;ctx.font='600 12px system-ui';ctx.textAlign=L?'right':'left';ctx.lineWidth=3;ctx.strokeStyle='#fff';
+    ctx.strokeText('typical, varies daily',L?x-7:x+7,y+4);ctx.fillStyle='#a33d00';ctx.fillText('typical, varies daily',L?x-7:x+7,y+4)}
   ctx.restore();
 }
 function trkHTML(k){const T=TRACKS[k],[a,b]=k.split('-');
   const rng=`recorded ${mi0(T.lo)}–${mi0(T.hi)} mi (+${pct(T.lo,T.gc).toFixed(1)}% to +${pct(T.hi,T.gc).toFixed(1)}%), ${T.when}`;
   if(!T.via)return `<p><b>${a} → ${b}:</b> no typical track drawn, ${T.why}. Shortest ${mi0(T.gc)} mi; ${rng}.</p>`;
   return `<p><b>${a} → ${b}</b> <i></i>via ${T.via[0]} (${T.share} recorded flights)<br>Typical <b>${mi0(T.med)} mi</b>, +${Math.round(pct(T.med,T.gc))}% vs shortest ${mi0(T.gc)} mi · ${rng}</p>`}
-const TRK_NOTE='<small>Typical track (varies daily with winds) · source: flightpaths.com recorded flights. The dashed amber line marks the usual corridor; real tracks bend more, so they run longer than the line.</small>';
+const TRK_NOTE='<small>Typical track (varies daily with winds) · source: flightpaths.com recorded flights. The orange dash-dot line marks the usual corridor; real tracks bend more, so they run longer than the line.</small>';
 function trkBox(keys,el){const h=keys.length?keys.map(trkHTML).join('')+(keys.some(k=>TRACKS[k].via)?TRK_NOTE:'<small>Source: flightpaths.com recorded flights.</small>'):'';if(el._h!==h){el._h=h;el.innerHTML=h}if(el.id==='trkbox')el.hidden=!h}
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
