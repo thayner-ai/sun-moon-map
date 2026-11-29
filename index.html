@@ -1676,7 +1676,7 @@ registerPlugin({name:'sats',
     ['Cairo',30.06263,31.24967,'Africa/Cairo'],
     ['Nairobi',-1.28333,36.81667,'Africa/Nairobi'],
     ['Moscow',55.75204,37.61781,'Europe/Moscow'],
-    ['Dubai',25.07725,55.30927,'Asia/Dubai'],
+    ['Dubai',25.20472,55.27083,'Asia/Dubai'] /* Wikipedia infobox (GeoNames point is ~9 mi south) */,
     ['Delhi',28.65195,77.23149,'Asia/Kolkata'],
     ['Singapore',1.28967,103.85007,'Asia/Singapore'],
     ['Beijing',39.9075,116.39723,'Asia/Shanghai'],
@@ -1758,6 +1758,7 @@ registerPlugin({name:'sats',
       if(!q)return;WP.pt={lat:q.lat,lon:q.lon};WP.lastUI=0;
     };
     const mb=$('meas'),prevMeas=mb.onclick;mb.onclick=e=>{prevMeas(e);if(meas.on&&WP.pointOn)setPoint(false)};
+    const ro=$('route'),prevRo=ro.onchange;ro.onchange=e=>{prevRo(e);if(meas.on&&WP.pointOn)setPoint(false)}; // picking a route turns Measure on, so close point mode
   }
   function setPoint(on){
     WP.pointOn=on;$('wpPtBtn').classList.toggle('on',on);
