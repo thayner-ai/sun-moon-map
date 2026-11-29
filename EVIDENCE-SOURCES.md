@@ -1,14 +1,14 @@
 # Evidence page — every measured number and its source
 
-All sources accessed 2026-11-29. Model numbers come from the app's own code (index.html: Flat-Earth view `feXY`/`feDist`, `FE_SUN=8794`, `FE_MI=69.09`; `positions()` for Sun/Moon), cross-checked with astronomy-engine (npm). The calculation script used for review was /tmp/evcalc/calc.js (not committed).
+All sources accessed 2026-11-29. Model numbers come from the app's own code (index.html: Flat-Earth view `feXY`/`feDist`, `FE_SUN=8794`, `FE_MI=69.09`; `positions()` for Sun/Moon), cross-checked with astronomy-engine (npm). The calculation script is committed as tools/evidence-calc.js (header explains setup).
 
 "Computed table" = a published table that is itself calculated from an ephemeris, not a sighting.
 
 ## Test 1 — 24-hour sun, Antarctic stations (Dec 21, 2025)
 | Number | Value | Source | Type |
 |---|---|---|---|
-| McMurdo midnight sun span | Oct 24 – Feb 20 (2023 season) | https://brr.fyi/posts/sunset | Resident log |
-| Vostok mean December sunshine | 708.8 h | https://en.wikipedia.org/wiki/Vostok_Station (climate table; underlying source not checked) | Measured (secondary) |
+| McMurdo midnight sun | ended Feb 20, 2023; resumes after Oct 24, 2023 (2023 dates applied to Dec 2025, not one season) | https://brr.fyi/posts/sunset | Resident log |
+| Vostok mean December sunshine | 708.8 h | https://en.wikipedia.org/wiki/Vostok_Station (climate table; row uncited on Wikipedia; AARI original not reachable) | Measured (secondary) |
 | Vostok coordinates | 78°27′52″S 106°50′14″E | same | — |
 | South Pole: one sunrise/one sunset per year; last sun Mar 20, 2024 | — | https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness (Apr 4, 2024) | Agency report |
 | Coastal "couple of weeks around Christmas" quote | — | https://www.antarctica.gov.au/about-antarctica/environment/weather/sunlight-hours | Agency |
@@ -28,7 +28,7 @@ USNO API (aa.usno.navy.mil/api/rstt/oneday) was unreachable from this session (r
 | Polaris J2000 | RA 02h 31m 49.09s, Dec +89° 15′ 50.8″ | https://wikiwand.com/en/articles/Polaris | Catalog (globe input) |
 Measured altitudes: Not measured.
 
-## Test 4 — Flights (FlightConnections; fastest scheduled time as shown on the route page)
+## Test 4 — Flights (FlightConnections; fastest scheduled block time — a published schedule, not flown-time records)
 | Route | Time | Airlines | Published distance | Page last updated | URL |
 |---|---|---|---|---|---|
 | SYD→SCL | 12 h 50 m | LATAM, Qantas | 7,043 mi | 11-29-2026 | https://www.flightconnections.com/flights-from-syd-to-scl |
@@ -44,7 +44,7 @@ Measured altitudes: Not measured.
 | 787-9 cruise | 490 kt TAS, Mach 0.85 | https://skybrary.aero/aircraft/b789 |
 | Jet stream max | > 275 mph | https://www.noaa.gov/jetstream/global/jet-stream |
 SYD→SCL 770 min and SCL→SYD 900 min also match the app's existing FlightConnections data (index.html, Nov 2026).
-Airport coordinates used for model distances: standard published airport reference points (SYD −33.9461,151.1772; SCL −33.3930,−70.7858; JNB −26.1392,28.2460; PER −31.9403,115.9669; AKL −37.0082,174.7850; EZE −34.8222,−58.5358; LHR 51.4700,−0.4543) — from memory, not separately sourced; errors of ~0.01° change distances by < 1 mi.
+Airport coordinates used for model distances (reviewer confirmed within 0.01° of OurAirports) (SYD −33.9461,151.1772; SCL −33.3930,−70.7858; JNB −26.1392,28.2460; PER −31.9403,115.9669; AKL −37.0082,174.7850; EZE −34.8222,−58.5358; LHR 51.4700,−0.4543) — from memory, not separately sourced; errors of ~0.01° change distances by < 1 mi.
 
 ## Test 5 — Day length
 Dec values as Test 2. Tokyo Jun 21, 2025: rise 4:25, transit 11:43 (alt 77.8°), set 19:00 JST — https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1306.html.en (Computed table).
@@ -66,6 +66,7 @@ https://cesar.esa.int/upload/201808/eratosthenescaude21mar2018_v2_03apr2018.pdf
 | Caude | 40°27′33.46″N 3°52′31.28″W | 100 cm | 86.0 cm | 40.6955° | 49.30° |
 | Caude | same | 100 cm | 83.9 cm | 39.9966° | 50.00° |
 | Granada | 37°10′36.62″N 3°35′54.30″W | 101 cm | 76.5 cm | 37.1412° | 52.86° |
+Flat Sun height fit: least squares over all three points above (52.86°, 49.30°, 50.00°) → H = 3,295 mi (RMS 0.48°); predictions Granada 52.30°, Caude 49.92°. All points scored.
 Reykjavik / Quito / Sydney / Ushuaia: Not measured (model predictions only).
 
 ## Test 9 — Sigma Octantis
@@ -73,6 +74,8 @@ Reykjavik / Quito / Sydney / Ushuaia: Not measured (model predictions only).
 Measured altitudes: Not measured.
 
 ## Test 10 — Sun's size
-| Sunset vertical diameter, Ostia, Feb 2, 2011 | 1970 ± 10″ (sunset lasted 190 ± 1 s; ephemeris 1947.6″) | https://arxiv.org/pdf/1106.2201 (Sigismondi) |
+| Sunset duration, Ostia, Feb 2, 2011 (direct measurement) | 190 ± 1 s, naked eye |
+| Derived vertical diameter, Feb 2, 2011 | 1970 ± 10″ (rate 15·cos lat·cos az, az from ephemeris; ephemeris 1947.6″) |
+| Derived vertical diameter, Ostia, Aug 11, 2009 (video) | 1865.2 ± 1.0″ (ephemeris 1894″) | https://arxiv.org/pdf/1106.2201 (Sigismondi) |
 | Solar radius from SOHO/MDI | 960.12 ± 0.09″ | https://arxiv.org/abs/1203.4898v1 (Emilio, Kuhn, Bush & Scholl 2012) — abstract does not state "at 1 AU" explicitly; page assumes the standard 1 AU reference |
-Ostia coordinates used: 41.735 N, 12.282 E (approximate; not sourced).
+Ostia coordinates used: 41.735 N, 12.282 E (reviewer: matches the paper). Model results with H = 3,295 mi: Feb 2011 globe 1948.4″, flat 1077″ (ratio 0.553); Aug 2009 globe 1894.9″, flat 757″ (ratio 0.399).
