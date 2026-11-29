@@ -122,10 +122,10 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 
 <div class="tripbox" id="tripbox" hidden>
   <div class="ihead"><b>🧭 Trip planner</b><button class="solo" id="tripClear">Clear</button><button class="solo" id="tripClose" aria-label="Close">✕</button></div>
-  <div class="trow"><label>From <select id="tFrom"></select></label><label>To <select id="tTo"></select></label></div>
+  <div class="trow"><label>From <select id="tFrom"></select></label><button class="solo" id="tSwap" aria-label="Swap From and To (reverse the trip)" title="Reverse the trip">⇄</button><label>To <select id="tTo"></select></label></div>
   <div id="tList"></div>
   <div id="tDetail"></div>
-  <p class="inote">Lines show the shortest path for each leg; actual daily tracks shift with winds and air-traffic routes. Only routes with a published nonstop are listed. Times are the fastest scheduled flights for the trip out (source: FlightConnections, Nov 2026); return trips are often shorter and connection time is extra.</p>
+  <p class="inote">Lines show the shortest path for each leg; actual daily tracks shift with winds and air-traffic routes. Only routes with a published nonstop are listed. Times are the fastest scheduled flights in the direction shown, trip out or trip home (⇄ reverses; source: FlightConnections, Nov 2026); connection time is extra.</p>
 </div>
 <div class="inset" id="inset" hidden>
   <div class="ihead"><b id="iName"></b>
@@ -239,7 +239,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
     <tr><td>18.6 years</td><td>The Moon's tilted orbit (about 5.1° to the Sun's path) slowly wobbles around. The Moon's farthest north/south point swings from about 18.1° (minor standstill) to about 28.7° (major standstill, last peaked in 2024–25).</td></tr>
   </table>
   <h2>Trip planner sources</h2>
-  <p style="font-size:13px;color:var(--mute)">Nonstop segments, airlines and flight times (the fastest scheduled gate-to-gate time for the trip out, US to abroad; return trips are often shorter) come from FlightConnections route pages (flightconnections.com, checked November 2026). Denver has no nonstop flights to Australia or New Zealand (passrider.com list of Denver international nonstops), so every Denver → Australia/NZ trip connects through a US gateway. Airport coordinates were checked against each route's published distance (within 0.2%). Schedules change; confirm with the airline before booking.</p>
+  <p style="font-size:13px;color:var(--mute)">Nonstop segments, airlines and flight times (the fastest scheduled gate-to-gate time in each direction, trip out and trip home, each from that direction's own route page) come from FlightConnections route pages (flightconnections.com, checked November 2026). Denver has no nonstop flights to Australia or New Zealand (passrider.com list of Denver international nonstops), so every Denver → Australia/NZ trip connects through a US gateway. Airport coordinates were checked against each route's published distance (within 0.2%). Schedules change; confirm with the airline before booking.</p>
   <h2>How the map is flattened</h2>
   <p style="font-size:13px;color:var(--mute)"><b>Flat-Earth model:</b> a what-if view. The disk is treated as the Earth; distances are measured straight across it; the sun is modeled as a circling spotlight. Real measured distances and real sun times are shown alongside for comparison. Spotlight radius used: 8,794 mi. That's the equator ring's radius (90° × 69.09 mi = 6,218 mi) × √2, which gives 12 hours of light on the equator at the equinox. The moon light radius is half that, 4,397 mi.</p>
   <p style="font-size:13px;color:var(--mute)">No flat map can show every distance at true scale. For real distances, use <b>📏 Measure</b>: it calculates the true distance over Earth's curved surface and draws the actual shortest route. It also shows how much the current map stretches that line.</p>
@@ -526,39 +526,45 @@ function drawFlights(){
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
   SYD:['Sydney',-33.9399,151.1753],MEL:['Melbourne',-37.6690,144.8410],BNE:['Brisbane',-27.3842,153.1175],AKL:['Auckland',-37.0082,174.7850],LHR:['London Heathrow',51.4700,-0.4543],FRA:['Frankfurt',50.0379,8.5622],NRT:['Tokyo Narita',35.7720,140.3929],SCL:['Santiago',-33.3930,-70.7858]};
-// [from,to,airlines,minutes = fastest scheduled gate-to-gate time, outbound US to abroad]; times and airlines from FlightConnections route pages (Nov 2026)
-const SEG=[['DEN','LAX','American, Delta, Frontier, Southwest, United',162],['DEN','SFO','Frontier, Southwest, United',174],['DEN','DFW','American, Frontier, United',123],['DEN','IAH','Frontier, United',150],['DEN','HNL','United',443],
-  ['LAX','SYD','American, Delta, Qantas, United',920],['LAX','MEL','Delta, Qantas, United',965],['LAX','BNE','Delta, Qantas',885],['LAX','AKL','Air New Zealand, American, Delta',770],
-  ['SFO','SYD','Qantas, United',880],['DFW','SYD','Qantas',1030],['IAH','SYD','United',1055],['HNL','SYD','Alaska, Qantas',650],
-  ['DEN','LHR','British Airways, United',549],['DEN','FRA','Lufthansa, United',570],['DEN','NRT','United',735],['SCL','SYD','LATAM, Qantas',770]];
-const trip={on:false,sel:null};
+// [from,to,airlines,out min,home min] = fastest scheduled gate-to-gate time; out = from→to (US to abroad), home = to→from, each from its own FlightConnections route page (Nov 2026; reverse airlines checked, same carriers). null = not found
+const SEG=[['DEN','LAX','American, Delta, Frontier, Southwest, United',162,155],['DEN','SFO','Frontier, Southwest, United',174,159],['DEN','DFW','American, Frontier, United',123,131],['DEN','IAH','Frontier, United',150,159],['DEN','HNL','United',443,403],
+  ['LAX','SYD','American, Delta, Qantas, United',920,835],['LAX','MEL','Delta, Qantas, United',965,885],['LAX','BNE','Delta, Qantas',885,800],['LAX','AKL','Air New Zealand, American, Delta',770,725],
+  ['SFO','SYD','Qantas, United',880,810],['DFW','SYD','Qantas',1030,925],['IAH','SYD','United',1055,940],['HNL','SYD','Alaska, Qantas',650,605],
+  ['DEN','LHR','British Airways, United',549,600],['DEN','FRA','Lufthansa, United',570,625],['DEN','NRT','United',735,635],['SCL','SYD','LATAM, Qantas',770,770]];
+const trip={on:false,sel:null,dir:'out'};
 const apPt=k=>({lat:AP[k][1],lon:AP[k][2]});
-function routings(f,t){ // nonstop if published, plus one-stop combos built only from published segments
-  const out=[],seg=(a,b)=>SEG.find(s=>s[0]===a&&s[1]===b);
+const dirSeg=dir=>dir==='home'?SEG.map(s=>[s[1],s[0],s[2],s[4]??null]):SEG.map(s=>[s[0],s[1],s[2],s[3]]); // legs [from,to,airlines,min]
+function routings(f,t,dir=trip.dir){ // nonstop if published, plus one-stop combos built only from published segments, one direction at a time
+  const S=dirSeg(dir),out=[],seg=(a,b)=>S.find(s=>s[0]===a&&s[1]===b);
   const d=seg(f,t);if(d)out.push([d]);
-  for(const s1 of SEG)if(s1[0]===f&&s1[1]!==t){const s2=seg(s1[1],t);if(s2)out.push([s1,s2])}
-  return out.map(legs=>{const mi=legs.reduce((m,l)=>m+gcAngle(apPt(l[0]),apPt(l[1]))*3958.8,0),min=legs.reduce((m,l)=>m+l[3],0);
-    return {legs,mi,min,name:[legs[0][0],...legs.map(l=>l[1])].join(' → ')+(legs.length>1?` (via ${AP[legs[0][1]][0]})`:' (nonstop)')}}).sort((a,b)=>a.min-b.min);
+  for(const s1 of S)if(s1[0]===f&&s1[1]!==t){const s2=seg(s1[1],t);if(s2)out.push([s1,s2])}
+  return out.map(legs=>{const mi=legs.reduce((m,l)=>m+gcAngle(apPt(l[0]),apPt(l[1]))*3958.8,0),min=legs.some(l=>l[3]==null)?null:legs.reduce((m,l)=>m+l[3],0);
+    return {legs,mi,min,name:[legs[0][0],...legs.map(l=>l[1])].join(' → ')+(legs.length>1?` (via ${AP[legs[0][1]][0]})`:' (nonstop)')}}).sort((a,b)=>(a.min??1e9)-(b.min??1e9));
 }
 const hmn=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')} m`;
-function tripOrigins(){return [...new Set(SEG.map(s=>s[0]))].filter(f=>Object.keys(AP).some(t=>t!==f&&routings(f,t).length))}
-function tripFill(){
-  const f=$('tFrom').value,tos=Object.keys(AP).filter(t=>t!==f&&routings(f,t).length),cur=$('tTo').value;
+function tripOrigins(){return [...new Set(dirSeg(trip.dir).map(s=>s[0]))].filter(f=>Object.keys(AP).some(t=>t!==f&&routings(f,t).length))}
+function tripFromFill(f){$('tFrom').innerHTML=tripOrigins().map(k=>`<option value="${k}">${AP[k][0]} (${k})</option>`).join('');$('tFrom').value=f}
+function tripFill(want){
+  const f=$('tFrom').value,tos=Object.keys(AP).filter(t=>t!==f&&routings(f,t).length),cur=want||$('tTo').value;
   $('tTo').innerHTML=tos.map(t=>`<option value="${t}">${AP[t][0]} (${t})</option>`).join('');
   if(tos.includes(cur))$('tTo').value=cur;else if(tos.includes('SYD'))$('tTo').value='SYD';
   tripList();
 }
+function tripSwap(){ // reverse the trip: To becomes From, and the times switch to the other direction
+  const f=$('tFrom').value,t=$('tTo').value;trip.dir=trip.dir==='out'?'home':'out';
+  tripFromFill(t);if($('tFrom').value!==t)$('tFrom').selectedIndex=0;tripFill(f);
+}
 function tripList(){
   const rs=routings($('tFrom').value,$('tTo').value);trip.rs=rs;trip.sel=rs.length?0:null;
-  $('tList').innerHTML=rs.map((r,i)=>`<button class="ropt${i===0?' on':''}" data-i="${i}"><b>${r.name}</b><br><small>${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} scheduled flying · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</small></button>`).join('');
+  $('tList').innerHTML=rs.map((r,i)=>`<button class="ropt${i===0?' on':''}" data-i="${i}"><b>${r.name}</b><br><small>${Math.round(r.mi).toLocaleString()} mi · ${r.min==null?'return time not found':hmn(r.min)+' scheduled flying'} · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</small></button>`).join('');
   document.querySelectorAll('#tList .ropt').forEach(b=>b.onclick=()=>{trip.sel=+b.dataset.i;document.querySelectorAll('#tList .ropt').forEach(x=>x.classList.toggle('on',x===b));tripDetail()});
   tripDetail();
 }
 function tripDetail(){
   if(trip.sel===null){$('tDetail').textContent='';return}
   const r=trip.rs[trip.sel];
-  $('tDetail').innerHTML=r.legs.map((l,i)=>`<div class="leg"><b>Leg ${i+1}: ${AP[l[0]][0]} (${l[0]}) → ${AP[l[1]][0]} (${l[1]})</b><br>${Math.round(gcAngle(apPt(l[0]),apPt(l[1]))*3958.8).toLocaleString()} mi true distance · fastest scheduled ${hmn(l[3])} · ${l[2]}</div>`).join('')+
-    `<div class="leg"><b>Total: ${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} scheduled flying · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</b><br><small>Fastest scheduled flights, trip out; connection time at the stop is extra.</small></div>`;
+  $('tDetail').innerHTML=r.legs.map((l,i)=>`<div class="leg"><b>Leg ${i+1}: ${AP[l[0]][0]} (${l[0]}) → ${AP[l[1]][0]} (${l[1]})</b><br>${Math.round(gcAngle(apPt(l[0]),apPt(l[1]))*3958.8).toLocaleString()} mi true distance · ${l[3]==null?'return time not found':'fastest scheduled '+hmn(l[3])} · ${l[2]}</div>`).join('')+
+    `<div class="leg"><b>Total: ${Math.round(r.mi).toLocaleString()} mi · ${r.min==null?'time incomplete (return time not found)':hmn(r.min)+' scheduled flying'} · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</b><br><small>Fastest scheduled flights, ${trip.dir==='home'?'trip home':'trip out'}; connection time at the stop is extra.</small></div>`;
 }
 function drawTrip(){
   if(!trip.on||trip.sel===null||!trip.rs)return;const r=trip.rs[trip.sel];ctx.save();
@@ -814,8 +820,8 @@ function drawInset(){
   $('iErr').textContent=err<0.5?'within 0.5% of true scale':`within ${err.toFixed(err<10?1:0)}% at the far edges`;
 }
 ROUTES.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r.replace('-',' → ');$('route').appendChild(o)});
-$('tFrom').innerHTML=tripOrigins().map(k=>`<option value="${k}">${AP[k][0]} (${k})</option>`).join('');$('tFrom').value='DEN';
-$('tFrom').onchange=tripFill;$('tTo').onchange=tripList;
+tripFromFill('DEN');
+$('tFrom').onchange=()=>tripFill();$('tSwap').onclick=tripSwap;$('tTo').onchange=tripList;
 $('trip').onclick=()=>{trip.on=!trip.on;$('trip').classList.toggle('on',trip.on);$('tripbox').hidden=!trip.on;if(trip.on){tripFill();$('tripbox').scrollIntoView({behavior:'smooth',block:'nearest'})}};
 $('tripClose').onclick=()=>{trip.on=false;$('trip').classList.remove('on');$('tripbox').hidden=true};
 $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .ropt').forEach(x=>x.classList.remove('on'));tripDetail()};
