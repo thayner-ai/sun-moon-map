@@ -1026,7 +1026,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
   }
   // small circle at angular distance rad (deg) from (lat,lon): where that body's geocentric altitude is 90-rad.
   // Sampled every 1° of bearing (refined adaptively below), projected with the view's proj(), broken at the Best-fit 60°S cut and at jumps (Flat seam, Route true antipode).
-  function ringLine(c,lat,lon,rad,label){
+  function ringLine(c,lat,lon,rad){
     const fitLike=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5,segs=[];let seg=null,px=null,py=null;
     const pt=b=>{const [la,lo]=dest(lat,lon,b,rad);return fitLike&&la<-60?null:proj(la,lo)};
     // adaptive: split a step until its chord midpoint is within 0.01 px of the projected curve (stretched or squeezed map areas)
@@ -1037,21 +1037,34 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
       if(!q){seg=null;px=null;pp=null;continue}
       const [x,y]=q;if(px===null||Math.hypot(x-px,y-py)>jump){seg=[];segs.push(seg)}else sub(pb,pp,b,q,0);seg.push(x,y);px=x;py=y;pb=b;pp=q}
     c.beginPath();for(const S of segs){for(let i=0;i<S.length;i+=2)i?c.lineTo(S[i],S[i+1]):c.moveTo(S[i],S[i+1])}c.stroke();
-    if(label){ // one label per line, at the drawn point nearest the map center
-      let bx=null,by=null,bd=1e9;const cx=isFit()?FM.px[0]:W/2,cy=isFit()?FM.py[0]:H/2;
-      for(const S of segs)for(let i=0;i<S.length;i+=2){const d=Math.hypot(S[i]-cx,S[i+1]-cy);if(d<bd){bd=d;bx=S[i];by=S[i+1]}}
-      if(bx!==null){c.save();c.setLineDash([]);c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(label,bx,by);c.fillStyle='rgba(29,36,48,.75)';c.fillText(label,bx,by);c.restore()}}
   }
   // Flat-Earth model: its shading is a spotlight (sun "altitude" = (FE_SUN - distance)/69.09 mi), so its lines are circles around the model sun
-  function feRing(c,p,h,label){const [x0,y0]=proj(p.sun.lat,p.sun.lon),r=(FE_SUN-h*FE_MI)/FE_MI/180*R;
+  function feRing(c,p,h){const [x0,y0]=proj(p.sun.lat,p.sun.lon),r=(FE_SUN-h*FE_MI)/FE_MI/180*R;
     c.save();c.beginPath();c.arc(CX,CY,R,0,7);c.clip();c.beginPath();c.arc(x0,y0,r,0,7);c.stroke();c.restore();
-    if(label){const d=Math.hypot(x0-CX,y0-CY),ux=d?(CX-x0)/d:0,uy=d?(CY-y0)/d:1,bx=x0+ux*r,by=y0+uy*r;if(Math.hypot(bx-CX,by-CY)<R){
-      c.save();c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(label,bx,by);c.fillStyle='rgba(29,36,48,.75)';c.fillText(label,bx,by);c.restore()}}}
-  const sunRing=(c,p,h,l)=>isFE()?feRing(c,p,h,l):ringLine(c,p.sun.lat,p.sun.lon,90-h,l);
+  }
+  const sunRing=(c,p,h)=>isFE()?feRing(c,p,h):ringLine(c,p.sun.lat,p.sun.lon,90-h);
   const TWI=[[-6,'civil'],[-12,'nautical'],[-18,'astro']];
+  // twilight labels: one per line, all on one bearing from the Sun (so they stack 6° apart and never overlap),
+  // choosing the bearing that keeps them inside the map and farthest from the rim, the pole dot, the Sun and the Moon
+  function twiLabels(c,p){
+    const [sx,sy]=proj(p.sun.lat,p.sun.lon),[mx,my]=proj(p.moon.lat,p.moon.lon),pole=AZ()&&!isFE()?proj(90,0):isFE()?[CX,CY]:null;let best=null,bs=-1e9;
+    for(let b=0;b<360;b+=10){const pts=[];let ok=true;
+      for(const [h] of TWI){let x,y,la=0;
+        if(isFE()){const r=(FE_SUN-h*FE_MI)/FE_MI/180*R;x=sx+r*Math.sin(b*D2R);y=sy-r*Math.cos(b*D2R)}
+        else{const q=dest(p.sun.lat,p.sun.lon,b,90-h);la=q[0];if(isFit()&&la<-58){ok=false;break}[x,y]=proj(q[0],q[1])}
+        const rim=isFit()?(la+60)*D2R*FM.s:AZ()?R-Math.hypot(x-CX,y-CY):Math.min(x,W-x,y,H-y);if(rim<24){ok=false;break}
+        pts.push([x,y,rim])}
+      if(!ok)continue;
+      let sc=Math.min(...pts.map(q=>q[2]),...pts.map(q=>Math.hypot(q[0]-sx,q[1]-sy)),...pts.map(q=>Math.hypot(q[0]-mx,q[1]-my)));if(pole)sc=Math.min(sc,...pts.map(q=>Math.hypot(q[0]-pole[0],q[1]-pole[1])));
+      const dx=pts[2][0]-pts[0][0],dy=pts[2][1]-pts[0][1];if(Math.abs(dy)<0.6*Math.hypot(dx,dy))sc-=1000; // prefer a mostly vertical stack
+      if(sc>bs){bs=sc;best=pts}}
+    if(!best)return;
+    c.save();c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;
+    TWI.forEach(([,l],i)=>{const [x,y]=best[i];c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(l,x,y);c.fillStyle='rgba(29,36,48,.75)';c.fillText(l,x,y)});c.restore();
+  }
   function draw(c,p){
     c.save();
-    if(LT.twiOn){c.strokeStyle='rgba(29,36,48,.32)';c.lineWidth=1;c.setLineDash([]);for(const [h,l] of TWI)sunRing(c,p,h,l)}
+    if(LT.twiOn){c.strokeStyle='rgba(29,36,48,.32)';c.lineWidth=1;c.setLineDash([]);for(const [h] of TWI)sunRing(c,p,h);twiLabels(c,p)}
     // sunrise/sunset line: sun's center at -0.833° (refraction + semidiameter), the same altitude the Light & moon times use
     if(LT.termOn){c.strokeStyle='rgba(176,92,0,.95)';c.lineWidth=1.8;c.setLineDash([]);sunRing(c,p,SUN_H0)}
     c.restore();
