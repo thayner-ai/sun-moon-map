@@ -2543,7 +2543,7 @@ registerPlugin({name:'sats',
   // resolution about 150 ms after a pan/zoom settles. The base image is always drawn first, so nothing flashes blank while tiles load.
   const NOTILE=new Set('70_-50 70_-40 -80_0 -80_10 -80_30 -80_40 -80_50 -80_60 -80_70 -80_80 -80_90 -80_100 -80_110 -80_120 -80_130 -80_140 -80_150 -90_-170 -90_-150 -90_-130 -90_-120 -90_-110 -90_-100 -90_-90 -90_-80 -90_-70 -90_-60 -90_-50 -90_-40 -90_-30 -90_-20 -90_-10 -90_0 -90_10 -90_20 -90_30 -90_40 -90_50 -90_60 -90_70 -90_80 -90_90 -90_100 -90_110 -90_120 -90_130 -90_140 -90_150 -90_160 -90_170'.split(' ')); // all ice: not built
   const T5={ZMIN:2.5,CAP:60,TMAX:120,MAXPX:0.75e6,VE:10/Math.sqrt(3),Z:new Array(648).fill(null),TX:new Array(648).fill(null),lru:new Map(),pend:new Map(),
-    cv:null,r:null,s:0,vk:'',ver:0,tver:0,wantK:'',timer:0,busy:false,renders:0,ms:0,bytes:0,n:0,view:[],miss:new Set(),state:'',fetchMs:0};
+    cv:null,r:null,s:0,vk:'',tok:0,tver:0,wantK:'',timer:0,renders:0,fail:0,cpu:0,maxSlice:0,ms:0,bytes:0,n:0,view:[],miss:new Set(),state:'',fetchMs:0};
   const tname=k=>(80-10*Math.floor(k/36))+'_'+(-180+10*(k%36));
   const tidx=(lat,lon)=>Math.min(17,Math.max(0,Math.floor((90-lat)/10)))*36+Math.min(35,Math.max(0,Math.floor((((lon+180)%360)+360)%360/10)));
   const hasTile=k=>!NOTILE.has(tname(k));
@@ -2555,20 +2555,20 @@ registerPlugin({name:'sats',
       let bmp;try{bmp=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'})}catch(e){bmp=await createImageBitmap(blob)}
       if(!dec){dec=document.createElement('canvas');dec.width=120;dec.height=240}const x=dec.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,120,240);x.drawImage(bmp,0,0);
       const d=x.getImageData(0,0,120,240).data,Z=new Int16Array(14400);for(let q=0;q<14400;q++)Z[q]=((d[q*4]<<8)|d[(q+14400)*4])-32768;
-      T5.Z[k]=Z;T5.lru.set(k,performance.now());tileTex(k);
-      const tj=Math.floor(k/36),ti=k%36;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const j=tj+a,n=j*36+(ti+b+36)%36;if((a||b)&&j>=0&&j<18&&T5.Z[n])tileTex(n)} // fix neighbors' edges
-      T5.tver++;
-    }catch(e){console.warn('ocean detail tile',tname(k),e.message)}finally{T5.pend.delete(k)}})();
+      const tq=performance.now();T5.Z[k]=Z;T5.lru.set(k,performance.now());tileTex(k,false);
+      const tj=Math.floor(k/36),ti=k%36;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const j=tj+a,n=j*36+(ti+b+36)%36;if((a||b)&&j>=0&&j<18&&T5.Z[n]&&T5.TX[n])tileTex(n,true)} // fix neighbors' edge cells only
+      T5.tver++;T5.texMax=Math.max(T5.texMax||0,performance.now()-tq);
+    }catch(e){T5.fail++;console.warn('ocean detail tile',tname(k),e.message)}finally{T5.pend.delete(k)}})();
     T5.pend.set(k,pr);return pr;
   }
   function cell5(j,i){ // meters at global 5' cell (row j from north, column i from 180°W), or null (not loaded / ice)
     i=((i%4320)+4320)%4320;if(j<0||j>2159)return null;const Z=T5.Z[Math.floor(j/120)*36+Math.floor(i/120)];if(!Z)return null;const v=Z[(j%120)*120+i%120];return v===-32768?null:v;
   }
-  function tileTex(k){ // color × hillshade per 5' cell, same ramp and light as the base; VE scaled down for the 3× smaller cells
-    const Z=T5.Z[k],T=new Uint8ClampedArray(14400*4),tj=Math.floor(k/36),ti=k%36,c5=6371000*Math.PI/2160,L=[-0.5,0.5,Math.SQRT1_2],VE=T5.VE;
+  function tileTex(k,edge){ // color × hillshade per 5' cell, same ramp and light as the base; VE scaled down for the 3× smaller cells (edge: redo only the border cells, after a neighbor loads)
+    const Z=T5.Z[k],T=edge?T5.TX[k]:new Uint8ClampedArray(14400*4),tj=Math.floor(k/36),ti=k%36,c5=6371000*Math.PI/2160,L=[-0.5,0.5,Math.SQRT1_2],VE=T5.VE;
     const nb=(j,i)=>{const v=cell5(j,i);return v!=null?v:elev(90-(Math.min(2159,Math.max(0,j))+.5)/12,(i+.5)/12-180)}; // across an unloaded/ice edge: base
     for(let r=0;r<120;r++){const j=tj*120+r,lat=90-(j+.5)/12,dx=2*c5*Math.max(0.05,Math.cos(lat*D2R)),dy=(Math.min(2159,j+1)-Math.max(0,j-1))*c5;
-      for(let c=0;c<120;c++){const q=r*120+c,z=Z[q];if(z===-32768)continue;const i=ti*120+c;
+      const inner=edge&&r>0&&r<119;for(let c=0;c<120;c+=inner?119:1){const q=r*120+c,z=Z[q];if(z===-32768)continue;const i=ti*120+c;
         const gx=(nb(j,i+1)-nb(j,i-1))/dx*VE,gy=(nb(Math.max(0,j-1),i)-nb(Math.min(2159,j+1),i))/dy*VE;
         const hs=Math.max(0,(-gx*L[0]-gy*L[1]+L[2])/Math.sqrt(gx*gx+gy*gy+1)),f=0.4+0.6*hs/Math.SQRT1_2,cl=colorFt(z*FT),o=q*4;
         T[o]=cl[0]*f;T[o+1]=cl[1]*f;T[o+2]=cl[2]*f;T[o+3]=255}}
@@ -2600,53 +2600,64 @@ registerPlugin({name:'sats',
     let s=cv.width/W*z;const a=(x1-x0)*(y1-y0);if(a*s*s>T5.MAXPX)s=Math.sqrt(T5.MAXPX/a);
     return {x0,x1,y0,y1,dx,s,vk:viewKey(),sx,sy,P,t:P?ROT*D2R:0};
   }
-  function eachLL(n,cb){ // calls cb(pixelIndex,lat,lon) for every detail pixel center inside the map (unrotated, like the base render)
+  function* eachLL(n,cb){ // calls cb(pixelIndex,lat,lon) for every detail pixel center inside the map (unrotated, like the base render); yields every few hundred pixels so the caller can time-slice
     const w=n.pw,h=n.ph,s=n.s,P=n.P,c=Math.cos(n.t),sn=Math.sin(n.t),rot=P&&Math.abs(sn)+Math.abs(1-c)>1e-9;
     const vis=(u,v)=>{if(!rot)return true;const X=P[0]+(u-P[0])*c+(v-P[1])*sn,Y=P[1]-(u-P[0])*sn+(v-P[1])*c;return X>=n.sx[0]&&X<=n.sx[1]&&Y>=n.sy[0]&&Y<=n.sy[1]}; // rotated maps: only the part on screen
     if(isFit()){fitInit();const nr=FIT.nr,nl=FIT.nl,B=FM.bb,done=new Uint8Array(w*h);
       for(let k=0;k<nr;k++)for(let jj=0;jj<nl;jj++){const o=(k*nl+jj)*4;if(B[o+1]<n.x0||B[o]>n.x1||B[o+3]<n.y0||B[o+2]>n.y1)continue;const q=fitCell(k,jj);
         const i0=Math.max(0,Math.ceil((B[o]-n.x0)*s-.5)),i1=Math.min(w-1,Math.floor((B[o+1]-n.x0)*s-.5)),j0=Math.max(0,Math.ceil((B[o+2]-n.y0)*s-.5)),j1=Math.min(h-1,Math.floor((B[o+3]-n.y0)*s-.5));
         for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const p=j*w+i;if(done[p])continue;const u=n.x0+(i+.5)/s,v=n.y0+(j+.5)/s;if(!vis(u,v))continue;const st_=invBil(u,v,q);if(!st_)continue;
-          const g=fitCellLL(k,jj,st_[0],st_[1]);if(g.lat<-60)continue;done[p]=1;cb(p,g.lat,g.lon)}}
-    }else{const R0=ROT;ROT=0;try{for(let j=0;j<h;j++){const y=n.y0+(j+.5)/s;for(let i=0;i<w;i++){const u=n.x0+(i+.5)/s;if(!vis(u,y))continue;const g=unproj(u,y);if(g)cb(j*w+i,g.lat,g.lon)}}}finally{ROT=R0}}
+          const g=fitCellLL(k,jj,st_[0],st_[1]);if(g.lat<-60)continue;done[p]=1;cb(p,g.lat,g.lon)}
+          yield}
+    }else{for(let j=0;j<h;j++){const y=n.y0+(j+.5)/s,R0=ROT;ROT=0;try{for(let i=0;i<w;i++){const u=n.x0+(i+.5)/s;if(!vis(u,y))continue;const g=unproj(u,y);if(g)cb(j*w+i,g.lat,g.lon)}}finally{ROT=R0}yield}}
   }
-  function viewTiles(n){ // tiles under a 48 × 48 sample grid of the on-screen area + margin (real rotation; plus the misses of the last render)
+  function* viewTiles(n){ // tiles under a 48 × 48 sample grid of the on-screen area + margin (real rotation); the render adds any it misses
     const set=new Set(),G=48,X=n.sx,Y=n.sy,f=isFit()?fitUnproj:unproj;if(isFit())fitInit();
-    for(let a=0;a<=G;a++)for(let b=0;b<=G;b++){const g=f(X[0]+(X[1]-X[0])*a/G,Y[0]+(Y[1]-Y[0])*b/G);if(g&&!(isFit()&&g.lat<-60))set.add(tidx(g.lat,g.lon))}
+    for(let a=0;a<=G;a++){for(let b=0;b<=G;b++){const g=f(X[0]+(X[1]-X[0])*a/G,Y[0]+(Y[1]-Y[0])*b/G);if(g&&!(isFit()&&g.lat<-60))set.add(tidx(g.lat,g.lon))}yield}
     return [...set].filter(hasTile);
   }
+  // time-slicing: run a generator in ~8 ms slices, each in its own task (setTimeout 0), so the page never stalls; stops (null) if the view changed (token)
+  const yq=[],ych=new MessageChannel();ych.port1.onmessage=()=>{const f=yq.shift();if(f)f()};
+  const yieldTask=()=>new Promise(r=>{yq.push(r);ych.port2.postMessage(0)}); // a fresh task, no setTimeout clamp
+  async function sliced(g,tok){let t=performance.now();for(;;){const r=g.next();if(r.done){T5.cpu+=performance.now()-t;return {v:r.value}}
+    const dt=performance.now()-t;if(dt>12){T5.cpu+=dt;if(dt>T5.maxSlice)T5.maxSlice=dt;await yieldTask();if(tok!==T5.tok)return null;t=performance.now()}}}
   function evict(keep){
     for(const k of keep)T5.lru.set(k,performance.now());
     if(T5.lru.size<=T5.CAP)return;const ks=new Set(keep),old=[...T5.lru.entries()].filter(e=>!ks.has(e[0])).sort((a,b)=>a[1]-b[1]);
     for(const [k] of old){if(T5.lru.size<=T5.CAP)break;T5.lru.delete(k);T5.Z[k]=null;T5.TX[k]=null}
   }
+  // One settle per settled view, identified by T5.tok. Any view change bumps the token at once (detailCheck), so an older settle stops at its
+  // next await and never paints or labels the new view. State: 'loading' until every needed tile of THIS view is loaded and rendered, then
+  // 'ok' (or 'partial' if a tile failed to download; 'far' if the view needs more than TMAX tiles).
   async function settle(){
-    if(T5.busy)return;T5.busy=true;try{await settle_()}finally{T5.busy=false}
-  }
-  async function settle_(){
-    const n=need();if(VZ.z<T5.ZMIN||n.x1<=n.x0||n.y1<=n.y0)return;const t0=performance.now();
-    let tl=viewTiles(n);
+    const tok=T5.tok,n=need();if(!OF.on||VZ.z<T5.ZMIN||n.x1<=n.x0||n.y1<=n.y0)return;const t0=performance.now();
+    const vt=await sliced(viewTiles(n),tok);if(!vt)return;let tl=vt.v;
     if(tl.length>T5.TMAX){T5.state='far';T5.view=tl;dui();return} // too much area in view: wait for more zoom
-    T5.view=tl;const miss=tl.filter(k=>!T5.Z[k]);T5.state=miss.length?'loading':'ok';dui();
-    if(miss.length){await Promise.all(miss.map(fetchTile));T5.fetchMs=performance.now()-t0}
-    evict(tl);renderDetail();
-    const extra=[...T5.miss].filter(k=>hasTile(k)&&!T5.Z[k]);T5.miss.clear(); // tiles the sample grid missed
-    if(extra.length&&tl.length+extra.length<=T5.TMAX){await Promise.all(extra.map(fetchTile));T5.view=tl.concat(extra);evict(T5.view);renderDetail()}
-    T5.state='ok';dui();
+    T5.view=tl;let miss=tl.filter(k=>!T5.Z[k]);T5.state='loading';dui();
+    if(miss.length){await Promise.all(miss.map(fetchTile));if(tok!==T5.tok)return;T5.fetchMs=performance.now()-t0}
+    evict(tl);let res=await renderDetail(n,tok);if(!res)return;
+    const extra=[...res.miss].filter(k=>hasTile(k)&&!T5.Z[k]&&!tl.includes(k)); // tiles the sample grid missed: always fetched for the current view
+    if(extra.length){await Promise.all(extra.map(fetchTile));if(tok!==T5.tok)return;tl=tl.concat(extra);T5.view=tl;evict(tl);res=await renderDetail(n,tok);if(!res)return}
+    T5.state=tl.every(k=>T5.Z[k])?'ok':'partial';dui();
   }
-  function renderDetail(){
-    if(!OF.on||VZ.z<T5.ZMIN)return;const t0=performance.now(),n=need();if(n.x1<=n.x0||n.y1<=n.y0)return;
+  async function renderDetail(n,tok){ // time-sliced; shows nothing new until complete, then swaps in (the previous detail and the base stay drawn meanwhile)
+    const t0=performance.now();n=Object.assign({},n);
     n.pw=Math.max(1,Math.round((n.x1-n.x0)*n.s));n.ph=Math.max(1,Math.round((n.y1-n.y0)*n.s));n.s=n.pw/(n.x1-n.x0); // whole pixels
-    const c=T5.cv||(T5.cv=document.createElement('canvas'));c.width=n.pw;c.height=n.ph;const x=c.getContext('2d'),img=x.createImageData(n.pw,n.ph),d=img.data;T5.miss.clear();
-    let hit=0;eachLL(n,(p,lat,lon)=>{if(put5(d,p*4,lat,lon))hit++});
-    x.putImageData(img,0,0);T5.r=n;T5.s=n.s;T5.vk=n.vk;T5.ver=T5.tver;T5.ms=performance.now()-t0;T5.px=n.pw*n.ph;T5.hit=hit;T5.renders++;
+    const img=new ImageData(n.pw,n.ph),d=img.data;T5.miss.clear();let hit=0;
+    const g=eachLL(n,(p,lat,lon)=>{if(put5(d,p*4,lat,lon))hit++});
+    const ok=await sliced(g,tok);if(!ok)return null;
+    const miss=new Set(T5.miss),ts=performance.now();
+    const c=document.createElement('canvas');c.width=n.pw;c.height=n.ph;c.getContext('2d').putImageData(img,0,0);
+    T5.swapMs=performance.now()-ts;T5.cv=c;T5.r=n;T5.s=n.s;T5.vk=n.vk;T5.ms=performance.now()-t0;T5.px=n.pw*n.ph;T5.hit=hit;T5.renders++;
+    return {miss};
   }
-  function detailCheck(){ // every frame (cheap): schedule a re-render ~150 ms after the needed view stops changing
-    if(VZ.z<T5.ZMIN){clearTimeout(T5.timer);T5.wantK='';if(T5.state){T5.state='';dui()}return false}
+  function detailCheck(){ // every frame (cheap): on any view change, cancel work for the old view and schedule a settle ~150 ms after it stops changing
+    if(VZ.z<T5.ZMIN){if(T5.wantK){clearTimeout(T5.timer);T5.wantK='';T5.tok++}if(T5.state){T5.state='';dui()}return false}
     const n=need(),r=T5.r,E=0.5;
-    const good=T5.cv&&r&&T5.vk===n.vk&&T5.ver===T5.tver&&n.x0>=r.x0-E&&n.x1<=r.x1+E&&n.y0>=r.y0-E&&n.y1<=r.y1+E&&n.s<=T5.s*1.25&&n.s>=T5.s*0.5;
-    if(!good&&!T5.busy){const k=[n.vk,VZ.x.toFixed(2),VZ.y.toFixed(2),VZ.z.toFixed(3),ROT.toFixed(2),T5.tver].join('|'); // any view change restarts the wait
-      if(k!==T5.wantK){T5.wantK=k;clearTimeout(T5.timer);T5.timer=setTimeout(settle,150)}}
+    const good=T5.cv&&r&&T5.vk===n.vk&&n.x0>=r.x0-E&&n.x1<=r.x1+E&&n.y0>=r.y0-E&&n.y1<=r.y1+E&&n.s<=T5.s*1.25&&n.s>=T5.s*0.5;
+    const k=[n.vk,VZ.x.toFixed(2),VZ.y.toFixed(2),VZ.z.toFixed(3),ROT.toFixed(2)].join('|');
+    if(k!==T5.wantK){const first=!T5.wantK;T5.wantK=k;
+      if(!good||first||T5.state==='loading'||T5.state==='far'){T5.tok++;clearTimeout(T5.timer);T5.timer=setTimeout(settle,150);if(T5.state!=='loading'&&T5.state!=='far'){T5.state='loading';dui()}}}
     return !!(T5.cv&&r&&T5.vk===n.vk);
   }
   function paint(){ // called from the land step of draw(), inside the map clip
@@ -2660,7 +2671,7 @@ registerPlugin({name:'sats',
     ctx.restore();return true;
   }
   function dui(){const e=$('ofDet');if(!e)return;const s=T5.state;
-    e.textContent=VZ.z<T5.ZMIN?`Zoom in to ${T5.ZMIN}× or more for 6 mi seafloor detail.`:s==='far'?'Zoom in a little more for 6 mi detail.':s==='loading'?'Loading 6 mi detail for this area…':s==='ok'?'Showing 6 mi detail for this area.':''}
+    e.textContent=VZ.z<T5.ZMIN?`Zoom in to ${T5.ZMIN}× or more for 6 mi seafloor detail.`:s==='far'?'Zoom in a little more for 6 mi detail.':s==='loading'?'Loading 6 mi detail for this area…':s==='ok'?'Showing 6 mi detail for this area.':s==='partial'?'Some 6 mi detail could not load; showing 17 mi there.':''}
   const origSeason=seasonLand;
   seasonLand=function(){if(OF.on&&paint())return;return origSeason.apply(this,arguments)}; // relief replaces the seasonal land tint while on
   // --- UI ---
