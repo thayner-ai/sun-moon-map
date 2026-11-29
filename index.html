@@ -941,9 +941,9 @@ $('trip').onclick=()=>{trip.on=!trip.on;$('trip').classList.toggle('on',trip.on)
 $('tripClose').onclick=()=>{trip.on=false;$('trip').classList.remove('on');$('tripbox').hidden=true};
 $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .ropt').forEach(x=>x.classList.remove('on'));tripDetail()};
 {/* plugin 10-light.js */
-// Plugin "light": Moon visibility outline + hunting & photo light times for the user's location.
+// Plugin "light": sunrise/sunset and twilight lines, Moon visibility outline (moonrise/moonset line), hunting & photo light times for the user's location.
 (function(){
-  const LT={moonOn:true,cacheKey:'',open:false};
+  const LT={moonOn:true,termOn:true,twiOn:true,cacheKey:'',open:false};
   const MPAR=0.95; // approx lunar horizontal parallax (deg)
   // --- geometry helpers ---
   function dest(lat,lon,brg,dist){ // destination point on sphere (deg)
@@ -988,6 +988,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
     st_.textContent=`#lightbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0;font-size:13px}
 #lightbox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0;list-style:none}#lightbox summary::-webkit-details-marker{display:none}
 #lightbox label{display:inline-flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:13px}
+#lightbox .row2{display:flex;gap:14px;flex-wrap:wrap}
 #lightbox .lrow{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-variant-numeric:tabular-nums}#lightbox .lrow span:first-child{color:var(--mute)}
 #lightbox .lnote{font-size:11.5px;color:var(--mute);margin:4px 0}
 #lightbox .lt{overflow-x:auto}#lightbox table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -995,10 +996,11 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
 @media (min-width:1100px) and (min-aspect-ratio:5/4){main>#plugins{order:5}}`;
     document.head.appendChild(st_);
     const box=document.createElement('div');box.id='lightbox';
-    box.innerHTML=`<label><input type="checkbox" id="ltMoon" checked> ☾ Moon visibility outline</label>
+    box.innerHTML=`<div class="row2"><label><input type="checkbox" id="ltTerm" checked> ☀ Terminator</label><label><input type="checkbox" id="ltTwi" checked> Twilight lines</label></div>
+<label><input type="checkbox" id="ltMoon" checked> ☾ Moon visibility outline</label>
 <details id="ltDet"><summary>🦌 Light &amp; moon times ▾</summary><div id="ltBody"></div></details>`;
     host.appendChild(box);
-    $('ltMoon').onchange=e=>{LT.moonOn=e.target.checked};
+    $('ltMoon').onchange=e=>{LT.moonOn=e.target.checked};$('ltTerm').onchange=e=>{LT.termOn=e.target.checked};$('ltTwi').onchange=e=>{LT.twiOn=e.target.checked};
     $('ltDet').ontoggle=e=>{LT.open=e.target.open;LT.cacheKey=''};
   }
   function info(p){
@@ -1022,18 +1024,30 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
 <p class="lnote">Golden hour = sun between 4° below and 6° above the horizon. Times are for ${Math.abs(lat).toFixed(2)}°${lat>=0?'N':'S'}, ${Math.abs(lon).toFixed(2)}°${lon>=0?'E':'W'} in this device's time zone.</p>
 <div class="lt"><table><thead><tr><th>Day</th><th>Shooting light</th><th>Golden AM</th><th>Golden PM</th><th>Moonrise</th><th>Moonset</th><th>Moon</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
+  // small circle at angular distance rad (deg) from (lat,lon): where that body's geocentric altitude is 90-rad.
+  // Sampled every 0.5° of bearing, projected with the view's proj(), broken at the Best-fit 60°S cut and at jumps (Flat seam, Route true antipode).
+  function ringLine(c,lat,lon,rad,label){
+    const fitLike=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5,segs=[];let seg=null,px=null,py=null;
+    for(let i=0;i<=720;i++){const [la,lo]=dest(lat,lon,i/2,rad);
+      if(fitLike&&la<-60){seg=null;px=null;continue}
+      const [x,y]=proj(la,lo);if(px===null||Math.hypot(x-px,y-py)>jump){seg=[];segs.push(seg)}seg.push(x,y);px=x;py=y}
+    c.beginPath();for(const S of segs){for(let i=0;i<S.length;i+=2)i?c.lineTo(S[i],S[i+1]):c.moveTo(S[i],S[i+1])}c.stroke();
+    if(label){ // one label per line, at the drawn point nearest the map center
+      let bx=null,by=null,bd=1e9;const cx=isFit()?FM.px[0]:W/2,cy=isFit()?FM.py[0]:H/2;
+      for(const S of segs)for(let i=0;i<S.length;i+=2){const d=Math.hypot(S[i]-cx,S[i+1]-cy);if(d<bd){bd=d;bx=S[i];by=S[i+1]}}
+      if(bx!==null){c.save();c.setLineDash([]);c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(label,bx,by);c.fillStyle='rgba(29,36,48,.75)';c.fillText(label,bx,by);c.restore()}}
+  }
+  const TWI=[[-6,'civil'],[-12,'nautical'],[-18,'astro']];
   function draw(c,p){
+    c.save();
+    if(LT.twiOn){c.strokeStyle='rgba(29,36,48,.32)';c.lineWidth=1;c.setLineDash([]);for(const [h,l] of TWI)ringLine(c,p.sun.lat,p.sun.lon,90-h,l)}
+    // sunrise/sunset line: sun's center at -0.833° (refraction + semidiameter), the same altitude the Light & moon times use
+    if(LT.termOn){c.strokeStyle='rgba(176,92,0,.95)';c.lineWidth=1.8;c.setLineDash([]);ringLine(c,p.sun.lat,p.sun.lon,90-SUN_H0)}
+    c.restore();
     if(!LT.moonOn)return;
-    const R0=90-MPAR, fitLike=(st.proj==='fit'||st.proj==='dist');
-    const pts=[];for(let b=0;b<=360;b+=2)pts.push(dest(p.moon.lat,p.moon.lon,b,R0));
-    c.save();c.strokeStyle='rgba(61,77,102,.75)';c.lineWidth=1.6;c.setLineDash([7,5]);c.beginPath();
-    let px=null,py=null;const jump=(st.proj==='flat')?W/3:Math.max(W,H)/5;
-    for(const [la,lo] of pts){
-      if(fitLike&&la<-60){px=null;continue}
-      const [x,y]=proj(la,lo);
-      if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y;
-    }
-    c.stroke();c.setLineDash([]);
+    // moonrise/moonset line: same standard altitude as the moonrise/moonset times (MOON_H0, parallax, semidiameter and refraction)
+    const R0=90-MOON_H0, fitLike=(st.proj==='fit'||st.proj==='dist');
+    c.save();c.strokeStyle='rgba(61,77,102,.75)';c.lineWidth=1.6;c.setLineDash([7,5]);ringLine(c,p.moon.lat,p.moon.lon,R0);c.setLineDash([]);
     // label on the north side of the outline
     let lb=null;for(const bb of [90,270,0,180]){const q=dest(p.moon.lat,p.moon.lon,bb,R0-7);if(!lb||Math.abs(q[0])<Math.abs(lb[0]))lb=q}if(!(fitLike&&lb[0]<-60)){const [lx,ly]=proj(lb[0],lb[1]);
       c.font='600 13px system-ui';c.textAlign='center';c.fillStyle='rgba(61,77,102,.7)';c.fillText('☾ Moon up',lx,ly)}
