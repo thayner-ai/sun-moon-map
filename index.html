@@ -302,10 +302,10 @@ let W=900,H=900,R=430,CX=450,CY=450;
 // --- high-DPI canvases: backing store = CSS size x devicePixelRatio (max 3); drawing code stays in canvas units (W x H) via setTransform ---
 let TXS=1; // map units per on-screen px (about 2.4 on a phone, where the 900-unit map is shown about 370 px wide; less when pinch-zoomed)
 const fpx=(px,minCss)=>Math.max(px,(minCss||0)*TXS); // font size in map units: px as before, but never under minCss CSS px on screen
-// zoom: also follow pinch-zoom (visualViewport.scale), capped at 4096 px on the longest side and 16 MP (about 64 MB) for memory
+// zoom: also follow pinch-zoom (visualViewport.scale), capped at 4096 px on the longest side and 8 MP (about 32 MB) for memory and frame rate
 const vvScale=()=>Math.max(1,(window.visualViewport&&visualViewport.scale)||1);
 function hiDPI(c,g,w,h,zoom){const cw=c.getBoundingClientRect().width||w;let d=Math.min(window.devicePixelRatio||1,3)*(zoom?vvScale():1);
-  const lim=Math.min(4096/(cw*Math.max(1,h/w)),Math.sqrt(16e6/(cw*cw*h/w)));if(d>lim)d=lim;
+  const lim=Math.min(4096/(cw*Math.max(1,h/w)),Math.sqrt(8e6/(cw*cw*h/w)));if(d>lim)d=lim;
   const bw=Math.max(1,Math.round(cw*d)),bh=Math.max(1,Math.round(cw*d*h/w));
   if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh}g.setTransform(bw/w,0,0,bh/h,0,0);return cw}
 function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,true)/vvScale())} // labels keep their on-screen size when pinch-zoomed, so zooming in also un-crowds them
@@ -777,7 +777,7 @@ function draw(){
     for(let d=2000;d*ppm<R-40;d+=2000){const r=d*ppm,tx=CX+r*Math.sin(la),ty=CY-r*Math.cos(la);ctx.beginPath();ctx.arc(CX,CY,r,0,7);ctx.stroke();haloText(ctx,d.toLocaleString()+' mi',tx,ty,'#08605c',rf*0.25);ctx.lineJoin='miter';ctx.lineWidth=1.4;ctx.strokeStyle='rgba(11,122,117,.7)'}
     ctx.setLineDash([]);ctx.strokeStyle='#0b7a75';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(CX-9,CY);ctx.lineTo(CX+9,CY);ctx.moveTo(CX,CY-9);ctx.lineTo(CX,CY+9);ctx.stroke();
     ctx.setLineDash([]);const L=4000*ppm,bx=14,by=H-22;ctx.fillStyle='#1d2430';ctx.fillRect(bx,by,L,6);ctx.fillStyle='#fff';ctx.fillRect(bx+L/2,by+1,L/2-1,4);
-    const f1=fpx(15,11),f2=fpx(13,10);ctx.fillStyle='#1d2430';ctx.textAlign='left';ctx.font=`600 ${f1}px system-ui`;ctx.fillText('0',bx,by-12);ctx.textAlign='right';ctx.fillText('4,000 mi',bx+L,by-12);ctx.textAlign='left';
+    const f1=fpx(15,11),f2=fpx(13,10);ctx.fillStyle='#1d2430';ctx.textAlign='left';ctx.font=`600 ${f1}px system-ui`;ctx.textAlign='right';ctx.fillText('4,000 mi',bx+L,by-12);if(ctx.measureText('4,000 mi').width+ctx.measureText('0').width+6<L){ctx.textAlign='left';ctx.fillText('0',bx,by-12)}ctx.textAlign='left';
     ctx.font=`${f2}px system-ui`;ctx.fillStyle='#4a5566';ctx.fillText('True scale from '+RC.code,bx,by-12-f1/2-f2/2-6);ctx.textAlign='right';ctx.fillText('North is up at '+RC.code,W-14,H-16);ctx.restore()}
   else if(AZ()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // longitude labels
