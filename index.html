@@ -755,6 +755,7 @@ function mapSunDir(p){
   const v=Math.hypot(...v1)<=Math.hypot(...v2)?v1:v2;if(!(Math.hypot(...v)>0)||Math.hypot(...v)>R/8)return null;
   return Math.atan2(v[1],v[0]);
 }
+function edgeLabel(t,x,y){const w=ctx.measureText(t).width,hh=parseFloat(ctx.font)||14,m=4;const X=Math.min(W-w/2-m,Math.max(w/2+m,x)),Y=Math.min(H-hh/2-m,Math.max(hh/2+m,y));if(typeof haloText==='function')haloText(ctx,t,X,Y,'#3a4556',hh*0.25);else ctx.fillText(t,X,Y)} // degree labels stay fully on the map canvas
 function drawPhase(c,x,y,r,elong,opt){
   if(window.__moonR&&window.__moonR.icon(c,x,y,r,opt))return; // real Moon (plugin 70-moon.js); the flat phase disk below is the fallback
   const k=Math.cos(elong*D2R),s=elong<180?1:-1;
@@ -828,7 +829,7 @@ function draw(){
   shade(p);ctx.imageSmoothingEnabled=true;if(isFit()){ctx.save();ctx.translate(FM.px[0],FM.py[0]);ctx.rotate(-ROT*D2R);ctx.translate(-FM.px[0],-FM.py[0]);ctx.drawImage(SH,0,0,W,H);ctx.restore()}else ctx.drawImage(SH,0,0,W,H);
   ctx.restore();
   if(isFit()){rimPath();ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#4a5566';ctx.font=`${fpx(15,11)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
-    for(const lo of [0,90,180,-90]){const [x,y]=proj(-50,lo);ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),x,y)}}
+    for(const lo of [0,90,180,-90]){const [x,y]=proj(-50,lo),t=lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W'));edgeLabel(t,x,y)}}
   else if(isRoute()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // true-distance rings from the center, every 2,000 mi, and a scale bar
     // rings are centered on the origin (the map center); labels go along the bearing farthest from north (the pole) and from the route legs
@@ -843,7 +844,7 @@ function draw(){
   else if(AZ()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // longitude labels
     const df=fpx(15,11);ctx.fillStyle='#4a5566';ctx.font=`${df}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';const dk=1-Math.max(0.035,df*0.9/R);
-    for(const lo of [0,90,180,-90]){const a=(lo+ROT)*D2R;ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),CX+R*Math.sin(a)*dk,CY+R*Math.cos(a)*dk)}
+    for(const lo of [0,90,180,-90]){const a=(lo+ROT)*D2R;edgeLabel(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),CX+R*Math.sin(a)*dk,CY+R*Math.cos(a)*dk)}
     if(isFE()){ctx.save();ctx.beginPath();ctx.arc(CX,CY,R-3,0,7);ctx.strokeStyle='#e8eef5';ctx.lineWidth=6;ctx.stroke();
       const fs=fpx(14,12);ctx.font=`600 ${fs}px system-ui`;const a=(45+ROT)*D2R,tx=CX+R*0.9*Math.sin(a),ty=CY+R*0.9*Math.cos(a);haloText(ctx,'Ice wall (model)',tx,ty,'#ffffff',fs*0.25,'#1d2430');ctx.restore()}
   }
