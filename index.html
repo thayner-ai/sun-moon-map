@@ -1806,7 +1806,193 @@ registerPlugin({name:'sats',
   registerPlugin({name:'world',init,draw,info});
   // test hook: rows for any time (used by the accuracy check)
   window.__world={CITIES,STATES,look:(t,lat,lon)=>look(t,lat,lon,null),
+    get point(){return WP.pointOn&&WP.pt?{lat:WP.pt.lat,lon:WP.pt.lon}:null}, // the tapped spot, for other plugins (compass)
+
     rows:t=>CITIES.map(c=>Object.assign({name:c.name,lat:c.lat,lon:c.lon,tz:c.tz},look(t,c.lat,c.lon,null)))};
+})();
+
+}
+{/* plugin 45-compass.js */
+// Plugin "compass": a compass rose for one observer with the Sun and Moon at their true azimuths, plus the
+// great-circle lines from the observer to the ☀ / ☾ overhead points and the two declination (overhead-latitude) lines.
+// Why it works: the Sun's azimuth seen from a place is exactly the initial bearing of the great circle from that place
+// to the subsolar point (same spherical triangle: pole, observer, overhead point), and its altitude is 90° minus the
+// arc length of that great circle. The box shows both numbers side by side.
+// Ephemeris: the app's embedded Astronomy Engine (topocentric, no refraction, so altitudes are geometric like sunAlt()).
+// Overhead points: the app's skySub() (Astronomy Engine, true equator of date). Phase: the app's positions().
+// Observer: 📍 My location if on, else the 🌍 "Light at a point" spot, else Longmont, CO.
+// Magnetic declination: NOAA World Magnetic Model WMM2025 (valid 2024-11-13 to 2029-11-13), coefficients from
+// NOAA NCEI's WMM2025.COF as packaged in the geomagnetism npm module v0.2.0; checked against NOAA's WMM2025 test values.
+(function(){
+  const WMM={epoch:2025,from:Date.UTC(2024,10,13,3),to:Date.UTC(2029,10,13,3),
+    g:[-29351.8,-1410.8,-2556.6,2951.1,1649.3,1361,-2404.1,1243.8,453.6,895,799.5,55.7,-281.1,12.1,-233.2,368.9,187.2,-138.7,-142,20.9,64.4,63.8,76.9,-115.7,-40.9,14.9,-60.7,79.5,-77,-8.8,59.3,15.8,2.5,-11.1,14.2,23.2,10.8,-17.5,2,-21.7,16.9,15,-16.8,0.9,4.6,7.8,3,-0.2,-2.5,-13.1,2.4,8.6,-8.7,-12.9,-1.3,-6.4,0.2,2,-1,-0.6,-0.9,1.5,0.9,-2.7,-3.9,2.9,-1.5,-2.5,2.4,-0.6,-0.1,-0.6,-0.1,1.1,-1,-0.2,2.6,-2,-0.2,0.3,1.2,-1.3,0.6,0.6,0.5,-0.1,-0.4,-0.2,-1.3,-0.7],
+    h:[0,4545.4,0,-3133.6,-815.1,0,-56.6,237.5,-549.5,0,278.6,-133.9,212,-375.6,0,45.4,220.2,-122.9,43,106.1,0,-18.4,16.8,48.8,-59.8,10.9,72.7,0,-48.9,-14.4,-1,23.4,-7.4,-25.1,-2.3,0,7.1,-12.6,11.4,-9.7,12.7,0.7,-5.2,3.9,0,-24.8,12.2,8.3,-3.3,-5.2,7.2,-0.6,0.8,10,0,3.3,0,2.4,5.3,-9.1,0.4,-4.2,-3.8,0.9,-9.1,0,0,2.9,-0.6,0.2,0.5,-0.3,-1.2,-1.7,-2.9,-1.8,-2.3,0,-1.3,0.7,1,-1.4,0,0.6,-0.1,0.8,0.1,-1,0.1,0.2],
+    dg:[12,9.7,-11.6,-5.2,-8,-1.3,-4.2,0.4,-15.6,-1.6,-2.4,-6,5.6,-7,0.6,1.4,0,0.6,2.2,0.9,-0.2,-0.4,0.9,1.2,-0.9,0.3,0.9,0,-0.1,-0.1,0.5,-0.1,-0.8,-0.8,0.8,-0.1,0.2,0,0.5,-0.1,0.3,0.2,0,0.2,0,-0.1,0.1,0.3,-0.3,0,0.3,-0.1,0.1,-0.1,0.1,0,0.1,0.1,0,-0.3,0,-0.1,-0.1,0,0,0,0,0,0,0,-0.1,0,0,-0.1,-0.1,-0.1,-0.1,0,0,0,0,0,0,0.1,0,0,0,-0.1,0,-0.1],
+    dh:[0,-21.5,0,-27.7,-12.1,0,4,-0.3,-4.1,0,-1.1,4.1,1.6,-4.4,0,-0.5,2.2,0.4,1.7,1.9,0,0.3,-1.6,-0.4,0.9,0.7,0.9,0,0.6,0.5,-0.8,0,-1,0.6,-0.2,0,-0.2,0.5,-0.4,0.4,-0.5,-0.6,0.3,0.2,0,-0.3,0.3,-0.3,0.3,0.2,-0.1,-0.2,0.4,0.1,0,0,0,-0.2,0.1,-0.1,0.1,0,-0.1,0.2,0,0,0,0.1,0,0.1,0,0,0.1,0,0,0,0,0,0,0,-0.1,0.1,0,0,0,0,0,0,0,-0.1]};
+  // Declination (degrees, + = east) at the surface (height 0 on the WGS84 ellipsoid). Same algorithm as NOAA's
+  // GeomagnetismLibrary: geodetic -> geocentric, Schmidt semi-normalized Legendre functions, field summation, rotate back.
+  function wmmDecl(lat,lon,ms){
+    const NM=12,yr=new Date(ms).getUTCFullYear(),dy=yr+(ms-Date.UTC(yr,0,1))/(365*86400e3)-WMM.epoch;
+    const A=6378.137,F=1/298.257223563,E2=F*(2-F),RE=6371.2;
+    const la=Math.max(-89.999,Math.min(89.999,lat))*D2R,sl=Math.sin(la),cl=Math.cos(la),rc=A/Math.sqrt(1-E2*sl*sl);
+    const xp=rc*cl,zp=rc*(1-E2)*sl,r=Math.hypot(xp,zp),pg=Math.asin(zp/r),x=Math.sin(pg),z=Math.cos(pg);
+    const P=[1],dP=[0],ix=(n,m)=>n*(n+1)/2+m;
+    for(let n=1;n<=NM;n++)for(let m=0;m<=n;m++){const i=ix(n,m);
+      if(n===m){const j=ix(n-1,m-1);P[i]=z*P[j];dP[i]=z*dP[j]+x*P[j]}
+      else if(n===1){const j=ix(0,0);P[i]=x*P[j];dP[i]=x*dP[j]-z*P[j]}
+      else{const j2=ix(n-1,m);if(m>n-2){P[i]=x*P[j2];dP[i]=x*dP[j2]-z*P[j2]}
+        else{const j1=ix(n-2,m),k=((n-1)*(n-1)-m*m)/((2*n-1)*(2*n-3));P[i]=x*P[j2]-k*P[j1];dP[i]=x*dP[j2]-z*P[j2]-k*dP[j1]}}}
+    const S=[1];for(let n=1;n<=NM;n++){S[ix(n,0)]=S[ix(n-1,0)]*(2*n-1)/n;for(let m=1;m<=n;m++)S[ix(n,m)]=S[ix(n,m-1)]*Math.sqrt((n-m+1)*(m===1?2:1)/(n+m))}
+    const lam=lon*D2R;let bx=0,by=0,bz=0;
+    for(let n=1;n<=NM;n++){const rr=Math.pow(RE/r,n+2);
+      for(let m=0;m<=n;m++){const i=ix(n,m),g=WMM.g[i-1]+dy*WMM.dg[i-1],h=WMM.h[i-1]+dy*WMM.dh[i-1],c=Math.cos(m*lam),s=Math.sin(m*lam),p=P[i]*S[i],dp=-dP[i]*S[i];
+        bz-=rr*(g*c+h*s)*(n+1)*p;by+=rr*(g*s-h*c)*m*p;bx-=rr*(g*c+h*s)*dp}}
+    by/=Math.cos(pg);const psi=pg-la,X=bx*Math.cos(psi)-bz*Math.sin(psi);
+    return Math.atan2(by,X)/D2R;
+  }
+  const MI=3958.8, LONGMONT={lat:40.17,lon:-105.10};
+  const CP={on:false,obs:null,src:'',head:null,headOn:false,headMag:false,headErr:'',lastUI:0,lastRose:0,heard:0};
+  const n360=a=>((a%360)+360)%360, dAz=(a,b)=>{const d=n360(a-b);return d>180?d-360:d};
+  const sgn=v=>(v<0?'−':'')+Math.abs(v).toFixed(1);
+  function observer(){
+    if(me.pos)return {lat:me.pos.lat,lon:me.pos.lon,src:'📍 My location'};
+    const w=window.__world&&window.__world.point;if(w)return {lat:w.lat,lon:w.lon,src:'📍 Light at a point'};
+    return {lat:LONGMONT.lat,lon:LONGMONT.lon,src:'Longmont, CO (default)'};
+  }
+  // One body as seen from the observer: ephemeris az/alt and the great-circle numbers to its overhead point.
+  function look(body,t,o){
+    const d=new Date(t),ob=new Astronomy.Observer(o.lat,o.lon,0),eq=Astronomy.Equator(body,d,ob,true,true),h=Astronomy.Horizon(d,ob,eq.ra,eq.dec);
+    const sub=skySub(body,d),brg=bearingTo(o,sub),arc=gcAngle(o,sub)/D2R;
+    return {az:n360(h.azimuth),alt:h.altitude,sub,brg,arc,gcAlt:90-arc,dAz:dAz(h.azimuth,brg),mi:arc*D2R*MI};
+  }
+  function calc(t,o){
+    const p=positions(t),S=look(Astronomy.Body.Sun,t,o),M=look(Astronomy.Body.Moon,t,o);
+    return {t,o,sun:S,moon:M,elong:p.elong,illum:p.illum,decl:wmmDecl(o.lat,o.lon,t),wmmOk:t>=WMM.from&&t<=WMM.to};
+  }
+  const bodyLine=(nm,b,extra)=>`${nm} <b>${Math.round(b.az)%360}° ${comp(b.az)}</b>, ${b.alt>=0?`${b.alt.toFixed(1)}° up`:`${sgn(b.alt)}° (below horizon)`}${extra||''}`;
+  const dayTxt=t=>{const a=new Date(t),b=new Date();return a.toDateString()===b.toDateString()?'today':a.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+  const latTxt=v=>`${Math.abs(v).toFixed(1)}°${v>=0?'N':'S'}`;
+  // --- UI ---
+  function init(){
+    const css=document.createElement('style');css.textContent=`
+#cmpBox{background:#f2f7f1;border-color:#9cc59a;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start}
+#cmpBox .rose{flex:0 0 auto;width:156px;height:156px;touch-action:manipulation}
+#cmpBox .txt{flex:1 1 200px;min-width:0;font-size:13px;line-height:1.4}#cmpBox .txt b{font-size:14px}
+#cmpBox .txt .m{color:var(--mute);font-size:12px}#cmpBox .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#cmpBox .tools button{font-size:12.5px;padding:5px 9px}#cmpBox .x{margin-left:auto}
+#cmpBox .ok{color:#2b7a2b;font-weight:600}#cmpBox .bad{color:#b02a2a;font-weight:600}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#cmpBox .rose{width:132px;height:132px}#cmpBox .txt{font-size:12px}#cmpBox .txt b{font-size:12.5px}}`;
+    document.head.appendChild(css);
+    const btn=document.createElement('button');btn.className='solo';btn.id='cmpBtn';btn.dataset.short='🧭 Compass';btn.textContent='🧭 Compass';
+    const meB=$('me');meB.parentNode.insertBefore(btn,meB.nextSibling);
+    btn.onclick=()=>setOn(!CP.on);
+    const box=document.createElement('div');box.className='mbox';box.id='cmpBox';box.hidden=true;
+    box.innerHTML=`<canvas class="rose" id="cmpRose" aria-label="Compass rose with the Sun and Moon directions"></canvas><div class="txt"><div id="cmpTxt"></div>
+<div class="tools"><button class="solo" id="cmpPt">📍 Pick a point</button>${'DeviceOrientationEvent' in window?'<button class="solo" id="cmpHead">Use phone heading</button>':''}<button class="solo x" id="cmpX" aria-label="Close compass">✕</button></div><div class="m" id="cmpHeadTxt"></div></div>`;
+    const ref=$('wpPt')||$('mebox');ref.parentNode.insertBefore(box,ref.nextSibling);
+    $('cmpX').onclick=()=>setOn(false);
+    $('cmpPt').onclick=()=>{const b=$('wpPtBtn');if(b&&!b.classList.contains('on'))b.click()};
+    if($('cmpHead'))$('cmpHead').onclick=toggleHeading; // permission is only ever asked from this tap
+  }
+  function setOn(on){CP.on=on;$('cmpBtn').classList.toggle('on',on);$('cmpBox').hidden=!on;if(!on&&CP.headOn)stopHeading();CP.lastUI=0;CP.lastRose=0}
+  // --- phone heading ---
+  function onOrient(e){
+    let h=null,mag=true;
+    if(typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading))h=e.webkitCompassHeading; // iOS: degrees from magnetic north
+    else if((e.absolute||e.type==='deviceorientationabsolute')&&e.alpha!=null)h=n360(360-e.alpha);          // Android: absolute alpha (magnetic north frame)
+    if(h==null)return;
+    const so=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);
+    CP.headMag=n360(h+so);CP.heard=performance.now();CP.headErr='';CP.lastRose=0;
+  }
+  let evName=null;
+  async function toggleHeading(){
+    if(CP.headOn){stopHeading();return}
+    try{
+      const DOE=window.DeviceOrientationEvent;
+      if(DOE&&typeof DOE.requestPermission==='function'){const r=await DOE.requestPermission();if(r!=='granted'){CP.headErr='Motion & orientation access was not allowed.';CP.lastUI=0;return}}
+      evName=('ondeviceorientationabsolute' in window)?'deviceorientationabsolute':'deviceorientation';
+      window.addEventListener(evName,onOrient,true);CP.headOn=true;CP.headMag=null;CP.heard=0;CP.since=performance.now();
+      $('cmpHead').classList.add('on');$('cmpHead').textContent='Stop phone heading';
+    }catch(err){CP.headErr='Phone heading is not available here ('+(err&&err.message||err)+').'}
+    CP.lastUI=0;CP.lastRose=0;
+  }
+  function stopHeading(){if(evName)window.removeEventListener(evName,onOrient,true);CP.headOn=false;CP.headMag=null;const b=$('cmpHead');if(b){b.classList.remove('on');b.textContent='Use phone heading'}CP.lastUI=0;CP.lastRose=0}
+  // true heading of the top of the phone (degrees), or null
+  function trueHeading(r){return CP.headOn&&CP.headMag!=null?n360(CP.headMag+r.decl):null}
+  // --- rose ---
+  function drawRose(r){
+    const cv2=$('cmpRose');if(!cv2)return;
+    const css=cv2.clientWidth||156,dpr=Math.min(window.devicePixelRatio||1,3),px=Math.round(css*dpr);
+    if(cv2.width!==px){cv2.width=px;cv2.height=px}
+    const c=cv2.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,css,css);
+    const cx=css/2,cy=css/2,R=css/2-17,th=trueHeading(r),rot=(th==null?0:-th)*D2R; // rotate so N points to true north
+    const at=(az,rad)=>{const a=az*D2R+rot;return [cx+rad*Math.sin(a),cy-rad*Math.cos(a)]};
+    c.beginPath();c.arc(cx,cy,R,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5;c.strokeStyle='#5b6b80';c.stroke();
+    c.beginPath();c.arc(cx,cy,R*0.5,0,7);c.lineWidth=0.8;c.strokeStyle='#d0d7e0';c.stroke(); // 45° altitude ring
+    for(let a=0;a<360;a+=10){const big=a%90===0,mid=a%30===0,[x1,y1]=at(a,R),[x2,y2]=at(a,R-(big?9:mid?6:3.5));c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.lineWidth=big?2:1;c.strokeStyle='#5b6b80';c.stroke()}
+    c.textAlign='center';c.textBaseline='middle';
+    for(const [a,l] of [[0,'N'],[90,'E'],[180,'S'],[270,'W']]){const [x,y]=at(a,R+9);c.font='700 13px system-ui';c.fillStyle=a===0?'#c0392b':'#1d2430';c.fillText(l,x,y)}
+    for(const [a,l] of [[45,'NE'],[135,'SE'],[225,'SW'],[315,'NW']]){const [x,y]=at(a,R-17);c.font='600 9.5px system-ui';c.fillStyle='#7a8796';c.fillText(l,x,y)}
+    // bodies: arrow from the center along the azimuth; icon at the rim if up, dashed and hollow if below the horizon
+    const arrow=(b,col)=>{const up=b.alt>=0,[x,y]=at(b.az,R-12);c.save();c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2.4;c.setLineDash(up?[]:[4,3]);
+      c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke();c.setLineDash([]);const a=b.az*D2R+rot,hx=Math.sin(a),hy=-Math.cos(a);
+      c.beginPath();c.moveTo(x+hx*7,y+hy*7);c.lineTo(x-hy*4.5,y+hx*4.5);c.lineTo(x+hy*4.5,y-hx*4.5);c.closePath();c.fill();c.restore()};
+    arrow(r.moon,'#3d4d66');arrow(r.sun,'#c27d00');
+    { const [x,y]=at(r.moon.az,R+1);c.save();c.globalAlpha=r.moon.alt>=0?1:0.55;drawPhase(c,x,y,7.5,r.elong);c.restore()}
+    { const [x,y]=at(r.sun.az,R+1),up=r.sun.alt>=0;c.beginPath();c.arc(x,y,7.5,0,7);c.fillStyle=up?'#ffcc33':'#fff';c.fill();c.lineWidth=2;c.strokeStyle='#c27d00';c.stroke()}
+    c.beginPath();c.arc(cx,cy,2.5,0,7);c.fillStyle='#1d2430';c.fill();
+    if(th!=null){c.beginPath();c.moveTo(cx,3);c.lineTo(cx-5,11);c.lineTo(cx+5,11);c.closePath();c.fillStyle='#2f6fd6';c.fill()} // top of phone
+  }
+  // --- text ---
+  function textHTML(r){
+    const o=r.o,S=r.sun,M=r.moon,ok=d=>Math.abs(d)<=0.1?'ok':'bad',dec=r.decl,de=`${Math.abs(dec).toFixed(1)}° ${dec>=0?'E':'W'}`;
+    return `<div>${bodyLine('☀ Sun',S)}</div>`+
+      `<div>${bodyLine('☾ Moon',M,` · ${phaseName(r.elong)} ${Math.round(r.illum*100)}%`)}</div>`+
+      `<div class="m">From ${o.src}: ${fmtPt(o.lat,o.lon)}</div>`+
+      `<div class="m">Sun azimuth ${S.az.toFixed(2)}° (ephemeris) vs great-circle bearing to ☀ ${S.brg.toFixed(2)}°: <span class="${ok(S.dAz)}">Δ ${Math.abs(S.dAz).toFixed(2)}°</span>; altitude ${S.alt.toFixed(2)}° = 90° − ${S.arc.toFixed(2)}° arc (${Math.round(S.mi).toLocaleString()} mi).</div>`+
+      `<div class="m">Moon azimuth ${M.az.toFixed(2)}° vs bearing to ☾ ${M.brg.toFixed(2)}°: Δ ${Math.abs(M.dAz).toFixed(2)}° (Moon parallax lowers it ${(M.gcAlt-M.alt).toFixed(2)}° below 90° − arc).</div>`+
+      `<div class="m">Sun overhead at ${latTxt(S.sub.lat)} ${dayTxt(r.t)} · Moon overhead at ${latTxt(M.sub.lat)} (dotted lines on the map).</div>`+
+      `<div class="m">Magnetic declination here: ${de} (NOAA World Magnetic Model WMM2025${r.wmmOk?'':', outside its 2024–2029 range'}). A magnetic compass needle points ${Math.abs(dec).toFixed(1)}° ${dec>=0?'east':'west'} of true north; the rose shows true north.</div>`;
+  }
+  function headHTML(r){
+    if(CP.headErr)return CP.headErr;if(!CP.headOn)return '';
+    if(CP.headMag==null)return performance.now()-CP.since>3000?'No compass reading from this device yet. Hold the phone flat and move it in a figure 8.':'Waiting for the phone compass…';
+    const th=trueHeading(r);return `Phone top points ${Math.round(th)}° ${comp(th)} true (${Math.round(CP.headMag)}° magnetic ${r.decl>=0?'+':'−'} ${Math.abs(r.decl).toFixed(1)}° declination). Hold the phone flat; the rose turns so its N faces true north.`;
+  }
+  let cur=null;
+  function info(){
+    if(!CP.on)return;const now=performance.now(),o=observer();
+    if(!cur||cur.t!==st.t||cur.o.lat!==o.lat||cur.o.lon!==o.lon||cur.o.src!==o.src)cur=calc(st.t,o);
+    if(now-CP.lastRose>=(CP.headOn?50:100)){CP.lastRose=now;drawRose(cur)}
+    if(now-CP.lastUI<250)return;CP.lastUI=now;
+    const t=$('cmpTxt'),h=textHTML(cur);if(t._h!==h){t._h=h;t.innerHTML=h}
+    const ht=$('cmpHeadTxt'),hh=headHTML(cur);if(ht._h!==hh){ht._h=hh;ht.textContent=hh}
+  }
+  // --- map ---
+  function label(c,txt,x,y,col){c.font='600 12px system-ui';c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=3.5;c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y)}
+  function draw(c){
+    if(!CP.on)return;const o=observer(),r=(cur&&cur.t===st.t&&cur.o.lat===o.lat&&cur.o.lon===o.lon)?cur:(cur=calc(st.t,o));
+    const fitLike=st.proj==='fit'||st.proj==='dist',okPt=q=>!(fitLike&&q.lat<-60);
+    c.save();c.lineCap='round';
+    // overhead-latitude (declination) lines, dotted
+    for(const [b,col,nm] of [[r.sun,'#c27d00','☀ Sun'],[r.moon,'#3d4d66','☾ Moon']]){
+      c.strokeStyle=col;c.lineWidth=1.6;c.setLineDash([2,5]);polyline(circleLat(b.sub.lat),true);c.setLineDash([]);
+      let lo=b.sub.lon+(nm[0]==='☀'?28:-28);lo=((lo+540)%360)-180;const [x,y]=proj(b.sub.lat,lo);
+      if(isFinite(x)&&isFinite(y))label(c,`${nm} overhead at ${latTxt(b.sub.lat)}${nm[0]==='☀'?' '+dayTxt(r.t):''}`,x+4,y-9,col)}
+    // great circles from the observer to each overhead point, solid, with the starting direction marked
+    for(const [b,col] of [[r.moon,'#3d4d66'],[r.sun,'#c27d00']]){
+      if(!okPt(o)||!okPt(b.sub))continue;
+      const path=gcPath(o,b.sub,160).filter(q=>okPt({lat:q[0]}));c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=5;polyline(path,false);c.strokeStyle=col;c.lineWidth=2.4;polyline(path,false);
+      const [x0,y0]=proj(o.lat,o.lon),q=gcPath(o,b.sub,400)[3],[x1,y1]=proj(q[0],q[1]),a=Math.atan2(y1-y0,x1-x0);
+      c.beginPath();c.moveTo(x0+Math.cos(a)*18,y0+Math.sin(a)*18);c.lineTo(x0+Math.cos(a+2.6)*7+Math.cos(a)*18,y0+Math.sin(a+2.6)*7+Math.sin(a)*18);
+      c.lineTo(x0+Math.cos(a-2.6)*7+Math.cos(a)*18,y0+Math.sin(a-2.6)*7+Math.sin(a)*18);c.closePath();c.fillStyle=col;c.fill()}
+    // observer marker when no other tool draws one (My location and Light at a point draw their own)
+    if(!me.pos&&!(window.__world&&window.__world.point)&&okPt(o)){const [x,y]=proj(o.lat,o.lon);c.beginPath();c.arc(x,y,5.5,0,7);c.fillStyle='#2f8a3a';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();label(c,'Longmont',x+8,y+10,'#1d5a26')}
+    c.restore();
+  }
+  registerPlugin({name:'compass',init,draw,info});
+  // test hook (accuracy check)
+  window.__compass={calc,wmmDecl,observer,state:CP};
 })();
 
 }
