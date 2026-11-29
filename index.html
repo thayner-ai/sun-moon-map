@@ -135,12 +135,12 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 /* 🌐 Globe and ⧉ Compare: globe above the map in portrait, side by side in landscape */
 #glWrap{position:relative}
 #glc{display:block;width:100%;aspect-ratio:1/1;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
-#glWrap .mapzoom{top:6px;right:6px}
 #glMsg{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:13px;color:var(--mute)}
 .stage.gl-only>#c,.stage.gl-only>.mapzoom{display:none}
 .stage.gl-cmp>#glWrap{margin-bottom:8px}
-@media (orientation:landscape){.stage.gl-cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:center}.stage.gl-cmp>#glWrap{margin:0}.stage.gl-cmp>#rnote{grid-column:1/-1}}
-@media (orientation:landscape) and (max-height:560px){.stage #glc{width:min(100%,calc(100vh - 24px));margin:0 auto}.stage.gl-cmp>#c{width:min(100%,calc((100vh - 24px)*var(--ar,1)));margin:0 auto}}
+/* landscape Compare: globe (with its zoom row) on the left spanning two rows; map on the right with its zoom row directly under it */
+@media (orientation:landscape){.stage.gl-cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-content:center}.stage.gl-cmp>#glWrap{margin:0;grid-column:1;grid-row:1/span 2;align-self:center}.stage.gl-cmp>#c{grid-column:2;grid-row:1;align-self:end}.stage.gl-cmp>.mapzoom{grid-column:2;grid-row:2;align-self:start}.stage.gl-cmp>#rnote{grid-column:1/-1;grid-row:3}}
+@media (orientation:landscape) and (max-height:560px){.stage #glc{width:min(100%,calc(100vh - 76px));margin:0 auto}.stage.gl-cmp>#c{width:min(100%,calc((100vh - 76px)*var(--ar,1)));margin:0 auto}}
 body.gl-only #proj button.on{background:var(--card);color:var(--ink)}
 #gview button{white-space:nowrap}
 </style>
@@ -3277,7 +3277,7 @@ const GL=(()=>{
   const FOV=30,DMIN=1.15,DMAX=10,DDEF=4.3;
   const stage=document.querySelector('.stage');
   const wrap=document.createElement('div');wrap.id='glWrap';wrap.hidden=true;
-  wrap.innerHTML='<canvas id="glc" aria-label="3D globe: Sun and Moon overhead points, day and night, drag to turn"></canvas><div class="mapzoom glz"><button type="button" id="glIn" aria-label="Zoom in the globe" title="Zoom in">+</button><button type="button" id="glOut" aria-label="Zoom out the globe" title="Zoom out">−</button><button type="button" id="glReset" aria-label="Reset the globe view" title="Reset view">⟲</button></div><div id="glMsg"></div>';
+  wrap.innerHTML='<canvas id="glc" aria-label="3D globe: Sun and Moon overhead points, day and night, drag to turn"></canvas><div class="mapzoom glz"><button type="button" class="pm" id="glOut" aria-label="Zoom out the globe" title="Zoom out"><span>−</span></button><div class="zl" id="glLvl" aria-live="polite" title="Globe zoom">1×</div><button type="button" class="pm" id="glIn" aria-label="Zoom in the globe" title="Zoom in"><span>+</span></button><button type="button" id="glReset" aria-label="Reset the globe view" title="Reset view"><span>⟲ Reset</span></button></div><div id="glMsg"></div>';
   stage.insertBefore(wrap,cv);
   const gc=$('glc'),msg=t=>{$('glMsg').textContent=t};
   const mk2=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -3416,7 +3416,10 @@ const GL=(()=>{
   function tap(cx,cy){if(!R3)return;const q=pick(cx,cy);if(!q)return;G.hl=q;GTAP=q;
     try{cv.onclick&&cv.onclick({clientX:0,clientY:0,target:cv,isTrusted:false,preventDefault(){},stopPropagation(){}})}finally{GTAP=null}}
   function turn(dx,dy){const k=R2D/Math.max(40,G.rpx),dl=-dx*k/Math.max(0.3,Math.cos(G.lat0*D2R));if(st.frame==='sun')G.dlon+=dl;else G.lon0=wrap180(G.lon0+dl);G.lat0=Math.max(-85,Math.min(85,G.lat0+dy*k))}
-  const zoomTo=d=>{G.dist=Math.max(DMIN,Math.min(DMAX,d))},zoomBy=f=>zoomTo(1+(G.dist-1)/f);
+  // zoom row under the globe (same pattern as the map's): badge = zoom vs the default distance (1× at reset)
+  function glUI(){const z=(DDEF-1)/(G.dist-1);$('glIn').disabled=G.dist<=DMIN+1e-6;$('glOut').disabled=G.dist>=DMAX-1e-6;
+    $('glLvl').textContent=(z<0.95?z.toFixed(2):Math.abs(z-Math.round(z))<0.05||z>=10?Math.round(z):z.toFixed(1))+'×'}
+  const zoomTo=d=>{G.dist=Math.max(DMIN,Math.min(DMAX,d));glUI()},zoomBy=f=>zoomTo(1+(G.dist-1)/f);
   const PT=new Map();let gs=null;
   gc.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();try{gc.setPointerCapture(e.pointerId)}catch(_){}PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(PT.size===1)gs={m:'tap',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY};
@@ -3431,7 +3434,7 @@ const GL=(()=>{
   gc.addEventListener('pointerup',up);gc.addEventListener('pointercancel',up);
   gc.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);zoomBy(Math.exp(-dy*(e.ctrlKey?0.01:0.0015)))},{passive:false});
   $('glIn').onclick=()=>zoomBy(1.6);$('glOut').onclick=()=>zoomBy(1/1.6);
-  $('glReset').onclick=()=>{G.dist=DDEF;G.dlon=0;if(me.pos){G.lat0=me.pos.lat;G.lon0=me.pos.lon}else{G.lat0=30;G.lon0=-105}};
+  $('glReset').onclick=()=>{G.dist=DDEF;G.dlon=0;if(me.pos){G.lat0=me.pos.lat;G.lon0=me.pos.lon}else{G.lat0=30;G.lon0=-105}glUI()};glUI();
   // map taps mark the spot for ⧉ Compare too (wraps the plugins' handlers, which wrap the app's; globe taps set it themselves)
   {const prev=cv.onclick;cv.onclick=e=>{if(!GTAP){const m=mapPt(e),q=unproj(m.x,m.y);if(q)G.hl={lat:q.lat,lon:q.lon}}return prev&&prev(e)}}
   // --- modes: off (flat map), globe (globe alone), cmp (globe + the flat view picked in View) ---
