@@ -453,7 +453,6 @@ function landPath(){
     let minLat=90;for(let i=1;i<ring.length;i+=2)minLat=Math.min(minLat,ring[i]);
     const ant=minLat<-85;
     if(isFit()&&minLat<-60)continue; // Antarctica not drawn in best-fit view
-    if(isRoute())continue;
     if(AZ()){
       let first=true;
       for(let i=0;i<ring.length;i+=2){if(ant&&ring[i+1]<-89)continue;const [x,y]=proj(ring[i+1],ring[i]);first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}
