@@ -67,7 +67,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   main{max-width:1880px;padding:8px 14px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(470px,600px);column-gap:16px;align-items:start}
   main>*{grid-column:2;min-width:0}
   main>.stage{grid-column:1;grid-row:1/span 40;position:sticky;top:8px;align-self:start;padding:6px}
-  main>.stage canvas{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 30px);margin:0 auto}
+  main>.stage canvas{width:min(100%,var(--mw,900px),calc((100vh - 30px)*var(--ar,1)));height:auto;max-width:100%;max-height:calc(100vh - 30px);margin:0 auto}
   h1{font-size:16px;margin:0}
   .sub{font-size:11.5px;line-height:1.3;margin:0 0 3px}
   .clock{font-size:12px;margin:0 0 3px}
@@ -299,6 +299,18 @@ const CTRY=[{"n":"Fiji","p":[[178.1,-17.5,178.4,-17.3,178.7,-17.6,178.6,-18.2,17
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const st={t:Date.now(),speed:1,dir:1,playing:true,proj:'fit',frame:'earth',live:true};
 let W=900,H=900,R=430,CX=450,CY=450;
+// --- high-DPI canvases: backing store = CSS size x devicePixelRatio (max 3); drawing code stays in canvas units (W x H) via setTransform ---
+let TXS=1; // map units per on-screen px (about 2.4 on a phone, where the 900-unit map is shown about 370 px wide; less when pinch-zoomed)
+const fpx=(px,minCss)=>Math.max(px,(minCss||0)*TXS); // font size in map units: px as before, but never under minCss CSS px on screen
+// zoom: also follow pinch-zoom (visualViewport.scale), capped at 4096 px on the longest side and 16 MP (about 64 MB) for memory
+const vvScale=()=>Math.max(1,(window.visualViewport&&visualViewport.scale)||1);
+function hiDPI(c,g,w,h,zoom){const cw=c.getBoundingClientRect().width||w;let d=Math.min(window.devicePixelRatio||1,3)*(zoom?vvScale():1);
+  const lim=Math.min(4096/(cw*Math.max(1,h/w)),Math.sqrt(16e6/(cw*cw*h/w)));if(d>lim)d=lim;
+  const bw=Math.max(1,Math.round(cw*d)),bh=Math.max(1,Math.round(cw*d*h/w));
+  if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh}g.setTransform(bw/w,0,0,bh/h,0,0);return cw}
+function sizeMap(){cv.style.setProperty('--mw',W+'px');cv.style.setProperty('--ar',String(W/H));TXS=Math.max(1,W/hiDPI(cv,ctx,W,H,true)/vvScale())} // labels keep their on-screen size when pinch-zoomed, so zooming in also un-crowds them
+// halo text: round-joined light stroke under a darker fill
+function haloText(g,t,x,y,ink,lw,halo){g.lineJoin='round';g.lineWidth=lw;g.strokeStyle=halo||'rgba(255,255,255,.9)';g.strokeText(t,x,y);g.fillStyle=ink;g.fillText(t,x,y)}
 const AZ=()=>st.proj!=='flat';
 const isFit=()=>st.proj==='fit'||st.proj==='dist';
 // --- Route true view: azimuthal equidistant map centered on the picked route's origin
@@ -399,7 +411,7 @@ const colOf=f=>st.proj==='area'?2*Math.asin(Math.min(1,f))/D2R:f*180;
 const SH=document.createElement('canvas'),shx=SH.getContext('2d');let grid=null;
 function setup(){
   if(AZ()){W=900;H=900;CX=450;CY=450;R=440}else{W=1000;H=500}
-  cv.width=W;cv.height=H;
+  sizeMap();
   const gw=AZ()?300:400,gh=AZ()?300:200;
   SH.width=gw;SH.height=gh;const img=shx.createImageData(gw,gh);
   const sl=new Float32Array(gw*gh),cl=new Float32Array(gw*gh),ln=new Float32Array(gw*gh),ok=new Uint8Array(gw*gh);
@@ -598,8 +610,9 @@ function drawFlights(){
   if(!fly.on)return;ctx.save();
   for(const r of ROUTES){const [a,b]=r.split('-'),A={lat:HUBS[a][0],lon:HUBS[a][1]},B={lat:HUBS[b][0],lon:HUBS[b][1]},hi=r===fly.sel;
     ctx.strokeStyle=hi?'#d6336c':'rgba(122,62,160,.55)';ctx.lineWidth=hi?3:1.4;ctx.setLineDash(hi?[]:[5,4]);polyline(gcPath(A,B,90),false)}
-  ctx.setLineDash([]);ctx.font='600 12px system-ui';ctx.textAlign='center';
-  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle='#7a3ea0';ctx.fill();ctx.fillStyle='#1d2430';ctx.fillText(k,x,y-8)}
+  const fs=fpx(12,12);ctx.setLineDash([]);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';
+  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle='#7a3ea0';ctx.fill()}
+  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);haloText(ctx,k,x,y-Math.max(8,fs*0.45),'#1d2430',fs*0.22,'rgba(255,255,255,.8)')}
   ctx.restore();
 }
 // --- measured lengths: recorded flights on flightpaths.com (lengths only; no tracks are drawn) ---
@@ -670,9 +683,9 @@ function drawTrip(){
   if(!trip.on||trip.sel===null||!trip.rs)return;const r=trip.rs[trip.sel];ctx.save();
   ctx.strokeStyle='#0b7a75';ctx.lineWidth=3.5;ctx.setLineDash([]);
   for(const l of r.legs)polyline(gcPath(apPt(l[0]),apPt(l[1]),120),false);
-  const stops=[r.legs[0][0],...r.legs.map(l=>l[1])];ctx.font='700 14px system-ui';ctx.textAlign='center';
+  const stops=[r.legs[0][0],...r.legs.map(l=>l[1])],fs=fpx(14,12);ctx.font=`700 ${fs}px system-ui`;ctx.textAlign='center';
   stops.forEach((k,i)=>{const [x,y]=proj(AP[k][1],AP[k][2]);ctx.beginPath();ctx.arc(x,y,i===0||i===stops.length-1?7:5.5,0,7);ctx.fillStyle=i===0?'#0b7a75':i===stops.length-1?'#d6336c':'#fff';ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle='#1d2430';ctx.fillText(k,x,y-12)});
+    haloText(ctx,k,x,y-Math.max(12,fs*0.6),'#1d2430',fs*0.22,'rgba(255,255,255,.85)')});
   ctx.restore();
 }
 function polyline(pts,closeIt){ // pts [[lat,lon]...] with seam breaking
@@ -729,6 +742,7 @@ function drawTrace(p){
   ctx.restore();
 }
 function draw(){
+  ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
   if(isRoute()){const pk=routePick();
     if(!pk){document.querySelector('#proj [data-p="fit"]').click();routeMsg('Route true needs a pick: turn on ✈ Flight paths and pick a route, or pick a trip in 🧭 Trip planner.');return}
     if(pk.key!==RC.key){routeCenter(pk);setup();}}
@@ -752,25 +766,25 @@ function draw(){
   // shading
   shade(p);ctx.imageSmoothingEnabled=true;if(isFit()){ctx.save();ctx.translate(FM.px[0],FM.py[0]);ctx.rotate(-ROT*D2R);ctx.translate(-FM.px[0],-FM.py[0]);ctx.drawImage(SH,0,0,W,H);ctx.restore()}else ctx.drawImage(SH,0,0,W,H);
   ctx.restore();
-  if(isFit()){rimPath();ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#5d6878';ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(isFit()){rimPath();ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#4a5566';ctx.font=`${fpx(15,11)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
     for(const lo of [0,90,180,-90]){const [x,y]=proj(-50,lo);ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),x,y)}}
   else if(isRoute()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // true-distance rings from the center, every 2,000 mi, and a scale bar
     // rings are centered on the origin (the map center); labels go along the bearing farthest from north (the pole) and from the route legs
     const ppm=R/Math.PI/3958.8,avoid=[0];for(const l of RC.legs)for(const P of [l.A,l.B]){const [x,y]=rProj(P.lat,P.lon);if(Math.hypot(x-CX,y-CY)>2)avoid.push(Math.atan2(x-CX,CY-y))}
     let la=Math.PI,best=-1;for(let i=0;i<24;i++){const a=i*Math.PI/12,m=Math.min(...avoid.map(b=>Math.abs(((a-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)));if(m>best+1e-9){best=m;la=a}}
-    ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(11,122,117,.7)';ctx.lineWidth=1.4;ctx.font='600 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-    for(let d=2000;d*ppm<R-40;d+=2000){const r=d*ppm,tx=CX+r*Math.sin(la),ty=CY-r*Math.cos(la);ctx.beginPath();ctx.arc(CX,CY,r,0,7);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.strokeText(d.toLocaleString()+' mi',tx,ty);ctx.fillStyle='#0b7a75';ctx.fillText(d.toLocaleString()+' mi',tx,ty);ctx.lineWidth=1.4;ctx.strokeStyle='rgba(11,122,117,.7)'}
+    ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(11,122,117,.7)';ctx.lineWidth=1.4;const rf=fpx(13,12);ctx.font=`600 ${rf}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let d=2000;d*ppm<R-40;d+=2000){const r=d*ppm,tx=CX+r*Math.sin(la),ty=CY-r*Math.cos(la);ctx.beginPath();ctx.arc(CX,CY,r,0,7);ctx.stroke();haloText(ctx,d.toLocaleString()+' mi',tx,ty,'#08605c',rf*0.25);ctx.lineJoin='miter';ctx.lineWidth=1.4;ctx.strokeStyle='rgba(11,122,117,.7)'}
     ctx.setLineDash([]);ctx.strokeStyle='#0b7a75';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(CX-9,CY);ctx.lineTo(CX+9,CY);ctx.moveTo(CX,CY-9);ctx.lineTo(CX,CY+9);ctx.stroke();
     ctx.setLineDash([]);const L=4000*ppm,bx=14,by=H-22;ctx.fillStyle='#1d2430';ctx.fillRect(bx,by,L,6);ctx.fillStyle='#fff';ctx.fillRect(bx+L/2,by+1,L/2-1,4);
-    ctx.fillStyle='#1d2430';ctx.textAlign='left';ctx.font='600 15px system-ui';ctx.fillText('0',bx,by-12);ctx.fillText('4,000 mi',bx+L-28,by-12);
-    ctx.font='13px system-ui';ctx.fillStyle='#5d6878';ctx.fillText('True scale from '+RC.code,bx,by-32);ctx.fillText('North is up at '+RC.code,W-170,H-16);ctx.restore()}
+    const f1=fpx(15,11),f2=fpx(13,10);ctx.fillStyle='#1d2430';ctx.textAlign='left';ctx.font=`600 ${f1}px system-ui`;ctx.fillText('0',bx,by-12);ctx.textAlign='right';ctx.fillText('4,000 mi',bx+L,by-12);ctx.textAlign='left';
+    ctx.font=`${f2}px system-ui`;ctx.fillStyle='#4a5566';ctx.fillText('True scale from '+RC.code,bx,by-12-f1/2-f2/2-6);ctx.textAlign='right';ctx.fillText('North is up at '+RC.code,W-14,H-16);ctx.restore()}
   else if(AZ()){ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.strokeStyle='#1d2430';ctx.lineWidth=1.5;ctx.stroke();
     // longitude labels
-    ctx.fillStyle='#5d6878';ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-    for(const lo of [0,90,180,-90]){const a=(lo+ROT)*D2R;ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),CX+(R+0)*Math.sin(a)*0.965,CY+R*Math.cos(a)*0.965)}
+    const df=fpx(15,11);ctx.fillStyle='#4a5566';ctx.font=`${df}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';const dk=1-Math.max(0.035,df*0.9/R);
+    for(const lo of [0,90,180,-90]){const a=(lo+ROT)*D2R;ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),CX+R*Math.sin(a)*dk,CY+R*Math.cos(a)*dk)}
     if(isFE()){ctx.save();ctx.beginPath();ctx.arc(CX,CY,R-3,0,7);ctx.strokeStyle='#e8eef5';ctx.lineWidth=6;ctx.stroke();
-      ctx.font='600 14px system-ui';const a=(45+ROT)*D2R,tx=CX+R*0.9*Math.sin(a),ty=CY+R*0.9*Math.cos(a);ctx.lineWidth=3;ctx.strokeStyle='#1d2430';ctx.strokeText('Ice wall (model)',tx,ty);ctx.fillStyle='#ffffff';ctx.fillText('Ice wall (model)',tx,ty);ctx.restore()}
+      const fs=fpx(14,12);ctx.font=`600 ${fs}px system-ui`;const a=(45+ROT)*D2R,tx=CX+R*0.9*Math.sin(a),ty=CY+R*0.9*Math.cos(a);haloText(ctx,'Ice wall (model)',tx,ty,'#ffffff',fs*0.25,'#1d2430');ctx.restore()}
   }
   // trails: span scales with speed
   const span=Math.min(Math.max(st.speed*6*1000,86400000),365.25*86400000);
@@ -779,7 +793,7 @@ function draw(){
   // markers
   const [mx,my]=proj(p.moon.lat,p.moon.lon);drawPhase(ctx,mx,my,13,p.elong);
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
-  if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,3,0,7);ctx.fillStyle='#1d2430';ctx.fill();ctx.font='13px system-ui';ctx.fillText('N. Pole',nx,ny+14)}
+  if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,3,0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(14,fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
   traceRecord(p);drawTrace(p);
   drawFlights();drawTrip();drawMeasure();drawMe();routeNote();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}info(p);for(const pl of PLUGINS){try{pl.info&&pl.info(p)}catch(e){console.error(pl.name,e)}}
 }
@@ -814,7 +828,7 @@ function info(p){
   $('mPos').textContent=fmtLL(p.moon.lat,p.moon.lon);$('mDec').textContent=p.moon.lat.toFixed(2)+'°';
   $('phase').textContent=phaseName(p.elong);
   $('lit').textContent=`${Math.round(p.illum*100)}% · day ${(p.elong/360*29.53).toFixed(1)} of 29.5`;
-  const pc=$('phaseIcon').getContext('2d');pc.clearRect(0,0,40,40);drawPhase(pc,20,20,17,p.elong);
+  const pc=$('phaseIcon').getContext('2d');pc.setTransform($('phaseIcon').width/40,0,0,$('phaseIcon').height/40,0,0);pc.clearRect(0,0,40,40);drawPhase(pc,20,20,17,p.elong);
   if(Math.abs(st.t-lastNext)>3*3600e3||!st.playing){lastNext=st.t;
     const sn=seasonOf(st.t);$('seasonN').textContent=sn;$('seasonS').textContent=flip[sn];
     const ev=nextEvent(st.t);$('nEvent').textContent=ev?`${ev.name} · ${new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}).format(new Date(ev.t))}`:'—';
@@ -849,7 +863,7 @@ document.querySelectorAll('#jumps button').forEach(b=>b.onclick=()=>{
   setLive(false);const y=new Date(st.t).getUTCFullYear(),L={mar:0,jun:90,sep:180,dec:270}[b.dataset.j];st.t=findSeason(y,L);lastNext=0;
   if(st.playing)$('play').click()});
 cv.onclick=e=>{
-  const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height);
+  const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
   if(!meas.on){const h=q&&hitTest(q);if(h)openInset(h);else $('play').click();return}
   if(!q)return;
   if(meas.pts.length>=2)meas.pts=[];meas.pts.push(q);
@@ -874,8 +888,8 @@ const evCache={};function yearEvents(y){if(!evCache[y])evCache[y]=EV.map(([L,n])
 function nextEvent(t){const y=new Date(t).getUTCFullYear();return [...yearEvents(y),...yearEvents(y+1)].find(e=>e.t>t)}
 const tl=$('tl'),tc=tl.getContext('2d');
 function drawTimeline(p){
-  const y=new Date(st.t).getUTCFullYear(),t0=Date.UTC(y,0,1),t1=Date.UTC(y+1,0,1),TW=tl.width,X=t=>18+(t-t0)/(t1-t0)*(TW-36);
-  tc.clearRect(0,0,TW,70);const ev=yearEvents(y);
+  const y=new Date(st.t).getUTCFullYear(),t0=Date.UTC(y,0,1),t1=Date.UTC(y+1,0,1),TW=900,X=t=>18+(t-t0)/(t1-t0)*(TW-36);
+  tc.setTransform(tl.width/900,0,0,tl.height/70,0,0);tc.clearRect(0,0,TW,70);const ev=yearEvents(y);
   const segs=[[t0,ev[0].t,'Winter','#c9d6e6'],[ev[0].t,ev[1].t,'Spring','#d6e6c0'],[ev[1].t,ev[2].t,'Summer','#f2dfa0'],[ev[2].t,ev[3].t,'Autumn','#ecd0b0'],[ev[3].t,t1,'Winter','#c9d6e6']];
   tc.font='600 14px system-ui';tc.textBaseline='middle';tc.textAlign='center';
   for(const [a,b,n,c] of segs){tc.fillStyle=c;tc.fillRect(X(a),14,X(b)-X(a),24);if(X(b)-X(a)>70){tc.fillStyle='#1d2430';tc.fillText(n+' (N)',(X(a)+X(b))/2,26)}}
@@ -889,7 +903,7 @@ function drawTimeline(p){
   const x=X(st.t);tc.fillStyle='#c27d00';tc.beginPath();tc.moveTo(x,10);tc.lineTo(x-6,2);tc.lineTo(x+6,2);tc.fill();tc.fillRect(x-1,10,2,32);
   tc.textAlign='left';tc.fillStyle='#5d6878';tc.fillText(y+'',18,62);tc.textAlign='right';tc.fillText('Orange line: Sun latitude',TW-18,62);
 }
-tl.onclick=e=>{setLive(false);const r=tl.getBoundingClientRect(),f=((e.clientX-r.left)/r.width*tl.width-18)/(tl.width-36),y=new Date(st.t).getUTCFullYear();
+tl.onclick=e=>{setLive(false);const r=tl.getBoundingClientRect(),f=((e.clientX-r.left)/r.width*900-18)/(900-36),y=new Date(st.t).getUTCFullYear();
   st.t=Date.UTC(y,0,1)+Math.min(Math.max(f,0),1)*(Date.UTC(y+1,0,1)-Date.UTC(y,0,1));lastNext=0};
 $('year').onclick=()=>{setLive(false);document.querySelector('#speeds [data-s="2592000"]').click();setFrame('sun');if(!st.playing)$('play').click()};
 // --- true-scale inset: local azimuthal equidistant projection around the selection's own center ---
@@ -915,7 +929,7 @@ function drawInset(){
   const lp=(lat,lon)=>{const la=lat*D2R,dl=(lon-c0.lon)*D2R,cc=Math.acos(Math.max(-1,Math.min(1,s0*Math.sin(la)+k0*Math.cos(la)*Math.cos(dl))));
     const az=Math.atan2(Math.sin(dl)*Math.cos(la),k0*Math.sin(la)-s0*Math.cos(la)*Math.cos(dl));return [cc*Math.sin(az),-cc*Math.cos(az),cc]};
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,cmax=0;for(const p of pts){const [x,y,c]=lp(p.lat,p.lon);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);cmax=Math.max(cmax,c)}
-  const IW=ic.width,IH=ic.height,sc=Math.min(IW*0.86/(x1-x0||1e-3),IH*0.80/(y1-y0||1e-3)),mx=(x0+x1)/2,my=(y0+y1)/2;
+  hiDPI(ic,ix,900,640);const IW=900,IH=640,sc=Math.min(IW*0.86/(x1-x0||1e-3),IH*0.80/(y1-y0||1e-3)),mx=(x0+x1)/2,my=(y0+y1)/2;
   const P=(lat,lon)=>{const [x,y,c]=lp(lat,lon);return [IW/2+(x-mx)*sc,IH/2-12+(y-my)*sc,c]};
   ix.fillStyle='#d9e6f2';ix.fillRect(0,0,IW,IH);
   const lim=Math.min(Math.PI*0.6,cmax*2.2+0.05);
@@ -1048,20 +1062,27 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
   // twilight labels: one per line, all on one bearing from the Sun (so they stack 6° apart and never overlap),
   // choosing the bearing that keeps them inside the map and farthest from the rim, the pole dot, the Sun and the Moon
   function twiLabels(c,p){
+    // label size in map units: 13 on desktop, at least 12.5 CSS px on a phone; boxes are checked so labels never overlap
+    const fs=fpx(13,12.5);c.font=`600 ${fs}px system-ui`;const hw=TWI.map(([,l])=>c.measureText(l).width/2+fs*0.2),hh=fs*0.62;
     const [sx,sy]=proj(p.sun.lat,p.sun.lon),[mx,my]=proj(p.moon.lat,p.moon.lon),pole=AZ()&&!isFE()?proj(90,0):isFE()?[CX,CY]:null;let best=null,bs=-1e9;
-    for(let b=0;b<360;b+=10){const pts=[];let ok=true;
-      for(const [h] of TWI){let x,y,la=0;
-        if(isFE()){const r=(FE_SUN-h*FE_MI)/FE_MI/180*R;x=sx+r*Math.sin(b*D2R);y=sy-r*Math.cos(b*D2R)}
-        else{const q=dest(p.sun.lat,p.sun.lon,b,90-h);la=q[0];if(isFit()&&la<-58){ok=false;break}[x,y]=proj(q[0],q[1])}
-        const rim=isFit()?(la+60)*D2R*FM.s:AZ()?R-Math.hypot(x-CX,y-CY):Math.min(x,W-x,y,H-y);if(rim<24){ok=false;break}
-        pts.push([x,y,rim])}
+    // dl=0 is the original straight stack (all on one bearing from the Sun); when the labels are too big for that (phones), step each label dl° further round
+    for(const dl of [0,4,8,12,16,20,25,30,40,50]){
+    for(let b=0;b<360;b+=10)for(const sg of dl?[1,-1]:[1]){const pts=[];let ok=true;
+      TWI.forEach(([h],i)=>{if(!ok)return;let x,y,la=0;const bb=(b+sg*dl*i)*D2R;
+        if(isFE()){const r=(FE_SUN-h*FE_MI)/FE_MI/180*R;x=sx+r*Math.sin(bb);y=sy-r*Math.cos(bb)}
+        else{const q=dest(p.sun.lat,p.sun.lon,bb/D2R,90-h);la=q[0];if(isFit()&&la<-58){ok=false;return}[x,y]=proj(q[0],q[1])}
+        const rim=isFit()?(la+60)*D2R*FM.s:AZ()?R-Math.hypot(x-CX,y-CY):Math.min(x,W-x,y,H-y);if(rim<Math.max(24,hw[i]+4)){ok=false;return}
+        pts.push([x,y,rim])});
+      if(!ok)continue;
+      for(let i=0;i<3&&ok;i++)for(let j=i+1;j<3;j++)if(Math.abs(pts[i][0]-pts[j][0])<hw[i]+hw[j]&&Math.abs(pts[i][1]-pts[j][1])<2*hh){ok=false;break}
       if(!ok)continue;
       let sc=Math.min(...pts.map(q=>q[2]),...pts.map(q=>Math.hypot(q[0]-sx,q[1]-sy)),...pts.map(q=>Math.hypot(q[0]-mx,q[1]-my)));if(pole)sc=Math.min(sc,...pts.map(q=>Math.hypot(q[0]-pole[0],q[1]-pole[1])));
-      const dx=pts[2][0]-pts[0][0],dy=pts[2][1]-pts[0][1];if(Math.abs(dy)<0.6*Math.hypot(dx,dy))sc-=1000; // prefer a mostly vertical stack
+      const dx=pts[2][0]-pts[0][0],dy=pts[2][1]-pts[0][1];if(!dl&&Math.abs(dy)<0.6*Math.hypot(dx,dy))sc-=1000; // prefer a mostly vertical stack
       if(sc>bs){bs=sc;best=pts}}
+    if(best)break}
     if(!best)return;
-    c.save();c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;
-    TWI.forEach(([,l],i)=>{const [x,y]=best[i];c.strokeStyle='rgba(255,255,255,.75)';c.strokeText(l,x,y);c.fillStyle='rgba(29,36,48,.75)';c.fillText(l,x,y)});c.restore();
+    c.save();c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';
+    TWI.forEach(([,l],i)=>{const [x,y]=best[i];haloText(c,l,x,y,'#1d2430',fs*0.26,'rgba(255,255,255,.92)')});c.restore();
   }
   function draw(c,p){
     c.save();
@@ -1075,7 +1096,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
     c.save();c.strokeStyle='rgba(61,77,102,.75)';c.lineWidth=1.6;c.setLineDash([7,5]);ringLine(c,p.moon.lat,p.moon.lon,R0);c.setLineDash([]);
     // label on the north side of the outline
     let lb=null;for(const bb of [90,270,0,180]){const q=dest(p.moon.lat,p.moon.lon,bb,R0-7);if(!lb||Math.abs(q[0])<Math.abs(lb[0]))lb=q}if(!(fitLike&&lb[0]<-60)){const [lx,ly]=proj(lb[0],lb[1]);
-      c.font='600 13px system-ui';c.textAlign='center';c.fillStyle='rgba(61,77,102,.7)';c.fillText('☾ Moon up',lx,ly)}
+      const fs=fpx(13,12);c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';haloText(c,'☾ Moon up',lx,ly,'#2e3b50',fs*0.24,'rgba(255,255,255,.85)')}
     c.restore();
   }
   registerPlugin({name:'light',init,draw,info,_dayTimes:dayTimes});
@@ -1465,7 +1486,7 @@ registerPlugin({name:'sky',
   draw(ctx){
     if(SKY.planetsOn){
       if(Math.abs(st.t-SKY.pT)>120000){SKY.pT=st.t;const t=new Date(st.t);SKY.planets=SKY_PL.map(([nm,c])=>Object.assign({name:nm,color:c},skySub(Astronomy.Body[nm],t)))}
-      ctx.save();ctx.font='600 12px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.save();ctx.font=`600 ${fpx(12,10.5)}px system-ui`;ctx.textAlign='left';ctx.textBaseline='middle';
       for(const p of SKY.planets){const [x,y]=proj(p.lat,p.lon);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#1d2430';ctx.fillText(p.name,x+8,y)}
       ctx.restore();
     }
@@ -1475,10 +1496,10 @@ registerPlugin({name:'sky',
       ctx.strokeStyle='#111';ctx.lineWidth=4;ctx.setLineDash([]);
       for(const seg of (SKY.track||[]))if(seg.length>1)polyline(seg,false);
       if(SKY.greatest){const [x,y]=proj(SKY.greatest[0],SKY.greatest[1]);ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fillStyle='#111';ctx.fill();ctx.strokeStyle='#f2a516';ctx.lineWidth=2.5;ctx.stroke();
-        ctx.font='600 12px system-ui';ctx.fillStyle='#111';ctx.textAlign='left';ctx.fillText('Greatest eclipse',x+11,y-8)}
+        ctx.font=`600 ${fpx(12,11)}px system-ui`;ctx.textAlign='left';haloText(ctx,'Greatest eclipse',x+11,y-8,'#111',fpx(12,11)*0.22)}
     }else if(SKY.lunarRing){
       ctx.strokeStyle='#8b1e3f';ctx.lineWidth=2.5;ctx.setLineDash([8,5]);polyline(SKY.lunarRing,true);ctx.setLineDash([]);
-      const [x,y]=proj(SKY.subMoon.lat,SKY.subMoon.lon);ctx.font='600 12px system-ui';ctx.fillStyle='#8b1e3f';ctx.textAlign='left';ctx.fillText('Moon overhead at peak',x+14,y+14);
+      const [x,y]=proj(SKY.subMoon.lat,SKY.subMoon.lon);ctx.font=`600 ${fpx(12,11)}px system-ui`;ctx.textAlign='left';haloText(ctx,'Moon overhead at peak',x+14,y+14,'#8b1e3f',fpx(12,11)*0.22);
     }
     ctx.restore();
   },
@@ -1638,7 +1659,7 @@ registerPlugin({name:'sats',
         const [x,y]=proj(g.lat,g.lon);
         c.fillStyle='#c81e3c';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.rect(x-6,y-4,12,8);c.fill();c.stroke();
         c.fillStyle='#c81e3c';c.fillRect(x-14,y-1.5,7,3);c.fillRect(x+7,y-1.5,7,3);
-        c.font='600 13px system-ui';c.textAlign='center';c.fillStyle='#1d2430';c.fillText('ISS',x,y-10);c.restore();
+        const fs=fpx(13,11);c.font=`600 ${fs}px system-ui`;c.textAlign='center';haloText(c,'ISS',x,y-Math.max(10,fs*0.5),'#1d2430',fs*0.22);c.restore();
       }
     }
     if(S.issOn&&S.iss&&me.pos){const key=me.pos.lat.toFixed(2)+','+me.pos.lon.toFixed(2);
@@ -1754,7 +1775,7 @@ registerPlugin({name:'sats',
     cv.onclick=e=>{
       if(WP.pointOn&&meas.on)setPoint(false);
       if(!WP.pointOn)return prevClick(e);
-      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height);
+      const r=cv.getBoundingClientRect(),q=unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
       if(!q)return;WP.pt={lat:q.lat,lon:q.lon};WP.lastUI=0;
     };
     const mb=$('meas'),prevMeas=mb.onclick;mb.onclick=e=>{prevMeas(e);if(meas.on&&WP.pointOn)setPoint(false)};
@@ -1792,11 +1813,11 @@ registerPlugin({name:'sats',
   function draw(c){
     const fitLike=st.proj==='fit'||st.proj==='dist';
     if(WP.dots){
-      c.save();c.font='600 11px system-ui';c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
+      const fs=fpx(11,12);c.save();c.font=`600 ${fs}px system-ui`;c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
       for(const k of CITIES){if(fitLike&&k.lat<-60)continue; // Best-fit / Distances maps stop at 60°S
         const s=stateOf(sunAlt(st.t,k.lat,k.lon)),[x,y]=proj(k.lat,k.lon);if(!isFinite(x)||!isFinite(y))continue;
         c.beginPath();c.arc(x,y,4.5,0,7);c.fillStyle=s.col;c.fill();c.strokeStyle=s.min===H0?'#1d2430':'#fff';c.lineWidth=1.5;c.stroke();
-        const lbl=k.name.replace(/,.*$/,'').replace(' Station','');c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.85)';c.strokeText(lbl,x+7,y);c.fillStyle='#1d2430';c.fillText(lbl,x+7,y)}
+        const lbl=k.name.replace(/,.*$/,'').replace(' Station','');haloText(c,lbl,x+7,y,'#1d2430',fs*0.24,'rgba(255,255,255,.85)')}
       c.restore();
     }
     if(WP.pointOn&&WP.pt&&!(fitLike&&WP.pt.lat<-60)){const [x,y]=proj(WP.pt.lat,WP.pt.lon);
@@ -1811,7 +1832,13 @@ registerPlugin({name:'sats',
 
 }
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
-setup();requestAnimationFrame(frame);
+function sizeAll(){sizeMap();hiDPI(tl,tc,900,70,true);const pi=$('phaseIcon');hiDPI(pi,pi.getContext('2d'),40,40);if(!$('inset').hidden&&ins.sel)drawInset()}
+addEventListener('resize',sizeAll);addEventListener('orientationchange',sizeAll);
+try{new ResizeObserver(sizeAll).observe(cv)}catch(e){}
+// pinch-zoom: re-render the map's backing store at the new scale ~150 ms after the gesture settles (drawn at the same CSS size)
+let vvT=0;const vvSize=()=>{clearTimeout(vvT);vvT=setTimeout(()=>{sizeMap();hiDPI(tl,tc,900,70,true)},150)};
+if(window.visualViewport){visualViewport.addEventListener('resize',vvSize);visualViewport.addEventListener('scroll',vvSize)}
+setup();sizeAll();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
