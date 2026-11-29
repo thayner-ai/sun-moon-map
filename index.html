@@ -90,6 +90,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <div class="label">View</div>
   <div class="seg" id="proj">
     <button data-p="polar" class="on">Pole · true N–S distance</button>
+    <button data-p="fe">Flat-Earth model</button>
     <button data-p="area">Pole · true area</button>
     <button data-p="fit">Best-fit distances</button>
     <button data-p="flat">Flat rectangle</button>
@@ -169,6 +170,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
     <tr><td>18.6 years</td><td>The Moon's tilted orbit (about 5.1° to the Sun's path) slowly wobbles around. The Moon's farthest north/south point swings from about 18.1° (minor standstill) to about 28.7° (major standstill, last peaked in 2024–25).</td></tr>
   </table>
   <h2>How the map is flattened</h2>
+  <p style="font-size:13px;color:var(--mute)"><b>Flat-Earth model:</b> a what-if view. The disk is treated as the Earth; distances are measured straight across it; the sun is modeled as a circling spotlight. Real measured distances and real sun times are shown alongside for comparison. Spotlight radius used: 8,794 mi. That's the equator ring's radius (90° × 69.09 mi = 6,218 mi) × √2, which gives 12 hours of light on the equator at the equinox. The moon light radius is half that, 4,397 mi.</p>
   <p style="font-size:13px;color:var(--mute)">No flat map can show every distance at true scale. For real distances, use <b>📏 Measure</b>: it calculates the true distance over Earth's curved surface and draws the actual shortest route. It also shows how much the current map stretches that line.</p>
   <p style="font-size:13px;color:var(--mute)"><b>Pole · true N–S distance</b> is an azimuthal equidistant map (the layout on the UN emblem): the North Pole is in the middle, every latitude ring is evenly spaced, and the South Pole is stretched into the outer rim, so Antarctica becomes a band around the edge. Distances from the center are true. Shapes in the far south are badly stretched. <b>Pole · true area</b> (Lambert azimuthal equal-area) keeps every country at its true size. North–south is slightly squeezed and east–west slightly widened: about 9% and 10% at 40°N. <b>Best-fit distances</b> is a custom map computed for this page by numerical optimization rather than taken from a standard projection. A 3° mesh of about 6,000 points was moved around on the flat plane to minimize the error between map distance and true distance across about 1.4 million land-to-land pairs, without letting the map fold over itself. It's cut at 60°S, so Antarctica isn't shown. Area-weighted results: half of all land-to-land distances are within 5.5% (90% are within 14%), compared with 6.4% and 37% for the North-Pole map it started from. By distance, 90% of land pairs under 1,500 mi are within 10%, 1,500–3,000 mi within 12%, 3,000–6,000 mi within 16%, and longer within 18%. The trade-off: it evens out the error, so the Northern Hemisphere is a little less exact than the North-Pole map, and the worst cases are still Southern-Ocean pairs (New Zealand to Patagonia). Even with every land point free to move, the best possible flat layout leaves about 15% error on the worst 10% of pairs, so single-digit accuracy for every distance is impossible on any flat map. <b>Flat rectangle</b> unrolls the globe edge to edge, with both poles stretched into the top and bottom lines. <b>Sun fixed</b> turns the map along with the Sun so its slow seasonal and monthly drift is easy to see at fast speeds.</p>
   <p style="font-size:13px;color:var(--mute)">Accuracy: built-in low-precision formulas, checked against the Astronomy Engine library over 2024–2027. The Sun is within about 0.01° and the Moon within about 0.3° (geocentric). Twilight bands are civil, nautical and astronomical (0° to −18°). Atmospheric refraction is ignored.</p>
@@ -218,6 +220,13 @@ const st={t:Date.now(),speed:1,dir:1,playing:true,proj:'polar',frame:'earth',liv
 let W=900,H=900,R=430,CX=450,CY=450;
 const AZ=()=>st.proj!=='flat';
 const isFit=()=>st.proj==='fit';
+// --- Flat-Earth model (what-if): disk = North-Pole azimuthal equidistant plane, distances straight across it,
+//     sun/moon = circling local spotlights. 69.09 mi per degree of latitude from the pole.
+const isFE=()=>st.proj==='fe';
+const FE_MI=69.09, FE_SUN=8794, FE_MOON=4397; // sun radius = 6,218 mi equator ring × √2 → 12 h light at equator on equinox
+const feXY=(lat,lon)=>{const r=(90-lat)*FE_MI;return [r*Math.sin(lon*D2R),r*Math.cos(lon*D2R)]};
+const feDist=(a,b)=>{const [x1,y1]=feXY(a.lat,a.lon),[x2,y2]=feXY(b.lat,b.lon);return Math.hypot(x1-x2,y1-y2)};
+const FE_TIMES={'SYD-SCL':{h:12+50/60,txt:'12 h 50 m',src:'flightconnections.com'}};
 // --- best-fit mesh (numerically optimized flat map, cut at 60°S) ---
 const FM={};
 function fitInit(){
@@ -297,15 +306,18 @@ function proj(lat,lon){
 function shade(p){
   const g=grid,d=g.img.data,ss=Math.sin(p.sun.lat*D2R),cs=Math.cos(p.sun.lat*D2R),
     sm=Math.sin(p.moon.lat*D2R),cm=Math.cos(p.moon.lat*D2R),il=p.illum;
+  const [fsx,fsy]=feXY(p.sun.lat,p.sun.lon),[fmx,fmy]=feXY(p.moon.lat,p.moon.lon);
   for(let k=0;k<g.ok.length;k++){
     const o=k*4;if(!g.ok[k]){d[o+3]=0;continue}
     const lon=isFit()?g.ln[k]:g.ln[k]-ROT; // actual longitude
-    const sa=Math.asin(g.sl[k]*ss+g.cl[k]*cs*Math.cos((lon-p.sun.lon)*D2R))/D2R; // sun altitude
+    let sa;
+    if(isFE()){const la=Math.asin(g.sl[k])/D2R,[px,py]=feXY(la,lon);sa=(FE_SUN-Math.hypot(px-fsx,py-fsy))/FE_MI} // model: distance inside spotlight edge, in "degrees" of 69.09 mi
+    else sa=Math.asin(g.sl[k]*ss+g.cl[k]*cs*Math.cos((lon-p.sun.lon)*D2R))/D2R; // sun altitude
     let r,gg,b,a;
     if(sa>0){r=255;gg=244;b=214;a=0.38*Math.min(1,0.2+sa/45)}       // warm daylight tint, brightest under sun
     else if(sa>-18){const f=-sa/18;r=120-77*f;gg=140-82*f;b=180-95*f;a=sa>-6?0.18+0.37*(-sa/6):sa>-12?0.55+0.15*((-sa-6)/6):0.70+0.08*((-sa-12)/6)}
     else{r=43;gg=58;b=85;a=0.78}
-    if(sa<0){const ma=g.sl[k]*sm+g.cl[k]*cm*Math.cos((lon-p.moon.lon)*D2R);
+    if(sa<0){const ma=isFE()?(()=>{const [px,py]=feXY(Math.asin(g.sl[k])/D2R,lon);return (FE_MOON-Math.hypot(px-fmx,py-fmy))/FE_MOON})():g.sl[k]*sm+g.cl[k]*cm*Math.cos((lon-p.moon.lon)*D2R);
       if(ma>0){const f=il*Math.min(1,ma*4)*Math.min(1,-sa/6);r+=40*f;gg+=50*f;b+=70*f;a-=0.12*f}}
     d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;
   }
@@ -371,7 +383,13 @@ function gcPath(a,b,n){const v=p=>[Math.cos(p.lat*D2R)*Math.cos(p.lon*D2R),Math.
 function drawMeasure(){
   if(!meas.on||!meas.pts.length)return;
   ctx.save();
-  if(meas.pts.length===2){const [a,b]=meas.pts,path=gcPath(a,b,200);
+  if(meas.pts.length===2&&isFE()){const [a,b]=meas.pts,[x1,y1]=proj(a.lat,a.lon),[x2,y2]=proj(b.lat,b.lon);
+    ctx.strokeStyle='#d6336c';ctx.lineWidth=3;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    const md=feDist(a,b),rd=gcAngle(a,b)*3958.8,ft=fly.sel&&FE_TIMES[fly.sel];
+    let h=`Model distance (straight across the disk): <b>${Math.round(md).toLocaleString()} mi</b><br>Real measured distance: <b>${Math.round(rd).toLocaleString()} mi</b>`;
+    if(ft)h+=`<br>Scheduled nonstop: ${ft.txt} (${ft.src})<br>Flight speed the model needs: ${Math.round(md).toLocaleString()} mi ÷ ${ft.h.toFixed(2)} h = <b>${Math.round(md/ft.h).toLocaleString()} mph</b><br>Speed for the real distance: ${Math.round(rd).toLocaleString()} mi ÷ ${ft.h.toFixed(2)} h = <b>${Math.round(rd/ft.h).toLocaleString()} mph</b>`;
+    $('mbox').innerHTML=h;
+  }else if(meas.pts.length===2){const [a,b]=meas.pts,path=gcPath(a,b,200);
     ctx.strokeStyle='#d6336c';ctx.lineWidth=3;ctx.setLineDash([]);polyline(path,false);
     // map length vs true length
     let L=0,px=null,py=null;for(const [la,lo] of path){const [x,y]=proj(la,lo);if(px!==null&&!(st.proj==='flat'&&Math.abs(x-px)>W/2))L+=Math.hypot(x-px,y-py);px=x;py=y}
@@ -393,12 +411,13 @@ function meInfo(){
   if(!me.pos)return;const {lat,lon}=me.pos,alt=sunAlt(st.t,lat,lon);
   const state=alt>0?'Daylight':alt>-6?'Civil twilight (dusk/dawn)':alt>-12?'Nautical twilight (mostly dark)':alt>-18?'Astronomical twilight (dark)':'Night';
   const up=crossing(st.t,lat,lon,1,-0.833),dn=crossing(st.t,lat,lon,-1,-0.833);
-  $('mebox').innerHTML=`📍 Your location: <b>${state}</b> · Sun ${alt.toFixed(1)}° ${alt<0?'below':'above'} the horizon<br>Next sunset ${dn?tf.format(new Date(dn)):'—'} · next sunrise ${up?tf.format(new Date(up)):'—'}`;
+  let fe='';if(isFE()){const p=positions(st.t),d=feDist(me.pos,p.sun);fe=`<br>Model: <b>${d<FE_SUN?'inside':'outside'} the spotlight</b> (${Math.round(d).toLocaleString()} mi from the sun's spot; lit within ${FE_SUN.toLocaleString()} mi)`}
+  $('mebox').innerHTML=`📍 Your location (real): <b>${state}</b> · Sun ${alt.toFixed(1)}° ${alt<0?'below':'above'} the horizon<br>Next sunset ${dn?tf.format(new Date(dn)):'—'} · next sunrise ${up?tf.format(new Date(up)):'—'}${fe}`;
 }
 function drawMe(){if(!me.pos)return;const [x,y]=proj(me.pos.lat,me.pos.lon);ctx.save();ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#2f6fd6';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
 // --- flight paths: shortest (great-circle) routes between major hubs ---
-const HUBS={DEN:[39.86,-104.67],LAX:[33.94,-118.41],SEA:[47.45,-122.31],JFK:[40.64,-73.78],ATL:[33.64,-84.43],ORD:[41.98,-87.90],MIA:[25.79,-80.29],YYZ:[43.68,-79.63],ANC:[61.17,-149.99],HNL:[21.32,-157.92],MEX:[19.44,-99.07],BOG:[4.70,-74.15],GRU:[-23.43,-46.47],EZE:[-34.82,-58.54],LHR:[51.47,-0.45],CDG:[49.01,2.55],FRA:[50.04,8.56],IST:[41.26,28.74],CAI:[30.12,31.41],ADD:[8.98,38.80],JNB:[-26.13,28.24],DXB:[25.25,55.36],DOH:[25.27,51.61],DEL:[28.56,77.10],SIN:[1.36,103.99],HKG:[22.31,113.91],PEK:[40.08,116.58],ICN:[37.46,126.44],NRT:[35.77,140.39],SYD:[-33.95,151.18],AKL:[-37.01,174.79]};
-const ROUTES='DEN-LHR DEN-FRA DEN-NRT DEN-MEX LAX-SYD LAX-NRT LAX-HNL LAX-DXB SEA-ICN ORD-PEK JFK-LHR JFK-CDG JFK-DXB JFK-GRU JFK-JNB JFK-DEL ATL-JNB MIA-EZE MIA-BOG YYZ-DEL ANC-HKG HNL-SYD LHR-SIN LHR-JNB LHR-HKG CDG-BOG FRA-SIN IST-PEK CAI-DXB ADD-GRU GRU-JNB DXB-SYD DOH-AKL SIN-SYD HKG-SYD NRT-SYD DEL-SIN'.split(' ');
+const HUBS={DEN:[39.86,-104.67],LAX:[33.94,-118.41],SEA:[47.45,-122.31],JFK:[40.64,-73.78],ATL:[33.64,-84.43],ORD:[41.98,-87.90],MIA:[25.79,-80.29],YYZ:[43.68,-79.63],ANC:[61.17,-149.99],HNL:[21.32,-157.92],MEX:[19.44,-99.07],BOG:[4.70,-74.15],GRU:[-23.43,-46.47],EZE:[-34.82,-58.54],SCL:[-33.39,-70.79],LHR:[51.47,-0.45],CDG:[49.01,2.55],FRA:[50.04,8.56],IST:[41.26,28.74],CAI:[30.12,31.41],ADD:[8.98,38.80],JNB:[-26.13,28.24],DXB:[25.25,55.36],DOH:[25.27,51.61],DEL:[28.56,77.10],SIN:[1.36,103.99],HKG:[22.31,113.91],PEK:[40.08,116.58],ICN:[37.46,126.44],NRT:[35.77,140.39],SYD:[-33.95,151.18],AKL:[-37.01,174.79]};
+const ROUTES='DEN-LHR DEN-FRA DEN-NRT DEN-MEX LAX-SYD LAX-NRT LAX-HNL LAX-DXB SEA-ICN ORD-PEK JFK-LHR JFK-CDG JFK-DXB JFK-GRU JFK-JNB JFK-DEL ATL-JNB MIA-EZE MIA-BOG YYZ-DEL ANC-HKG HNL-SYD LHR-SIN LHR-JNB LHR-HKG CDG-BOG FRA-SIN IST-PEK CAI-DXB ADD-GRU GRU-JNB DXB-SYD DOH-AKL SIN-SYD HKG-SYD NRT-SYD DEL-SIN SYD-SCL'.split(' ');
 const fly={on:false,sel:null};
 function drawFlights(){
   if(!fly.on)return;ctx.save();
@@ -459,6 +478,8 @@ function draw(){
     // longitude labels
     ctx.fillStyle='#5d6878';ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     for(const lo of [0,90,180,-90]){const a=(lo+ROT)*D2R;ctx.fillText(lo===0?'0°':lo===180?'180°':(Math.abs(lo)+'°'+(lo>0?'E':'W')),CX+(R+0)*Math.sin(a)*0.965,CY+R*Math.cos(a)*0.965)}
+    if(isFE()){ctx.save();ctx.beginPath();ctx.arc(CX,CY,R-3,0,7);ctx.strokeStyle='#e8eef5';ctx.lineWidth=6;ctx.stroke();
+      ctx.font='600 14px system-ui';const a=(45+ROT)*D2R,tx=CX+R*0.9*Math.sin(a),ty=CY+R*0.9*Math.cos(a);ctx.lineWidth=3;ctx.strokeStyle='#1d2430';ctx.strokeText('Ice wall (model)',tx,ty);ctx.fillStyle='#ffffff';ctx.fillText('Ice wall (model)',tx,ty);ctx.restore()}
   }
   // trails: span scales with speed
   const span=Math.min(Math.max(st.speed*6*1000,86400000),365.25*86400000);
