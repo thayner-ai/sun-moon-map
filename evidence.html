@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Evidence: Flat Model vs Globe</title>
+<style>
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--moon:#6b7c93;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878;--nm:#7446ad}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 0 8px;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.tally{display:grid;grid-template-columns:1fr;gap:8px}
+.trow{background:var(--card2);border-radius:10px;padding:10px}
+.trow b.m{font-size:15px;display:block;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-np{background:rgba(163,175,192,.12);color:var(--np);border-color:rgba(163,175,192,.35)}
+.c-nm{background:rgba(201,163,240,.12);color:var(--nm);border-color:rgba(201,163,240,.4)}
+.c-src{background:rgba(110,160,240,.12);color:var(--acc);border-color:rgba(110,160,240,.35);font-weight:500}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:10px;cursor:pointer}
+.toggle input{width:20px;height:20px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+details>summary{list-style:none;cursor:pointer;padding:12px;display:block}
+details>summary::-webkit-details-marker{display:none}
+details>summary .t{display:flex;gap:8px;align-items:flex-start}
+details>summary .t .n{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#b97700}
+details>summary .t h2{flex:1 1 auto;line-height:1.3;padding-top:2px}
+details>summary .t .arr{flex:0 0 auto;color:var(--mute);transition:transform .15s;padding-top:2px}
+details[open]>summary .t .arr{transform:rotate(90deg)}
+details>summary .chips{margin:8px 0 0 34px}
+.body{padding:0 12px 12px}
+.body p{margin:8px 0}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:12px 0 4px;font-weight:600}
+.tol{background:#fff8e6;border-left:3px solid var(--sun);padding:8px 10px;border-radius:6px;font-size:14px}
+.item{border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+.item>h3{margin:0;font-size:14px;padding:8px 10px;background:var(--card2)}
+.cols{display:grid;grid-template-columns:1fr}
+.col{padding:9px 10px;border-top:1px solid var(--line)}
+.col .h{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.col .h span{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:700}
+.col .v{font-size:14px}
+.col .v b{font-size:15px}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.srcs{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
+.srcs li{margin:4px 0;word-break:break-word}
+.note{font-size:13px;color:var(--mute)}
+table.ft{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.ft th,table.ft td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.ft th{color:var(--mute);font-weight:600}
+.wrap{overflow-x:auto}
+@media(min-width:760px){
+  .tally{grid-template-columns:1fr 1fr}
+  .cols{grid-template-columns:1fr 1fr 1fr}
+  .col{border-top:1px solid var(--line);border-left:1px solid var(--line)}
+  .col:first-child{border-left:0}
+}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a>
+<h1>Evidence: Flat model vs Globe, scored against observations</h1>
+<p class="sub">Ten checks anyone can look up. Each one shows what the app's Flat-Earth model predicts, what the Globe model predicts, and what was actually measured, with numbers and sources. Both models are scored the same way against the same data.</p>
+
+<section class="card" aria-labelledby="tallyH">
+  <h2 id="tallyH">Tally</h2>
+  <div class="tally" id="tally"></div>
+  <label class="toggle"><input type="checkbox" id="directOnly"> Count only direct observations and records (leave out computed tables)</label>
+  <p class="note" id="tallyNote"></p>
+</section>
+
+<details class="card" style="padding:0">
+  <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+    <p>Each test states <b>one tolerance</b> before any comparison. The same tolerance is applied to both models.</p>
+    <p><span class="chip c-ok">Match</span> the prediction is inside the tolerance. <span class="chip c-bad">Miss</span> it is outside. <span class="chip c-np">No prediction</span> the model as built cannot produce a number for this check; it is counted separately (whether or not a measurement exists) and is <b>not</b> scored as a miss.</p>
+    <p><span class="chip c-nm">Not measured</span> no measured source was found, so no number is shown and that item is not scored for either model.</p>
+    <p>A test's verdict for a model is Match if every scored item in it matches, and Miss if any scored item misses. Item counts are shown inside each test.</p>
+    <p>Source types: <span class="chip c-src">Observation / record</span> a direct measurement, station report, photo, or operating record. <span class="chip c-src">Published schedule</span> an airline timetable (fastest scheduled block time), kept in the tally. <span class="chip c-src">Computed table</span> a published table (such as sunrise times) that is itself calculated from an astronomical model, not a same-day sighting. Computed tables are labeled on every item, and the switch above removes them from the tally.</p>
+    <p>All distances are in miles. All times show their time zone. Sources were accessed November 29, 2026 unless noted.</p>
+  </div>
+</details>
+
+<details class="card" style="padding:0">
+  <summary><div class="t"><span class="n">≡</span><h2>The two models, and their fitted settings</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+    <p class="lbl">Flat model (the app's Flat-Earth view, as built)</p>
+    <p>• The Earth is a flat disk: the North Pole-centered azimuthal equidistant layout. A place at latitude φ sits at radius <code>r = (90° − φ) × 69.09 mi</code> from the center, at angle = its longitude. Distances are straight lines across the disk:</p>
+    <div class="math">d = √(r₁² + r₂² − 2·r₁·r₂·cos Δλ)</div>
+    <p>• The Sun is a local light that circles above the disk. Its spot is placed over the same subsolar latitude and longitude the app computes, so it moves around a ring of radius <code>(90° − δ) × 69.09 mi</code>, where δ is the Sun's declination.</p>
+    <p>• <b>Fitted setting 1, in the app:</b> light reaches <b>8,794 mi</b> from the Sun's spot. That was fit so the equator gets 12 hours of light at the equinox: equator ring 90 × 69.09 = 6,218 mi, × √2 = 8,794 mi. Sunrise and sunset use the app's own −0.833° line, which sits at 8,794 + 0.833 × 69.09 = <b>8,852 mi</b>.</p>
+    <p>• <b>Fitted setting 2, added for the angle tests:</b> the app gives the Sun no height. Tests 8 and 10 need one, so a height <b>H = 3,295 mi</b> was fit by least squares to all three measured noon angles in Test 8 (Granada 52.86°; Caude 49.30° and 50.00°): the H that minimizes the sum of squared angle errors, where predicted angle = arctan(H ÷ distance to the Sun's spot). RMS error of the fit 0.48°. Every point is still scored.</p>
+    <p>• The view has no star heights, no Moon orientation, and no shadow for eclipses, so those tests show "No prediction". A star height could be fitted the same way as the Sun's only if measured star altitudes existed to fit it to; none were found (Tests 3 and 9).</p>
+    <p class="lbl">Globe model</p>
+    <p>• A spinning sphere, radius 3,958.8 mi, orbiting the Sun. Sun and Moon positions come from the app's own built-in formulas, cross-checked with the Astronomy Engine library (v2, MIT license). The two agree to within 1 minute on every rise and set time below and within 0.01° on every Sun angle.</p>
+    <p>• Rise and set use the standard definition: Sun's center 0.833° below the horizon (refraction plus half the Sun's width).</p>
+  </div>
+</details>
+
+<div id="tests"></div>
+
+<section class="card">
+  <h2>About this page</h2>
+  <p class="note">Model numbers were computed with the app's own code (the Flat-Earth view's distance and spotlight formulas, and the built-in Sun and Moon formulas), cross-checked with Astronomy Engine. Every measured number links to its source; a reviewer list of every number with its source and access date is kept in the repository as EVIDENCE-SOURCES.md.</p>
+  <a class="back" href="index.html">← Back to the map</a>
+</section>
+</main>
+
+<script>
+// ---- data: every test, every item; verdicts are derived from 'f' and 'g' fields ('ok' | 'bad' | 'np' | 'fit' | null when not measured)
+const SRC_OBS='Observation / record', SRC_TAB='Computed table', SRC_SCH='Published schedule';
+const S={
+  mcm:['McMurdo resident log, "Sunset" (brr.fyi), 2023 season','https://brr.fyi/posts/sunset'],
+  sp:['NOAA, "Sunset at South Pole signals 6 months of darkness," Apr 4, 2024','https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness'],
+  vos:['Wikipedia, "Vostok Station," climate table (mean monthly sunshine hours)','https://en.wikipedia.org/wiki/Vostok_Station'],
+  aad:['Australian Antarctic Division, "How much daylight is there in Antarctica"','https://www.antarctica.gov.au/about-antarctica/environment/weather/sunlight-hours'],
+  tsyd:['timeanddate.com, Sydney, December 2025','https://timeanddate.com/sun/australia/sydney?month=12'],
+  tba:['timeanddate.com, Buenos Aires, December 2025','https://timeanddate.com/sun/argentina/buenos-aires?month=12'],
+  tct:['timeanddate.com, Cape Town, December 2025','https://timeanddate.com/sun/south-africa/cape-town?month=12'],
+  tny:['timeanddate.com, New York, December 2025','https://timeanddate.com/sun/usa/new-york?month=12'],
+  ndec:['National Astronomical Observatory of Japan (NAOJ), Tokyo, December 2025','https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1312.html.en'],
+  njun:['National Astronomical Observatory of Japan (NAOJ), Tokyo, June 2025','https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1306.html.en'],
+  sky:['SKYbrary, Boeing 787-9 performance (cruise 490 kt TAS, Mach 0.85)','https://skybrary.aero/aircraft/b789'],
+  jet:['NOAA JetStream, "The Jet Stream" (winds can exceed 275 mph)','https://www.noaa.gov/jetstream/global/jet-stream'],
+  nasaLE:['NASA, "March 2026 Total Lunar Eclipse: Your Questions Answered," Jan 29, 2026','https://science.nasa.gov/moon/eclipses/march-2026-total-lunar-eclipse-your-questions-answered/'],
+  spaceLE:['Space.com, "The total lunar eclipse 2026 dazzles in incredible photos from around the world," Mar 4, 2026','https://www.space.com/stargazing/lunar-eclipses/the-total-lunar-eclipse-2026-dazzles-in-incredible-photos-from-around-the-world'],
+  tps:['The Planetary Society, "Can the Moon be upside down?" Kate Howells, Sep 25, 2020','https://www.planetary.org/articles/can-the-moon-be-upside-down'],
+  esa:['ESA CESAR, Eratosthenes experiment, Caude and Granada, Mar 21, 2018 (PDF)','https://cesar.esa.int/upload/201808/eratosthenescaude21mar2018_v2_03apr2018.pdf'],
+  sig:['Sigismondi, "Sunsets and solar diameter measurement," arXiv:1106.2201','https://arxiv.org/pdf/1106.2201'],
+  emi:['Emilio, Kuhn, Bush & Scholl 2012, solar radius from SOHO/MDI Mercury transits, arXiv:1203.4898','https://arxiv.org/abs/1203.4898v1'],
+  pol:['Polaris, J2000 position (Wikipedia/Wikiwand observation data)','https://wikiwand.com/en/articles/Polaris'],
+  soc:['Sigma Octantis, J2000 position (Wikipedia observation data)','https://en.wikipedia.org/wiki/Sigma_Octantis'],
+};
+const fc=(a,b)=>['FlightConnections, '+a+' → '+b+' route page','https://www.flightconnections.com/flights-from-'+a.toLowerCase()+'-to-'+b.toLowerCase()];
+
+const TESTS=[
+{n:1,title:'24-hour sun at four Antarctic stations at once (Dec 21, 2025)',
+ obs:'Around the December solstice, stations far apart in longitude report the Sun staying up all day at the same time.',
+ tol:'A model matches if it gives at least as many hours of daylight in the day as the station record shows (24 h for "the sun does not set"; for Vostok, at least the measured sunshine hours per day). Same rule for both models.',
+ items:[
+ {h:'McMurdo Station (77.85° S, 166.68° E)',
+  f:'bad',fv:'<b>6 h 38 m</b> of light, then dark',fm:'Sun ring r = (90 + 23.44) × 69.09 = 7,837 mi\nMcMurdo r = (90 + 77.85) × 69.09 = 11,596 mi\nDistance swings 11,596 − 7,837 = 3,759 mi\n            to 11,596 + 7,837 = 19,433 mi\nLit while ≤ 8,852 mi → 398 min = 6 h 38 m',
+  g:'ok',gv:'<b>24 h</b> of sun; lowest altitude <b>+11.3°</b>',gm:'Lowest altitude = |φ| − 90° + |δ|\n= 77.85 − 90 + 23.44 = +11.29°\n+11.29° > −0.83° → never sets',
+  mv:'Station resident log: midnight sun ended <b>Feb 20, 2023</b>; daily sunsets until <b>Oct 24, 2023</b>, then midnight sun again. These are 2023 dates applied to Dec 2025 (the solar calendar repeats yearly to within about a day); they are not one season\'s record that includes Dec 21, 2025.',st:SRC_OBS,src:['mcm']},
+ {h:'Vostok Station (78.46° S, 106.84° E)',
+  f:'bad',fv:'<b>6 h 36 m</b> of light (396 min); December total <b>204.6 h</b>',fm:'Vostok r = (90 + 78.46) × 69.09 = 11,639 mi\nDistance 3,802 to 19,476 mi; lit ≤ 8,852 mi\n→ 396 min on Dec 21; 204.6 h for all of December',
+  g:'ok',gv:'<b>24 h</b>; December total <b>744 h</b> (31 × 24)',gm:'Lowest altitude = 78.46 − 90 + 23.44 = +11.90°\n→ up all day, every day of December',
+  mv:'Mean December sunshine <b>708.8 h</b> (22.9 h per day). Sunshine recorders count only sunlit hours, so daylight must be at least this. Secondary source: Wikipedia climate table, row not cited there; the original station record (AARI) could not be reached.',st:SRC_OBS,src:['vos']},
+ {h:'Rothera Research Station (67.57° S, 68.12° W)',
+  f:null,fv:'<b>7 h 08 m</b> of light (428 min)',fm:'Rothera r = (90 + 67.57) × 69.09 = 10,886 mi\nDistance 3,049 to 18,724 mi; lit ≤ 8,852 mi → 428 min',
+  g:null,gv:'<b>24 h</b>; lowest altitude <b>+1.0°</b>',gm:'Lowest altitude = 67.57 − 90 + 23.44 = +1.01°',
+  mv:'',nm:'No station or agency statement with dates for Rothera\'s 24-hour sun was found.',src:[]},
+ {h:'Amundsen-Scott South Pole Station (90° S)',
+  f:'np',fv:'',npr:'On the disk the South Pole is the whole outer rim, not one point, so the model gives no single answer for a station there.',
+  g:'ok',gv:'<b>24 h</b>; altitude steady at <b>+23.4°</b>',gm:'At the pole, altitude = |δ| = 23.44°, all day',
+  mv:'"One sunrise and one sunset per year"; last sunset of the season <b>March 20</b>, 2024 (NOAA South Pole Observatory). The Sun is up continuously from September to March.',st:SRC_OBS,src:['sp']},
+ ],
+ extra:'At the same instant: in the flat model there is no minute on Dec 21 when McMurdo, Vostok and Rothera are all lit (0 of 1,440 minutes), because the Sun\'s light reaches only one side of the outer ring at a time. In the globe model all four are lit for all 1,440 minutes. Background: the Australian Antarctic Division notes that coastal stations usually get "a couple of weeks in summer around Christmas when the sun does not set."',
+ xsrc:['aad']},
+
+{n:2,title:'Sunrise and sunset times around the world (Dec 21, 2025)',
+ obs:'Five cities in both hemispheres and spread across longitudes, on one date.',
+ tol:'Sunrise and sunset each within ±5 minutes of the published time. Same rule for both models.',
+ note:'The published times here are computed tables (timeanddate.com, and NAOJ for Tokyo), not same-day sightings. The USNO data service could not be reached from this session. Tables are labeled "Computed table" and can be removed from the tally with the switch at the top.',
+ items:[
+ {h:'Sydney (33.87° S) — AEDT, UTC+11',f:'bad',fv:'Rise <b>8:33 am</b>, set <b>5:14 pm</b> (8 h 41 m)',fm:'Sydney r = (90 + 33.87) × 69.09 = 8,558 mi; Sun ring r = 7,837 mi\ncos Δλ = (8,558² + 7,837² − 8,852²) ÷ (2 × 8,558 × 7,837) = 0.4198\nΔλ = 65.18° → day = 2 × 65.18 ÷ 15 = 8.69 h = 8 h 41 m',
+  g:'ok',gv:'Rise <b>5:40 am</b>, set <b>8:05 pm</b> (14 h 25 m)',gm:'cos H₀ = (sin −0.833° − sin φ sin δ) ÷ (cos φ cos δ)\n= (−0.01454 − 0.2216) ÷ 0.7618 = −0.3100\nH₀ = 108.06° → day = 2 × 108.06 ÷ 15 = 14.41 h',
+  mv:'Rise <b>5:40 am</b>, set <b>8:05 pm</b> AEDT (14 h 24 m 46 s)',st:SRC_TAB,src:['tsyd']},
+ {h:'Buenos Aires (34.60° S) — ART, UTC−3',f:'bad',fv:'Rise <b>8:32 am</b>, set <b>5:12 pm</b> (8 h 40 m)',g:'ok',gv:'Rise <b>5:37 am</b>, set <b>8:06 pm</b> (14 h 29 m)',mv:'Rise <b>5:37 am</b>, set <b>8:06 pm</b> ART (14 h 28 m 51 s)',st:SRC_TAB,src:['tba']},
+ {h:'Cape Town (33.92° S) — SAST, UTC+2',f:'bad',fv:'Rise <b>8:24 am</b>, set <b>5:06 pm</b> (8 h 42 m)',g:'ok',gv:'Rise <b>5:31 am</b>, set <b>7:57 pm</b> (14 h 25 m)',mv:'Rise <b>5:31 am</b>, set <b>7:57 pm</b> SAST (14 h 25 m 06 s)',st:SRC_TAB,src:['tct']},
+ {h:'New York (40.71° N) — EST, UTC−5',f:'bad',fv:'Rise <b>5:32 am</b>, set <b>6:18 pm</b> (12 h 46 m)',fm:'NY r = (90 − 40.71) × 69.09 = 3,405 mi\ncos Δλ = (3,405² + 7,837² − 8,852²) ÷ (2 × 3,405 × 7,837) = −0.0999\nΔλ = 95.73° → day = 12.76 h',
+  g:'ok',gv:'Rise <b>7:16 am</b>, set <b>4:31 pm</b> (9 h 15 m)',gm:'cos H₀ = (−0.01454 + 0.2594) ÷ 0.6955 = 0.3521\nH₀ = 69.38° → day = 9.25 h',
+  mv:'Rise <b>7:16 am</b>, set <b>4:31 pm</b> EST (9 h 15 m 16 s)',st:SRC_TAB,src:['tny']},
+ {h:'Tokyo (35.66° N) — JST, UTC+9',f:'bad',fv:'Rise <b>5:28 am</b>, set <b>5:51 pm</b> (12 h 23 m)',g:'ok',gv:'Rise <b>6:46 am</b>, set <b>4:31 pm</b> (9 h 45 m)',mv:'Rise <b>6:47 am</b>, set <b>4:31 pm</b> JST',st:SRC_TAB,src:['ndec']},
+ ]},
+
+{n:3,title:'Polaris altitude vs latitude',
+ obs:'In the Northern Hemisphere, the height of Polaris above the horizon tracks the observer\'s latitude.',
+ tol:'Within ±1.0° of a measured altitude at a surveyed latitude. Same rule for both models.',
+ items:[
+ {h:'Several northern latitudes (20° N, 40° N, 60° N)',f:'np',npr:'The app\'s Flat-Earth view has no star heights. A height for Polaris could be fitted the way the Sun\'s height is, but only to measured Polaris altitudes, and none were found, so no flat prediction can be fitted.',
+  g:null,gv:'Altitude = latitude ± <b>0.62°</b> (Polaris circles the pole): <b>20° ± 0.6°</b>, <b>40° ± 0.6°</b>, <b>60° ± 0.6°</b>, plus about +0.05° refraction at 20°',gm:'Polaris dec (2026, of date) = +89.378°\nPolar distance = 90 − 89.378 = 0.622°\nAltitude = φ ± 0.622° over the night',
+  mv:'',nm:'No published set of measured Polaris altitudes taken at independently surveyed latitudes was found. (Navigation sights use Polaris to find latitude, so they cannot test it.)',src:['pol']},
+ ]},
+
+{n:4,title:'Southern Hemisphere flights: distance and implied speed',
+ obs:'Nonstop flights across the southern oceans have published scheduled gate-to-gate times. Each model\'s distance ÷ that time gives the average speed the flight would need.',
+ tol:'A model matches if its implied average speed is between 400 and 650 mph. Basis: a Boeing 787-9 cruises at 490 kt true airspeed = 564 mph (SKYbrary); the band allows taxi and climb on the low side and strong jet-stream tailwinds on the high side (jet streams can exceed 275 mph, NOAA). Same band for both models.',
+ note:'Measured value = the fastest scheduled gate-to-gate (block) time listed by FlightConnections: a published schedule, not a log of actual flown times. The published route distance is shown for reference; it is itself a great-circle calculation, so it is not used for scoring.',
+ flights:true,
+ items:[
+ ['SYD','SCL',770,'12 h 50 m','LATAM, Qantas',7043,15956,7047],['SCL','SYD',900,'15 h 00 m','LATAM, Qantas',7043,15956,7047],
+ ['JNB','PER',580,'9 h 40 m','Qantas, South African Airways',5160,11401,5163],['PER','JNB',670,'11 h 10 m','Qantas, South African Airways',5160,11401,5163],
+ ['AKL','EZE',720,'12 h 00 m','China Eastern',6404,15549,6408],['EZE','AKL',880,'14 h 40 m','China Eastern',6404,15549,6408],
+ ['SYD','JNB',870,'14 h 30 m','Qantas',6846,14575,6850],['JNB','SYD',715,'11 h 55 m','Qantas',6846,14575,6850],
+ ['PER','LHR',1070,'17 h 50 m','Qantas',9010,9901,9015],['LHR','PER',1005,'16 h 45 m','Qantas',9010,9901,9015],
+ ],
+ fmath:'Flat: r = (90 − lat) × 69.09; d = √(r₁² + r₂² − 2r₁r₂ cos Δλ)\nSYD–SCL: r = 8,563 and 8,525 mi, Δλ = 138.04°\n→ d = 15,956 mi; ÷ 12.83 h = 1,243 mph\nPER–LHR: r = 8,425 and 2,662 mi, Δλ = 116.42°\n→ d = 9,901 mi; ÷ 17.83 h = 555 mph',
+ gmath:'Globe: d = 3,958.8 × arccos(sin φ₁ sin φ₂ + cos φ₁ cos φ₂ cos Δλ)\nSYD–SCL: arccos(−0.20767) = 101.99° = 1.7800 rad\n→ d = 7,047 mi; ÷ 12.83 h = 549 mph\nPER–LHR: 130.47° → d = 9,015 mi; ÷ 17.83 h = 506 mph',
+ src:['sky','jet']},
+
+{n:5,title:'Day length flips between hemispheres at the solstices',
+ obs:'In December, northern cities have short days while southern cities have long days; in June it reverses.',
+ tol:'Day length within ±10 minutes of the published value; for Vostok, model daylight hours must be at least the measured sunshine hours. Same rule for both models.',
+ items:[
+ {h:'December 21, 2025: south long, north short',f:'bad',fv:'South: Sydney <b>8 h 41 m</b>, Buenos Aires <b>8 h 40 m</b>, Cape Town <b>8 h 42 m</b>. North: New York <b>12 h 46 m</b>, Tokyo <b>12 h 23 m</b>. (Model gives the north the longer day.)',
+  g:'ok',gv:'South: Sydney <b>14 h 25 m</b>, Buenos Aires <b>14 h 29 m</b>, Cape Town <b>14 h 25 m</b>. North: New York <b>9 h 15 m</b>, Tokyo <b>9 h 45 m</b>.',
+  mv:'South: Sydney <b>14 h 25 m</b>, Buenos Aires <b>14 h 29 m</b>, Cape Town <b>14 h 25 m</b>. North: New York <b>9 h 15 m</b>, Tokyo <b>9 h 44 m</b> (6:47 am to 4:31 pm JST).',st:SRC_TAB,src:['tsyd','tba','tct','tny','ndec']},
+ {h:'June 21, 2025: Tokyo (north)',f:'bad',fv:'<b>24 h</b> of light (never leaves the lit circle)',fm:'Sun ring r = (90 − 23.43) × 69.09 = 4,599 mi\nTokyo r = (90 − 35.66) × 69.09 = 3,754 mi\nFarthest distance = 4,599 + 3,754 = 8,353 mi < 8,852 mi → lit all day',
+  g:'ok',gv:'<b>14 h 35 m</b> (rise 4:25 am, set 7:00 pm JST)',gm:'cos H₀ = (−0.01454 − 0.2318) ÷ 0.7455 = −0.3304\nH₀ = 109.29° → day = 14.57 h',
+  mv:'Rise <b>4:25 am</b>, set <b>7:00 pm</b> JST = <b>14 h 35 m</b>',st:SRC_TAB,src:['njun']},
+ {h:'June 21, 2025: Sydney, Buenos Aires, Cape Town (south)',f:null,fv:'Sydney <b>10 h 26 m</b>, Buenos Aires <b>10 h 22 m</b>, Cape Town <b>10 h 26 m</b>',
+  g:null,gv:'Sydney <b>9 h 53 m</b>, Buenos Aires <b>9 h 50 m</b>, Cape Town <b>9 h 53 m</b>',mv:'',nm:'June 2025 tables for these cities could not be retrieved from this session.',src:[]},
+ {h:'Vostok, December (deep south): sunshine vs daylight',f:'bad',fv:'December daylight <b>204.6 h</b> (about 6.6 h a day)',
+  g:'ok',gv:'December daylight <b>744 h</b> (24 h a day)',
+  mv:'December sunshine <b>708.8 h</b>; <b>no sunshine at all from May to August</b>. Secondary source: Wikipedia climate table, row not cited there (AARI original not reached).',st:SRC_OBS,src:['vos']},
+ ]},
+
+{n:6,title:'Total lunar eclipse timing (Mar 3, 2026)',
+ obs:'A lunar eclipse happens at one instant for everyone who can see the Moon; local clock times differ only by time zone.',
+ tol:'Qualitative: a model matches if it has totality under way, with the Moon above the horizon, at both photographed sites on the same night. Same rule for both models.',
+ note:'NASA\'s phase table (totality 11:04–12:03 UTC; 3:04–4:03 am PST) is a prediction, shown for reference only. No timed observer reports of the contacts were found, so exact timings are Not measured.',
+ items:[
+ {h:'Totality seen from Price, Utah (pre-dawn) and Ho Chi Minh City (after sunset)',f:'np',npr:'The app\'s Flat-Earth view has no shadow-casting body for the Moon, so it gives no eclipse times.',
+  g:'ok',gv:'Totality <b>11:04 to 12:03 UTC</b> = <b>4:04–5:03 am MST</b> in Utah, <b>6:04–7:03 pm ICT</b> in Vietnam. Moon altitude: Utah <b>31.7° → 20.8°</b>; Ho Chi Minh City <b>0.8° → 14.5°</b>.',gm:'Astronomy Engine eclipse search:\npartial 09:49:45, total 11:03:58–12:03:23,\npartial ends 13:17:35 UTC (peak 11:33:40)\nMST = UTC − 7; ICT = UTC + 7',
+  mv:'Photos: the Moon "fully eclipsed" over Price, Utah; the total and waning partial phases over Ho Chi Minh City, "soon after sunset for that part of the world." No clock times given.',st:SRC_OBS,src:['spaceLE','nasaLE']},
+ ]},
+
+{n:7,title:'Moon orientation by hemisphere',
+ obs:'Seen from the Southern Hemisphere, the Moon looks upside down compared with the Northern Hemisphere.',
+ tol:'Qualitative: a model matches if it predicts the Moon\'s face turned about 180° between a northern and a southern observer (within 30°). Same rule for both models.',
+ items:[
+ {h:'Denver (39.7° N) vs Sydney (33.9° S), Moon at its highest, Mar 3, 2026',f:'np',npr:'The app\'s Flat-Earth view draws the Moon as a lit disk with no orientation, so it gives no prediction.',
+  g:'ok',gv:'Moon\'s north pole <b>20.7°</b> from "up" in Denver, <b>−158.9°</b> in Sydney: a turn of <b>179.6°</b>',gm:'Angle from up = pole position angle − parallactic angle\nDenver: 20.7° − 0° = 20.7°\nSydney: 21.1° − 180° = −158.9°\nDifference = 179.6°',
+  mv:'Photos: "From Earth\'s northern hemisphere, the Moon\'s north pole appears at the top"; from the southern hemisphere, its south pole appears at the top. No angle measured.',st:SRC_OBS,src:['tps']},
+ ]},
+
+{n:8,title:'Noon Sun angle by latitude (Eratosthenes-style, Mar 21, 2018)',
+ obs:'On the same day, the Sun at local noon stands at different heights at different latitudes. Measured with a stick and its shadow.',
+ tol:'Within ±1.0° of the measured noon Sun altitude. Same rule for both models.',
+ note:'The flat model\'s Sun height H = 3,295 mi was fit by least squares to all three measurements below, and every point is scored.',
+ items:[
+ {h:'Granada, Spain (37.18° N, 3.60° W)',f:'ok',fv:'<b>52.30°</b>',fm:'Distance to Sun\'s spot at noon = 2,546 mi\nAltitude = arctan(3,295 ÷ 2,546) = 52.30°\n|52.30 − 52.86| = 0.56° ≤ 1.0°',
+  g:'ok',gv:'<b>53.16°</b>',gm:'Altitude = 90° − |φ − δ| = 90 − (37.18 − 0.33) = 53.15°\n(Astronomy Engine: 53.17°); |53.16 − 52.86| = 0.30°',
+  mv:'Stick 101 cm, shadow 76.5 cm → shadow angle 37.14° → Sun altitude <b>52.86°</b>',st:SRC_OBS,src:['esa']},
+ {h:'Caude (Madrid), Spain (40.46° N, 3.88° W)',f:'ok',fv:'<b>49.92°</b>',fm:'Distance to Sun\'s spot at noon = 2,772 mi\nAltitude = arctan(3,295 ÷ 2,772) = 49.92°\nvs mean 49.65°: 0.27°; vs 49.30°: 0.62°; vs 50.00°: 0.08°',
+  g:'ok',gv:'<b>49.87°</b>',gm:'Altitude = 90 − (40.46 − 0.33) = 49.87°\nvs mean 49.65°: 0.22°; vs 49.30°: 0.57°; vs 50.00°: 0.13°',
+  mv:'Stick 100 cm, shadows 86.0 and 83.9 cm → altitudes 49.30° and 50.00°; mean <b>49.65°</b>',st:SRC_OBS,src:['esa']},
+ {h:'Farther apart: Reykjavik 64.15° N, Quito 0.18° S, Sydney 33.87° S, Ushuaia 54.80° S',f:null,fv:'Reykjavik <b>36.8°</b>, Quito <b>89.3°</b>, Sydney <b>54.5°</b>, Ushuaia <b>40.8°</b>',fm:'Altitude = arctan(3,295 ÷ distance to Sun\'s spot)\nReykjavik: arctan(3,295 ÷ 4,407) = 36.8°\nUshuaia: arctan(3,295 ÷ 3,814) = 40.8°',
+  g:null,gv:'Reykjavik <b>26.2°</b>, Quito <b>89.4°</b>, Sydney <b>56.0°</b>, Ushuaia <b>34.8°</b>',gm:'Altitude = 90° − |φ − δ|\nReykjavik: 90 − (64.15 − 0.33) = 26.2°\nUshuaia: 90 − (54.80 + 0.33) = 34.9°',
+  mv:'',nm:'No measured noon angles for these cities on this date were found. These are the places where the two models differ most, so a measurement here would separate them.',src:[]},
+ ]},
+
+{n:9,title:'Southern pole star: Sigma Octantis altitude vs latitude',
+ obs:'In the Southern Hemisphere, the dim star Sigma Octantis sits near the south celestial pole; its height should track southern latitude.',
+ tol:'Within ±1.5° of a measured altitude at a surveyed southern latitude. Same rule for both models.',
+ items:[
+ {h:'Southern latitudes (e.g., 25° S, 34° S, 45° S)',f:'np',npr:'The app\'s Flat-Earth view has no star heights or southern pole point in the sky. A star height could be fitted only to measured altitudes, and none were found, so no flat prediction can be fitted.',
+  g:null,gv:'Altitude = |latitude| ± <b>1.15°</b>: <b>25° ± 1.2°</b>, <b>34° ± 1.2°</b>, <b>45° ± 1.2°</b>',gm:'σ Oct dec (2026, of date) = −88.851°\nPolar distance = 90 − 88.851 = 1.149°\nAltitude = |φ| ± 1.149° over the night',
+  mv:'',nm:'No published measured altitudes of Sigma Octantis (or of the south celestial pole) at surveyed latitudes were found.',src:['soc']},
+ ]},
+
+{n:10,title:'The Sun\'s apparent size through the day',
+ obs:'Does the Sun look smaller near sunset than at noon? Measured with instruments, not by eye (the eye\'s "big Sun at the horizon" is a known illusion).',
+ tol:'A model matches if its predicted sunset diameter is within ±3% of the measured sunset diameter. Same rule for both models.',
+ items:[
+ {h:'Ostia, Italy, sunset Feb 2, 2011',f:'bad',fv:'Sunset size = <b>0.553 ×</b> noon size → about <b>1,077″</b> (18.0′)',fm:'Noon: horizontal 4,047 mi, H 3,295 mi → slant √(4,047² + 3,295²) = 5,218 mi\nSunset: horizontal 8,852 mi → slant √(8,852² + 3,295²) = 9,445 mi\nSize ratio = 5,218 ÷ 9,445 = 0.553\n0.553 × 1,948.5″ = 1,077″',
+  g:'ok',gv:'<b>1,948″</b> (32.5′) at noon and at sunset (ratio 0.99995)',gm:'Diameter = 1,920.24″ (measured at 1 AU) ÷ distance in AU\nSunset distance 0.98553 AU → 1,948.4″\nNoon distance 0.98548 AU → 1,948.5″\n1,970 ÷ 1,948.4 = 1.011 (+1.1%)',
+  mv:'Directly measured: the sunset lasted <b>190 ± 1 s</b> (naked eye). Derived from it: vertical diameter <b>1,970 ± 10″</b>, using the Sun\'s sinking rate 15″/s × cos(latitude) × cos(azimuth) with the azimuth taken from an ephemeris (paper\'s ephemeris value 1,947.6″). Daytime size measured from space (SOHO): radius <b>960.12 ± 0.09″</b> (diameter 1,920.24″).',st:SRC_OBS,src:['sig','emi']},
+ {h:'Ostia, Italy, sunset Aug 11, 2009',f:'bad',fv:'Sunset size = <b>0.399 ×</b> noon size → about <b>757″</b> (12.6′)',fm:'Noon: horizontal 1,837 mi → slant √(1,837² + 3,295²) = 3,772 mi\nSunset: slant 9,445 mi\nSize ratio = 3,772 ÷ 9,445 = 0.399\n0.399 × 1,894.9″ = 757″',
+  g:'ok',gv:'<b>1,894.9″</b> (31.6′) at noon and at sunset',gm:'Sunset distance 1.01338 AU → 1,920.24 ÷ 1.01338 = 1,894.9″\n1,865.2 ÷ 1,894.9 = 0.984 (−1.6%)',
+  mv:'Directly measured: the sunset\'s duration, from video. Derived from it (same rate method): vertical diameter <b>1,865.2 ± 1.0″</b> (paper\'s ephemeris value 1,894″).',st:SRC_OBS,src:['sig']},
+ ],
+ extra:'Measured ÷ globe: 1.011 (Feb 2011) and 0.984 (Aug 2009). Measured ÷ flat: 1,970 ÷ 1,077 = 1.83 and 1,865.2 ÷ 757 = 2.46. Note: the measured diameters are derived with a spherical-sky sinking rate and an ephemeris azimuth, so they are not fully independent of the globe model; the raw sunset duration is the direct measurement.'},
+];
+
+// ---- render
+const esc=s=>String(s);
+const chip=(k,txt)=>`<span class="chip c-${k}">${txt}</span>`;
+const vchip=v=>v==='ok'?chip('ok','Match'):v==='bad'?chip('bad','Miss'):v==='np'?chip('np','No prediction'):v==='fit'?chip('np','Fit point'):chip('nm','Not measured');
+function flightItems(t){return t.items.map(([a,b,m,txt,al,pub,fd,gd])=>{const h=m/60,fs=Math.round(fd/h),gs=Math.round(gd/h);const ok=s=>s>=400&&s<=650?'ok':'bad';
+  return {h:`${a} → ${b} · ${al}`,f:ok(fs),fv:`<b>${fd.toLocaleString()} mi</b> ÷ ${h.toFixed(2)} h = <b>${fs.toLocaleString()} mph</b>`,
+   g:ok(gs),gv:`<b>${gd.toLocaleString()} mi</b> ÷ ${h.toFixed(2)} h = <b>${gs.toLocaleString()} mph</b>`,
+   mv:`Fastest scheduled block time <b>${txt}</b> (${m} min). Published distance ${pub.toLocaleString()} mi.`,st:SRC_SCH,src:[`fc:${a}:${b}`]}})}
+function srcLink(k){if(k.startsWith('fc:')){const [,a,b]=k.split(':');const s=fc(a,b);return `<a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>`}const s=S[k];return `<a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>`}
+function verdict(items,key,direct){const sc=items.filter(i=>i[key]==='np'||(i.mv&&!(direct&&i.st===SRC_TAB)));const v=sc.map(i=>i[key]).filter(x=>x==='ok'||x==='bad'||x==='np');
+  if(!v.length)return null;const s=v.filter(x=>x!=='np');if(!s.length)return 'np';return s.includes('bad')?'bad':'ok'}
+function counts(items,key,direct){const c={ok:0,bad:0,np:0};items.forEach(i=>{const v=i[key];if(v!=='np'&&(!i.mv||(direct&&i.st===SRC_TAB)))return;if(c[v]!=null)c[v]++});return c}
+function render(){
+  const direct=document.getElementById('directOnly').checked;let T={f:{ok:0,bad:0,np:0,ns:0},g:{ok:0,bad:0,np:0,ns:0}},I={f:{ok:0,bad:0,np:0},g:{ok:0,bad:0,np:0}};
+  const out=TESTS.map(t=>{const items=t.flights?flightItems(t):t.items;
+    const vf=verdict(items,'f',direct),vg=verdict(items,'g',direct);
+    if(vf)T.f[vf]++;else T.f.ns++;if(vg)T.g[vg]++;else T.g.ns++;
+    const cf=counts(items,'f',direct),cg=counts(items,'g',direct);for(const k in cf){I.f[k]+=cf[k];I.g[k]+=cg[k]}
+    const vtag=(lab,v)=>`<span class="chip c-src" style="font-weight:600">${lab}</span>${v?vchip(v):chip('nm','Not scored')}`;
+    const itemHtml=items.map(i=>{
+      const meas=i.mv?`<div class="v">${i.mv}</div><div style="margin-top:4px">${chip('src',i.st)}${direct&&i.st===SRC_TAB?' '+chip('np','Left out of tally'):''}</div>`:`<div class="v">${chip('nm','Not measured')}</div><div class="note" style="margin-top:4px">${i.nm||''}</div>`;
+      const fcol=i.f==='np'?`<div class="v">${i.npr}</div>`:`<div class="v">${i.fv}</div>${i.fm?`<div class="math">${i.fm}</div>`:''}`;
+      const gcol=`<div class="v">${i.gv}</div>${i.gm?`<div class="math">${i.gm}</div>`:''}`;
+      const fv=i.f==='np'?vchip('np'):i.mv?vchip(i.f):'',gv=i.g==='np'?vchip('np'):i.mv?vchip(i.g):'';
+      const isrc=(i.src||[]).length?`<ul class="srcs">${i.src.map(k=>`<li>${srcLink(k)}</li>`).join('')}</ul>`:'';
+      return `<div class="item"><h3>${i.h}</h3><div class="cols">
+        <div class="col"><div class="h"><span>Flat-model prediction</span>${fv}</div>${fcol}</div>
+        <div class="col"><div class="h"><span>Globe prediction</span>${gv}</div>${gcol}</div>
+        <div class="col"><div class="h"><span>Measured observation</span></div>${meas}${isrc}</div></div></div>`}).join('');
+    const flightMath=t.flights?`<div class="math">${t.fmath}</div><div class="math">${t.gmath}</div>`:'';
+    const allSrc=[...new Set([...items.flatMap(i=>i.src||[]),...(t.src||[]),...(t.xsrc||[])])];
+    const cnt=(c)=>`${c.ok} match · ${c.bad} miss · ${c.np} no prediction`;
+    return `<details${t.n===1?' open':''}><summary><div class="t"><span class="n">${t.n}</span><h2>${t.title}</h2><span class="arr">›</span></div>
+      <div class="chips">${vtag('Flat',vf)}${vtag('Globe',vg)}</div></summary><div class="body">
+      <p class="lbl">What's observed</p><p>${t.obs}</p>
+      <p class="lbl">Tolerance (set before comparing)</p><div class="tol">${t.tol}</div>
+      ${t.note?`<p class="note">${t.note}</p>`:''}
+      <p class="lbl">Items scored: Flat ${cnt(cf)}; Globe ${cnt(cg)}</p>
+      ${itemHtml}${flightMath}
+      ${t.extra?`<p class="note">${t.extra}</p>`:''}
+      <p class="lbl">Sources</p><ul class="srcs">${allSrc.map(k=>`<li>${srcLink(k)}</li>`).join('')}</ul>
+      </div></details>`}).join('');
+  document.getElementById('tests').innerHTML=out;
+  const row=(name,c,ic)=>`<div class="trow"><b class="m">${name}</b><div class="chips">${chip('ok',c.ok+' Match')}${chip('bad',c.bad+' Miss')}${chip('np',c.np+' No prediction')}${chip('nm',c.ns+' Not scored')}</div>
+    <div class="note" style="margin-top:6px">Items: ${ic.ok} match · ${ic.bad} miss · ${ic.np} no prediction</div></div>`;
+  document.getElementById('tally').innerHTML=row('Flat model (tests)',T.f,I.f)+row('Globe model (tests)',T.g,I.g);
+  document.getElementById('tallyNote').textContent=`${TESTS.length} tests. No prediction is counted wherever a model cannot give a number, measured or not. Not scored = the model gives a prediction but no measurement exists to check it.`+(direct?' Computed tables are left out.':' Includes computed tables; flip the switch to leave them out.');
+}
+document.getElementById('directOnly').addEventListener('change',()=>{const open=[...document.querySelectorAll('#tests details')].map(d=>d.open);render();document.querySelectorAll('#tests details').forEach((d,i)=>d.open=open[i])});
+render();
+</script>
+</body>
+</html>
