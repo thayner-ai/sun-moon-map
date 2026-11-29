@@ -31,6 +31,12 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation}
 .mapzoom .zl{min-width:42px;font-size:13px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute);margin:0 0 6px}.clock b{color:var(--ink)}
 .clock b{font-size:15px}
+/* compact header: one-line date/time (each part stays whole; wraps between parts only if needed), folded intro */
+.clock b,.clock .utc{white-space:nowrap}.clock .utc{font-size:12px}
+.about{margin:0 0 6px}.about summary{display:inline-block;cursor:pointer;color:var(--acc);font-size:13px;list-style:none;padding:2px 0}
+.about summary::-webkit-details-marker{display:none}.about summary::after{content:" ▸"}.about[open] summary::after{content:" ▾"}
+.about .sub{margin:2px 0 4px}
+.evlink{margin:6px 2px 0}
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
 button{font:inherit;font-size:13px;border:0;background:var(--card);color:var(--ink);padding:8px 10px;cursor:pointer;border-right:1px solid var(--line)}
@@ -104,7 +110,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   main>.legend,main>p.legend{order:5}
   main>.notes{order:6}
   /* tighter: one-row playback, one-line view buttons, Sun+Seasons left / Moon right */
-  .sub{display:none}
+  .sub,.about{display:none}
   .controls .label .dsk{display:inline}
   h1{font-size:15px;margin:0 0 1px}
   .controls{flex-wrap:wrap}
@@ -122,13 +128,16 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 }
 /* phones: with page zoom off, keep small UI text readable at 100% (>= 13 CSS px), plugin panels included */
 @media(max-width:560px){html body :is(.label,.hint,.inote,.legend,.lnote,.note,.mu,small,#skyNote,#skyBox p,#skyList span,#wpWhen,.wprow .d,#wpNote,#gvFrom,#gvSel,#gvRead,#gvRead *,#gvNote,#cmpTxt .m,#cmpTxt span,#cmpBox .tools button){font-size:13px}#cmpBox #cmpTxt .m{font-size:13px}#skyBox p[style]{font-size:13px!important}#proj button::after{font-size:13px}}
+/* phones: compact header so the whole map and its zoom row fit on screen on load */
+@media(max-width:560px){h1{font-size:19px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h1 .h1r{font-size:13px;font-weight:500;color:var(--mute)}
+  .about{margin:0 0 4px}.about summary{padding:4px 0}main{padding-top:10px}
+  .clock{margin:0 0 4px}.clock b{font-size:14px}.tl{padding:3px 6px;margin-bottom:6px}}
 </style>
 </head>
 <body>
 <main>
-<h1>Sun &amp; Moon: The View Looking Down on Earth</h1>
-<p class="sub">Earth flattened into a map. The ☀ marks where the Sun is straight overhead (the subsolar point) and the ☾ marks where the Moon is straight overhead (the sublunar point). Positions are calculated for the date shown.</p>
-<p class="sub"><a href="evidence.html">Evidence: flat model vs globe, scored against observations →</a></p>
+<h1>Sun &amp; Moon<span class="h1r">: The View Looking Down on Earth</span></h1>
+<details class="about"><summary>About this map</summary><p class="sub">Earth flattened into a map. The ☀ marks where the Sun is straight overhead (the subsolar point) and the ☾ marks where the Moon is straight overhead (the sublunar point). Positions are calculated for the date shown.</p></details>
 
 <div class="clock" id="clock"></div>
 <div class="tl"><canvas id="tl" width="900" height="70" aria-label="Year timeline with solstices and equinoxes"></canvas></div>
@@ -139,6 +148,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <canvas id="c" width="900" height="900" aria-label="Animated map of the subsolar and sublunar points"></canvas>
   <p class="hint" id="rnote" hidden></p>
 </div>
+<p class="sub evlink"><a href="evidence.html">Evidence: flat model vs globe, scored against observations →</a></p>
 
 <div class="tripbox" id="tripbox" hidden>
   <div class="ihead"><b>🧭 Trip planner</b><button class="solo" id="tripClear">Clear</button><button class="solo" id="tripClose" aria-label="Close">✕</button></div>
@@ -876,7 +886,8 @@ const dfmt=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'
 const cfmt=new Intl.DateTimeFormat(undefined,{weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 function info(p){
   const d=new Date(st.t);
-  $('clock').innerHTML=`<b>${cfmt.format(d)}</b> · UTC ${d.toISOString().slice(0,16).replace('T',' ')}`;
+  {const u=d.toISOString(),dd=Math.round((Date.UTC(+u.slice(0,4),u.slice(5,7)-1,+u.slice(8,10))-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
+  $('clock').innerHTML=`<b>${cfmt.format(d)}</b> · <span class="utc">${u.slice(11,16)} UTC${dd?(dd>0?' (+1 day)':' (−1 day)'):''}</span>`;}
   $('sPos').textContent=fmtLL(p.sun.lat,p.sun.lon);$('sDec').textContent=p.sun.lat.toFixed(2)+'°';
   $('dl40n').textContent=hm(dayLen(40,p.sun.lat));$('dl40s').textContent=hm(dayLen(-40,p.sun.lat));
   $('npole').textContent=p.sun.lat>0.3?'Midnight sun':p.sun.lat<-0.3?'Polar night':'Sun on horizon';
