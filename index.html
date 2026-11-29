@@ -1920,7 +1920,7 @@ registerPlugin({name:'sats',
   // --- UI ---
   function init(){
     const css=document.createElement('style');css.textContent=`
-#cmpBox{background:#f2f7f1;border-color:#9cc59a;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start}
+#cmpBox{background:#f2f7f1;border-color:#9cc59a;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start}#cmpBox[hidden]{display:none}
 #cmpBox .rose{flex:0 0 auto;width:156px;height:156px;touch-action:manipulation}
 #cmpBox .txt{flex:1 1 200px;min-width:0;font-size:13px;line-height:1.4}#cmpBox .txt b{font-size:14px}
 #cmpBox .txt .m{color:var(--mute);font-size:12px}#cmpBox .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
