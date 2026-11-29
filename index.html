@@ -738,8 +738,21 @@ function polyline(pts,closeIt){ // pts [[lat,lon]...] with seam breaking
   if(closeIt&&AZ()&&!brk)ctx.closePath();ctx.stroke();
 }
 function circleLat(lat){const p=[];for(let l=-180;l<=180;l+=3)p.push([lat,l]);return p}
-function drawPhase(c,x,y,r,elong){
-  if(window.__moonR&&window.__moonR.icon(c,x,y,r))return; // real Moon (plugin 70-moon.js); the flat phase disk below is the fallback
+// Map ☾ orientation: screen angle (radians, canvas x right / y down) in which sunlight reaches the sublunar point on this
+// view, i.e. the direction of the great circle from the sublunar point toward the subsolar point, as drawn by proj() (so it
+// includes zoom/pan, Sun-fixed rotation and the Route true center). null when the Moon is within 0.5° of new or full
+// (no defined direction). Found from a 0.25° step along the great circle each way; the shorter one wins (a seam jump is long).
+function mapSunDir(p){
+  const g=gcAngle(p.moon,p.sun);if(g<0.5*D2R||g>Math.PI-0.5*D2R)return null;
+  const la1=p.moon.lat*D2R,lo1=p.moon.lon*D2R,la2=p.sun.lat*D2R,dl=(p.sun.lon-p.moon.lon)*D2R;
+  const b=Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl));
+  const at=d=>{const la=Math.asin(Math.sin(la1)*Math.cos(d)+Math.cos(la1)*Math.sin(d)*Math.cos(b)),lo=lo1+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la1),Math.cos(d)-Math.sin(la1)*Math.sin(la));return proj(la/D2R,lo/D2R)};
+  const [mx,my]=proj(p.moon.lat,p.moon.lon),f=at(0.25*D2R),k=at(-0.25*D2R),v1=[f[0]-mx,f[1]-my],v2=[mx-k[0],my-k[1]];
+  const v=Math.hypot(...v1)<=Math.hypot(...v2)?v1:v2;if(!(Math.hypot(...v)>0)||Math.hypot(...v)>R/8)return null;
+  return Math.atan2(v[1],v[0]);
+}
+function drawPhase(c,x,y,r,elong,opt){
+  if(window.__moonR&&window.__moonR.icon(c,x,y,r,opt))return; // real Moon (plugin 70-moon.js); the flat phase disk below is the fallback
   const k=Math.cos(elong*D2R),s=elong<180?1:-1;
   c.save();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#3a4558';c.fill();
   c.beginPath();
@@ -835,7 +848,7 @@ function draw(){
   trail(q=>[q.sun.lat,q.sun.lon],st.frame==='sun'?Math.max(span,30*86400000):Math.min(span,86400000),120,'#c27d00');
   trail(q=>[q.moon.lat,q.moon.lon],st.frame==='sun'?Math.min(Math.max(span,29.53*86400000),29.53*86400000):Math.min(span,86400000),120,'#3d4d66');
   // markers
-  const [mx,my]=proj(p.moon.lat,p.moon.lon);drawPhase(ctx,mx,my,mk(13),p.elong);
+  const [mx,my]=proj(p.moon.lat,p.moon.lon);{const a=mapSunDir(p);drawPhase(ctx,mx,my,mk(13),p.elong,a==null?undefined:{limbTo:a})} // turned so its bright limb faces the map's ☀; never dimmed (it marks the sublunar point, not anyone's sky)
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
   if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,mk(3),0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(mk(14),fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
   traceRecord(p);drawTrace(p);
@@ -2950,7 +2963,8 @@ registerPlugin({name:'sats',
 // Plugin "moon": ☾ Moon as seen from here. One renderer draws the Moon the way it really looks: a sphere with the real
 // lunar surface, lit by the Sun from the right direction, turned the way it sits in the sky. The big card uses it, and
 // so do the map's ☾ marker, the small icon in the Moon panel and the Moon in 🔭 Sky from the ground (window.__moonR.icon).
-// Map ☾, Moon-panel icon and compass rose: Moon from Earth's center, celestial north up. Sky from the ground: from its observer,
+// Moon-panel icon and compass rose: Moon from Earth's center, celestial north up. Map ☾: Moon from Earth's center, turned so
+// its bright limb points toward the map's ☀ (see icon() below). Sky from the ground: from its observer,
 // turned so the bright limb points the same screen way as before (toward the Sun in that projection; the dome and the
 // panorama are not conformal near the horizon, so this keeps the lit side aimed at the drawn Sun).
 // Observer: 📍 My location, else the 📍 Light-at-a-point / compass point, else Longmont, CO (40.17, −105.10).
@@ -3030,7 +3044,7 @@ registerPlugin({name:'sats',
   function lunarL(i){return Math.max(0.25,Math.min(1,1-0.019*i+2.42e-4*i*i-1.46e-6*i*i*i))} // McEwen 1991 polynomial, i in degrees (floored at 0.25: the real Moon keeps a bright limb at large phase angles)
   function earthPhi(aE){const a=aE*D2R;return Math.max(0,(Math.sin(a)+(Math.PI-a)*Math.cos(a))/Math.PI)} // Lambert sphere phase law
   // ---- the renderer: an N x N ImageData of the Moon, screen-up at position angle theta (deg, from north through east) ----
-  function renderImg(N,g,theta,bg){
+  function renderImg(N,g,theta,bg,small){
     const th=theta*D2R,ct=Math.cos(th),st_=Math.sin(th),nn=g.nn,ee=g.ee,E=g.E;
     const U=[nn[0]*ct+ee[0]*st_,nn[1]*ct+ee[1]*st_,nn[2]*ct+ee[2]*st_],Rt=[nn[0]*st_-ee[0]*ct,nn[1]*st_-ee[1]*ct,nn[2]*st_-ee[2]*ct];
     const bx=[dot(Rt,g.X),dot(U,g.X),dot(E,g.X)],by=[dot(Rt,g.Y),dot(U,g.Y),dot(E,g.Y)],bz=[dot(Rt,g.N),dot(U,g.N),dot(E,g.N)],sv=[dot(Rt,g.s),dot(U,g.s),dot(E,g.s)];
@@ -3054,26 +3068,40 @@ registerPlugin({name:'sats',
           else{let ui=u|0,vi=v|0;if(ui>=tw)ui=tw-1;if(vi>=thh)vi=thh-1;alb=tb[vi*tw+ui]/255}}
         const mu0=sx*sv[0]+sy*sv[1]+sz*sv[2];
         let I=es;if(mu0>0)I+=EXPO*(2*Lp*mu0/(mu0+sz+1e-6)+(1-Lp)*mu0);
-        const o=(j*N+k)*4,lin=alb*I;
+        const o=(j*N+k)*4;
+        if(small){ // icon tone: lit part 0.72..1 linear (sRGB ~222..255), maria a subtle 15% darker; night side dark gray + earthshine, 1 px lighter rim
+          const w=Math.max(0,Math.min(1,mu0/(0.8*inv)+0.5)),sh=Math.min(1,Math.max(0,I-es)),a=Math.max(0,Math.min(1,(alb-0.31)/0.36));
+          const lv=(0.85+0.15*Math.sqrt(sh))*(0.85+0.15*a),nv=(r>1-1.3*inv?0.10:0.035)+es*alb*0.6,lin=nv*(1-w)+lv*w;
+          px[o]=ENC[Math.min(4096,(lin*TINT[0]/1.5*4096)|0)];px[o+1]=ENC[Math.min(4096,(lin*TINT[1]/1.5*4096)|0)];px[o+2]=ENC[Math.min(4096,(lin*TINT[2]/1.5*4096)|0)];px[o+3]=Math.round(255*cov);continue}
+        const lin=alb*I;
         px[o]=ENC[Math.min(4096,((bgl[0]+lin*TINT[0])/1.5*4096)|0)];px[o+1]=ENC[Math.min(4096,((bgl[1]+lin*TINT[1])/1.5*4096)|0)];px[o+2]=ENC[Math.min(4096,((bgl[2]+lin*TINT[2])/1.5*4096)|0)];
         px[o+3]=Math.round(255*cov)}}
     return id;
   }
   // small sprites for icons, cached by size / minute / angle / observer
-  function sprite(N,t,o,theta,bg){
-    const key=N+'|'+Math.round(t/60000)+'|'+Math.round(theta*2)+'|'+(o?o.lat.toFixed(2)+','+o.lon.toFixed(2):'geo')+'|'+bg+'|'+(MV.tex?1:0);
+  function sprite(N,t,o,theta,bg,small){
+    const key=N+'|'+Math.round(t/60000)+'|'+Math.round(theta*2)+'|'+(o?o.lat.toFixed(2)+','+o.lon.toFixed(2):'geo')+'|'+bg+'|'+(MV.tex?1:0)+'|'+(small?1:0);
     let c=MV.cache.get(key);if(c){MV.cache.delete(key);MV.cache.set(key,c);return c}
-    const g=geom(t,o);c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(renderImg(N,g,theta,bg),0,0);
+    const g=geom(t,o);c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(renderImg(N,g,theta,bg,small),0,0);c._chi=g.chi;
     MV.cache.set(key,c);while(MV.cache.size>10)MV.cache.delete(MV.cache.keys().next().value);return c;
   }
   // icon(c,x,y,r,opts): draw the real Moon of radius r (canvas units) at x,y. opts.t (default map time), opts.obs (null =
-  // Earth's center, celestial north up), opts.theta (PA of screen-up, deg), opts.dim (alpha), opts.ring (outline color).
+  // Earth's center, celestial north up), opts.theta (PA of screen-up, deg), opts.dim (alpha), opts.ring (outline color),
+  // opts.limbTo (screen angle, radians in this canvas's x-right / y-down frame: turn the drawn disk so its bright limb points
+  // that way; the phase shape is unchanged, only the whole disk turns).
+  // Icons under 48 CSS px (map ☾, Moon-panel icon, compass rose, 🔭 Moon) use the small tone (renderImg small): true to scale
+  // they read as an all-gray blob, so the lit part is pushed near white and the night side kept dark gray with a light rim.
+  // The map ☾ passes limbTo = mapSunDir(): it is turned to the MAP's sunlight direction (toward the drawn ☀ along the great
+  // circle), not to any observer's sky; the card above handles the observer's view. It is never dimmed.
   function icon(c,x,y,r,opt){
     if(!A())return false;opt=opt||{};
     const m=c.getTransform(),sc=Math.hypot(m.a,m.b)||1,N=Math.max(8,Math.min(256,Math.ceil(2*r*sc)));
-    const spr=sprite(N,opt.t==null?st.t:opt.t,opt.obs||null,opt.theta||0,opt.bg||[52,61,78]);
-    c.save();if(opt.dim!=null)c.globalAlpha*=opt.dim;c.imageSmoothingEnabled=true;c.drawImage(spr,x-r,y-r,2*r,2*r);
-    if(opt.ring!==false){c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=opt.ring||'#1d2430';c.lineWidth=opt.lw||Math.max(1,r*(c===ctx?VZ.z:1)/8);c.stroke()}
+    const small=opt.small!=null?opt.small:2*r*sc/(window.devicePixelRatio||1)<48;
+    const spr=sprite(N,opt.t==null?st.t:opt.t,opt.obs||null,opt.limbTo!=null?0:opt.theta||0,opt.bg||[52,61,78],small);
+    c.save();if(opt.dim!=null)c.globalAlpha*=opt.dim;c.imageSmoothingEnabled=true;
+    if(opt.limbTo!=null){const ch=spr._chi*D2R;c.translate(x,y);c.rotate(opt.limbTo-Math.atan2(-Math.cos(ch),-Math.sin(ch)));c.drawImage(spr,-r,-r,2*r,2*r);c.setTransform(m)} // north-up sprite: bright limb at PA χ = screen (−sin χ, −cos χ)
+    else c.drawImage(spr,x-r,y-r,2*r,2*r);
+    if(opt.ring!==false){const lw=opt.lw||Math.max(1,r*(c===ctx?VZ.z:1)/8)*(small?0.6:1);c.beginPath();c.arc(x,y,small?r+lw/(2*(c===ctx?VZ.z:1)):r,0,7);c.strokeStyle=opt.ring||'#1d2430';c.lineWidth=lw;c.stroke()} // small: ring just outside the disk so the night-side rim shows
     c.restore();return true;
   }
   // ---- card ----
@@ -3163,7 +3191,7 @@ registerPlugin({name:'sats',
 <div id="mvWrap"><canvas id="mvCv" aria-label="The Moon as seen from the observer"></canvas></div>
 <div id="mvRead"></div><p id="mvErr" class="note" hidden></p>
 <p class="note"><b>How it is drawn:</b> the Moon's real surface on a sphere, turned by libration (the point of the Moon facing you) and the tilt of its axis, lit from the Sun's true direction. <b>Zenith up</b> turns the disk so the point straight over your head is at the top, the way the Moon sits in your sky; <b>Celestial north up</b> puts north at the top and east on the left, like most telescope photos. The N and E ticks show where north and east fall. Angles are position angles from north through east (Meeus, <i>Astronomical Algorithms</i>, ch. 48 and 14). The faint glow on the dark side is earthshine: sunlight bounced off Earth, strongest at a thin crescent (Earth is nearly full as seen from the Moon) and gone near full Moon. Real earthshine is about 1/10,000 as bright as direct sunlight (Glenar et al. 2019); it is brightened here so you can see it.</p>
-<p class="note">Moon map: NASA Scientific Visualization Studio CGI Moon Kit (LRO LROC WAC mosaic; public domain). Positions, phase, libration and rise/set: Astronomy Engine (Don Cross, MIT). Map ☾ and the Moon panel icon show the Moon from Earth's center, north up.</p>`;
+<p class="note">Moon map: NASA Scientific Visualization Studio CGI Moon Kit (LRO LROC WAC mosaic; public domain). Positions, phase, libration and rise/set: Astronomy Engine (Don Cross, MIT). The Moon panel icon shows the Moon from Earth's center, north up; the map ☾ is turned so its lit side faces the ☀ on the map.</p>`;
     host.appendChild(d);MV.cv=$('mvCv');MV.cx=MV.cv.getContext('2d');
     d.addEventListener('toggle',()=>{MV.open=d.open;MV.key='';MV.ui=0;if(d.open){size();drawCard(true);readouts()}});
     const set=z=>{MV.zen=z;$('mvZen').classList.toggle('on',z);$('mvNorth').classList.toggle('on',!z);MV.key='';drawCard(true)};
