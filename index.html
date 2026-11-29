@@ -978,7 +978,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
 {/* plugin 10-light.js */
 // Plugin "light": sunrise/sunset and twilight lines, Moon visibility outline (moonrise/moonset line), hunting & photo light times for the user's location.
 (function(){
-  const LT={moonOn:true,termOn:false,twiOn:false,cacheKey:'',open:false};
+  const LT={moonOn:false,termOn:false,twiOn:false,cacheKey:'',open:false};
   const MPAR=0.95; // approx lunar horizontal parallax (deg)
   // --- geometry helpers ---
   function dest(lat,lon,brg,dist){ // destination point on sphere (deg)
@@ -1032,7 +1032,7 @@ $('tripClear').onclick=()=>{trip.sel=null;document.querySelectorAll('#tList .rop
     document.head.appendChild(st_);
     const box=document.createElement('div');box.id='lightbox';
     box.innerHTML=`<div class="row2"><label><input type="checkbox" id="ltTerm"> ☀ Terminator</label><label><input type="checkbox" id="ltTwi"> Twilight lines</label></div>
-<label><input type="checkbox" id="ltMoon" checked> ☾ Moon visibility outline</label>
+<label><input type="checkbox" id="ltMoon"> ☾ Moon visibility outline</label>
 <details id="ltDet"><summary>🦌 Light &amp; moon times ▾</summary><div id="ltBody"></div></details>`;
     host.appendChild(box);
     $('ltMoon').onchange=e=>{LT.moonOn=e.target.checked};$('ltTerm').onchange=e=>{LT.termOn=e.target.checked};$('ltTwi').onchange=e=>{LT.twiOn=e.target.checked};
