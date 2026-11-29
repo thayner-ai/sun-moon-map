@@ -58,6 +58,8 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:6px}
 .legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}button{padding:8px 8px}}
+/* phones: the 7 View buttons wrap into two rows with short labels instead of being clipped */
+@media(max-width:560px){#proj{flex-wrap:wrap}#proj button{flex:1 1 22%;border-bottom:1px solid var(--line);margin-bottom:-1px;font-size:0}#proj button::after{content:attr(data-short);font-size:12.5px}}
 
 /* Desktop/laptop only: map pinned on the left, controls on the right, no scrolling needed.
    Never matches phones (portrait or landscape <= ~950 CSS px wide). */
@@ -165,7 +167,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
     <button data-p="fit" class="on" data-short="Best-fit">Best-fit distances</button>
     <button data-p="dist" data-short="Distances">Distances-only</button>
     <button data-p="flat" data-short="Rectangle">Flat rectangle</button>
-    <button data-p="route" data-short="Route true">Route · true distance</button>
+    <button data-p="route" data-short="Route true" title="Re-center on the picked route's origin so that leg is drawn at true distance">Route true</button>
   </div>
   <div class="seg" id="frame">
     <button data-f="earth" class="on" data-short="Earth">Earth fixed</button>
