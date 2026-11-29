@@ -45,7 +45,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
 .tripbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
 .trow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.trow label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .ropt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;margin:4px 0;padding:9px 10px;font-size:14px;background:var(--card)}
-.ropt.on{border-color:#0b7a75;background:#e6f5f4}.ropt small{color:var(--mute)}
+.ropt.on{border-color:#0b7a75;background:#e6f5f4;color:var(--ink)}.ropt small{color:var(--mute)}
 .leg{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}.leg b{font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .notes{margin-top:12px}
@@ -125,7 +125,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
   <div class="trow"><label>From <select id="tFrom"></select></label><label>To <select id="tTo"></select></label></div>
   <div id="tList"></div>
   <div id="tDetail"></div>
-  <p class="inote">Lines show the shortest path for each leg; actual daily tracks shift with winds and air-traffic routes. Only routes with a published nonstop are listed; times are typical flight times, which vary by day and direction.</p>
+  <p class="inote">Lines show the shortest path for each leg; actual daily tracks shift with winds and air-traffic routes. Only routes with a published nonstop are listed. Times are the fastest scheduled flights for the trip out (source: FlightConnections, Nov 2026); return trips are often shorter and connection time is extra.</p>
 </div>
 <div class="inset" id="inset" hidden>
   <div class="ihead"><b id="iName"></b>
@@ -239,7 +239,7 @@ input[type=datetime-local]{font:inherit;font-size:13px;padding:6px 8px;border:1p
     <tr><td>18.6 years</td><td>The Moon's tilted orbit (about 5.1° to the Sun's path) slowly wobbles around. The Moon's farthest north/south point swings from about 18.1° (minor standstill) to about 28.7° (major standstill, last peaked in 2024–25).</td></tr>
   </table>
   <h2>Trip planner sources</h2>
-  <p style="font-size:13px;color:var(--mute)">Nonstop segments, airlines and typical flight times come from FlightConnections route pages (flightconnections.com, checked November 2026). Denver has no nonstop flights to Australia or New Zealand (passrider.com list of Denver international nonstops), so every Denver → Australia/NZ trip connects through a US gateway. Airport coordinates were checked against each route's published distance (within 0.2%). Schedules change; confirm with the airline before booking.</p>
+  <p style="font-size:13px;color:var(--mute)">Nonstop segments, airlines and flight times (the fastest scheduled gate-to-gate time for the trip out, US to abroad; return trips are often shorter) come from FlightConnections route pages (flightconnections.com, checked November 2026). Denver has no nonstop flights to Australia or New Zealand (passrider.com list of Denver international nonstops), so every Denver → Australia/NZ trip connects through a US gateway. Airport coordinates were checked against each route's published distance (within 0.2%). Schedules change; confirm with the airline before booking.</p>
   <h2>How the map is flattened</h2>
   <p style="font-size:13px;color:var(--mute)"><b>Flat-Earth model:</b> a what-if view. The disk is treated as the Earth; distances are measured straight across it; the sun is modeled as a circling spotlight. Real measured distances and real sun times are shown alongside for comparison. Spotlight radius used: 8,794 mi. That's the equator ring's radius (90° × 69.09 mi = 6,218 mi) × √2, which gives 12 hours of light on the equator at the equinox. The moon light radius is half that, 4,397 mi.</p>
   <p style="font-size:13px;color:var(--mute)">No flat map can show every distance at true scale. For real distances, use <b>📏 Measure</b>: it calculates the true distance over Earth's curved surface and draws the actual shortest route. It also shows how much the current map stretches that line.</p>
@@ -526,7 +526,7 @@ function drawFlights(){
 // --- trip planner: published nonstop segments only (sources on page) ---
 const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085],SFO:['San Francisco',37.6213,-122.3790],DFW:['Dallas/Fort Worth',32.8998,-97.0403],IAH:['Houston',29.9902,-95.3368],HNL:['Honolulu',21.3187,-157.9225],
   SYD:['Sydney',-33.9399,151.1753],MEL:['Melbourne',-37.6690,144.8410],BNE:['Brisbane',-27.3842,153.1175],AKL:['Auckland',-37.0082,174.7850],LHR:['London Heathrow',51.4700,-0.4543],FRA:['Frankfurt',50.0379,8.5622],NRT:['Tokyo Narita',35.7720,140.3929],SCL:['Santiago',-33.3930,-70.7858]};
-// [from,to,airlines,typical minutes]; times and airlines from FlightConnections route pages (Nov 2026)
+// [from,to,airlines,minutes = fastest scheduled gate-to-gate time, outbound US to abroad]; times and airlines from FlightConnections route pages (Nov 2026)
 const SEG=[['DEN','LAX','American, Delta, Frontier, Southwest, United',162],['DEN','SFO','Frontier, Southwest, United',174],['DEN','DFW','American, Frontier, United',123],['DEN','IAH','Frontier, United',150],['DEN','HNL','United',443],
   ['LAX','SYD','American, Delta, Qantas, United',920],['LAX','MEL','Delta, Qantas, United',965],['LAX','BNE','Delta, Qantas',885],['LAX','AKL','Air New Zealand, American, Delta',770],
   ['SFO','SYD','Qantas, United',880],['DFW','SYD','Qantas',1030],['IAH','SYD','United',1055],['HNL','SYD','Alaska, Qantas',650],
@@ -550,15 +550,15 @@ function tripFill(){
 }
 function tripList(){
   const rs=routings($('tFrom').value,$('tTo').value);trip.rs=rs;trip.sel=rs.length?0:null;
-  $('tList').innerHTML=rs.map((r,i)=>`<button class="ropt${i===0?' on':''}" data-i="${i}"><b>${r.name}</b><br><small>${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} in the air · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</small></button>`).join('');
+  $('tList').innerHTML=rs.map((r,i)=>`<button class="ropt${i===0?' on':''}" data-i="${i}"><b>${r.name}</b><br><small>${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} scheduled flying · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</small></button>`).join('');
   document.querySelectorAll('#tList .ropt').forEach(b=>b.onclick=()=>{trip.sel=+b.dataset.i;document.querySelectorAll('#tList .ropt').forEach(x=>x.classList.toggle('on',x===b));tripDetail()});
   tripDetail();
 }
 function tripDetail(){
   if(trip.sel===null){$('tDetail').textContent='';return}
   const r=trip.rs[trip.sel];
-  $('tDetail').innerHTML=r.legs.map((l,i)=>`<div class="leg"><b>Leg ${i+1}: ${AP[l[0]][0]} (${l[0]}) → ${AP[l[1]][0]} (${l[1]})</b><br>${Math.round(gcAngle(apPt(l[0]),apPt(l[1]))*3958.8).toLocaleString()} mi true distance · about ${hmn(l[3])} · ${l[2]}</div>`).join('')+
-    `<div class="leg"><b>Total: ${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} in the air · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</b><br><small>Flying time only; connection time at the stop is extra.</small></div>`;
+  $('tDetail').innerHTML=r.legs.map((l,i)=>`<div class="leg"><b>Leg ${i+1}: ${AP[l[0]][0]} (${l[0]}) → ${AP[l[1]][0]} (${l[1]})</b><br>${Math.round(gcAngle(apPt(l[0]),apPt(l[1]))*3958.8).toLocaleString()} mi true distance · fastest scheduled ${hmn(l[3])} · ${l[2]}</div>`).join('')+
+    `<div class="leg"><b>Total: ${Math.round(r.mi).toLocaleString()} mi · ${hmn(r.min)} scheduled flying · ${r.legs.length-1} stop${r.legs.length===2?'':'s'}</b><br><small>Fastest scheduled flights, trip out; connection time at the stop is extra.</small></div>`;
 }
 function drawTrip(){
   if(!trip.on||trip.sel===null||!trip.rs)return;const r=trip.rs[trip.sel];ctx.save();
