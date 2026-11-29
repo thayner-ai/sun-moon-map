@@ -530,7 +530,7 @@ const AP={DEN:['Denver',39.8617,-104.6731],LAX:['Los Angeles',33.9416,-118.4085]
 const SEG=[['DEN','LAX','American, Delta, Frontier, Southwest, United',162,155],['DEN','SFO','Frontier, Southwest, United',174,159],['DEN','DFW','American, Frontier, United',123,131],['DEN','IAH','Frontier, United',150,159],['DEN','HNL','United',443,403],
   ['LAX','SYD','American, Delta, Qantas, United',920,835],['LAX','MEL','Delta, Qantas, United',965,885],['LAX','BNE','Delta, Qantas',885,800],['LAX','AKL','Air New Zealand, American, Delta',770,725],
   ['SFO','SYD','Qantas, United',880,810],['DFW','SYD','Qantas',1030,925],['IAH','SYD','United',1055,940],['HNL','SYD','Alaska, Qantas',650,605],
-  ['DEN','LHR','British Airways, United',549,600],['DEN','FRA','Lufthansa, United',570,625],['DEN','NRT','United',735,635],['SCL','SYD','LATAM, Qantas',770,770]];
+  ['DEN','LHR','British Airways, United',549,600],['DEN','FRA','Lufthansa, United',570,625],['DEN','NRT','United',735,635],['SCL','SYD','LATAM, Qantas',900,770]];
 const trip={on:false,sel:null,dir:'out'};
 const apPt=k=>({lat:AP[k][1],lon:AP[k][2]});
 const dirSeg=dir=>dir==='home'?SEG.map(s=>[s[1],s[0],s[2],s[4]??null]):SEG.map(s=>[s[0],s[1],s[2],s[3]]); // legs [from,to,airlines,min]
