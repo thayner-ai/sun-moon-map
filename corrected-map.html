@@ -60,6 +60,8 @@ td.n{white-space:nowrap}
 .fixes .panel p{margin:6px 0 0;font-size:15px}
 .fixes b{color:var(--acc)}
 .note{font-size:13px;color:var(--mute)}
+.tally{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.tally div{background:var(--chip);border-radius:10px;padding:8px 10px;font-size:13px}.tally b{display:block;font-size:15px}
+.up{background:color-mix(in srgb,var(--sun) 18%,transparent);color:light-dark(#8a5a00,#ffd27a)}
 a{color:var(--acc)}
 @media(max-width:600px){table{font-size:13px}th,td{padding:5px 3px}}
 </style>
@@ -69,7 +71,7 @@ a{color:var(--acc)}
 <div class="band">
   <nav class="nav"><a class="back" href="index.html">← Back to the map</a><a class="back" href="evidence.html">Evidence page →</a></nav>
   <h1>The flat map, corrected by the globe</h1>
-  <p class="lede">Same 2D disk the flat model draws. Here the daylight, distances and routes are worked out on a sphere, then laid flat. Everywhere the flat model misses a real observation, this map shows the shape that actually matches.</p>
+  <p class="lede">Same 2D disk the flat model draws. Here the daylight, distances and routes are worked out on a sphere, then laid flat. Everywhere the flat model misses a real observation, this map shows the shape that actually matches. Layers add the Aug 2, 2027 eclipse (live on that day), a compass check, east–west stretch lines, and a ruler that gives the true distance between any two taps.</p>
 
   <div class="grid">
     <div>
@@ -91,6 +93,7 @@ a{color:var(--acc)}
           <button class="btn" data-preset="2025-12-21">Dec solstice</button>
           <button class="btn" data-preset="2026-03-20">Equinox</button>
           <button class="btn" data-preset="2025-06-21">Jun solstice</button>
+          <button class="btn" data-preset="2027-08-02" data-min="606">Eclipse Aug 2, 2027</button>
           <button class="btn" id="now">Now</button>
         </div>
         <div class="ctl">
@@ -102,6 +105,10 @@ a{color:var(--acc)}
           <label><input type="checkbox" id="lFlights" checked>Flights</label>
           <label><input type="checkbox" id="lRings">True 1,000-mi rings</label>
           <label><input type="checkbox" id="lEdge" checked>Flat spotlight edge</label>
+          <label><input type="checkbox" id="lEcl" checked>2027 eclipse path</label>
+          <label><input type="checkbox" id="lStretch">East–west stretch</label>
+          <label><input type="checkbox" id="lMag">Compass check</label>
+          <label><input type="checkbox" id="lRuler">📏 Ruler (tap 2 points)</label>
         </div>
         <div class="legend" id="legend"></div>
         <div class="readout" id="readout">Tap the map to compare both models at any spot.</div>
@@ -110,6 +117,7 @@ a{color:var(--acc)}
 
     <aside class="side panel" id="side">
       <h2>Proof checklist for <span id="dlabel"></span></h2>
+      <div class="tally" id="tally"></div>
       <p class="why" id="measNote"></p>
       <div id="proofs"></div>
     </aside>
@@ -138,6 +146,20 @@ const AP={SYD:[-33.9461,151.1772],SCL:[-33.393,-70.7858],JNB:[-26.1392,28.246],P
 const FL=[['SYD','SCL',770],['JNB','PER',580],['AKL','EZE',720],['JNB','SYD',715],['LHR','PER',1005]];
 const MEAS={ '2025-12-21':{day:{Sydney:865,'Buenos Aires':869,'Cape Town':865,'New York':555,Tokyo:584},sta:{McMurdo:[1440,'24 h (station log)'],Vostok:[1375,'≥ 22.9 h sunshine'],'South Pole':[1440,'24 h (NOAA)']}},
   '2025-06-21':{day:{Tokyo:875},sta:{}} };
+// Compass: monthly mean declination D and dip I, December 2023 (BGS monthly bulletins, provisional), and the World Magnetic Model
+// (WMM2020, which is fitted to satellite and observatory data on a globe) at the same place and date
+const MAG=[['Hartland, UK',50.995,-4.484,-0.700,66.010,-0.65,65.89,'https://eap.bgs.ac.uk/data_service/data/bulletins/had/2023/had_dec23.pdf'],
+  ['Prudhoe Bay, Alaska (Jim Carrigan Obs.)',70.356,-148.799,14.907,80.777,15.09,80.72,'https://geomag2.bgs.ac.uk/data_service/data/bulletins/jco/2023/jco_dec23.pdf'],
+  ['King Edward Point, South Georgia',-54.282,-36.493,-6.900,-56.263,-6.77,-56.34,'https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf']];
+// 2027 eclipse (data/eclipse-2027-08-02.json, same file the map page uses)
+let ECL=null,eclBusy=false;const ECL_T0=Date.UTC(2027,7,2);
+function eclLoad(){if(ECL||eclBusy)return;eclBusy=true;fetch('data/eclipse-2027-08-02.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{ECL=j;draw();proofs()}).catch(()=>{eclBusy=false})}
+const lerpLon=(a,b,t)=>{const d=((b-a+540)%360)-180;return ((a+d*t+540)%360)-180};
+function eclFrame(ms){const F=ECL.frames,m=(ms-ECL_T0)/6e4;if(m<F[0].m||m>F[F.length-1].m)return null;let i=0;while(i<F.length-1&&F[i+1].m<=m)i++;
+  const a=F[i],b=F[Math.min(i+1,F.length-1)],t=b.m>a.m?(m-a.m)/(b.m-a.m):0;let u=null;
+  if(a.u&&b.u&&a.u.length===b.u.length)u=a.u.map((p,k)=>[p[0]+(b.u[k][0]-p[0])*t,lerpLon(p[1],b.u[k][1],t)]);else u=t<.5?a.u:b.u;
+  return {u,near:t<.5?a:b}}
+const fmtS=s=>`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`;
 
 // ---- astronomy
 function sun(ms){const d=ms/864e5-10957.5,g=(357.529+.98560028*d)*D,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*D,e=(23.439-3.6e-7*d)*D;
@@ -213,6 +235,10 @@ function draw(){
   const dot=(n,la,lo,col)=>{const lit=glo?litG(la,lo,s):litF(la,lo,s);const [x,y]=toPx(la,lo);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle=lit?'#ffd34d':'#1d2945';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=col;ctx.stroke();x>W-90?label(n,x-8,y+4,null,'right'):label(n,x+8,y+4)};
   if($('lCities').checked)for(const c of CITY)dot(...c,'#fff');
   if($('lStations').checked){for(const c of STA){if(c[0]==='South Pole'&&st.layout==='N'){if(glo)continue;}dot(...c,'#ff8a80')}}
+  if($('lStretch').checked)drawStretch();
+  if($('lEcl').checked){eclLoad();if(ECL)drawEcl()}
+  if($('lMag').checked)for(const [n,la,lo,Dm] of MAG){const [x,y]=toPx(la,lo);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle='#7aa7ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();label(`${n.split(',')[0]} D ${Dm>0?'+':''}${Dm.toFixed(1)}°`,x+8,y-8,'#cfe0ff')}
+  if(st.ruler.length)drawRuler();
   // sun
   {const [x,y]=toPx(s.dec,s.lon);ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle='#f2a516';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff3c4';ctx.stroke()}
   if(st.tap){const [x,y]=toPx(...st.tap);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.moveTo(x,y-7);ctx.lineTo(x,y+7);ctx.stroke()}
@@ -220,38 +246,97 @@ function draw(){
     :`<span><i style="border-color:#fff"></i>Straight-line route (flat model)</span><span><i style="border-color:#ffd678;border-top-style:dashed"></i>Spotlight edge, 8,852 mi</span><span>● yellow dot = lit in the flat model</span>`;
 }
 
+// ---- 2027 eclipse layer: path band, center line, partial outlines, cities, and the live shadow on Aug 2, 2027
+function fillLL(pts,col){const P=pts.map(p=>toPx(p[0],p[1]));for(let i=1;i<P.length;i++)if(Math.abs(P[i][0]-P[i-1][0])>W/2)return;ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+function drawEcl(){const brk=st.layout==='E',d=ECL;ctx.save();ctx.lineJoin='round';
+  ctx.setLineDash([5,4]);for(const [k,a] of [['any',.55],['p50',.75],['p90',.95]]){ctx.strokeStyle=`rgba(214,160,255,${a})`;ctx.lineWidth=1.3;for(const l of d.zones[k]){path(l,brk);ctx.stroke()}}ctx.setLineDash([]);
+  const N=d.north.filter(Boolean),Sx=d.south.filter(Boolean);fillLL(N.concat(Sx.slice().reverse()),'rgba(5,5,15,.45)');
+  ctx.strokeStyle='rgba(5,5,15,.9)';ctx.lineWidth=1.2;path(N,brk);ctx.stroke();path(Sx,brk);ctx.stroke();
+  ctx.strokeStyle='#111';ctx.lineWidth=2.4;path(d.center.map(q=>[q[1],q[2]]),brk);ctx.stroke();
+  const boxes=[];
+  if(new Date(st.day).toISOString().slice(0,10)==='2027-08-02'){const f=eclFrame(nowMs());
+    if(f){ctx.setLineDash([2,3]);ctx.strokeStyle='rgba(255,120,170,.95)';ctx.lineWidth=1.8;for(const k of ['any','p50','p90'])for(const l of f.near[k]){path(l,brk);ctx.stroke()}ctx.setLineDash([]);
+      if(f.u){fillLL(f.u,'rgba(0,0,0,.9)');ctx.strokeStyle='#f2a516';ctx.lineWidth=1.6;path(f.u.concat([f.u[0]]),brk);ctx.stroke();
+        const c=f.u.reduce((a,p)=>[a[0]+p[0]/f.u.length,a[1]+p[1]/f.u.length],[0,0]),[x,y]=toPx(c[0],c[1]);label('Totality now',x+12,y-14,'#ffe7a8');boxes.push([x+10,y-24,x+100,y-4])}}}
+  ctx.font='600 12px system-ui,sans-serif';
+  for(const c of d.cities.slice().sort((a,b)=>b.dur-a.dur)){const [x,y]=toPx(c.la,c.lo);ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=1.5;ctx.stroke();
+    const t=`${c.n.split(',')[0]} ${fmtS(c.dur)}`,w=ctx.measureText(t).width,b=[x+7,y-9,x+9+w,y+9];if(boxes.some(q=>!(b[2]<q[0]||b[0]>q[2]||b[3]<q[1]||b[1]>q[3])))continue;boxes.push(b);label(t,x+8,y+4)}
+  ctx.restore()}
+// ---- east–west stretch: where the layout draws a circle of latitude r times longer than it is (flat circle ÷ true circle)
+function ewRatio(la){if(st.layout==='E')return 1/Math.cos(la*D);const p=st.layout==='N'?la:-la;return (90-p)*MI/(RE*Math.cos(p*D))}
+function drawStretch(){const lats=[];for(const r of [1.5,2,3,5]){if(st.layout==='E'){const la=Math.acos(1/r)/D;lats.push([la,r],[-la,r]);continue}
+    let lo=-89.9,hi=89.9;const sgn=st.layout==='N'?1:-1;for(let k=0;k<50;k++){const m=(lo+hi)/2;(ewRatio(sgn*m)>r)?lo=m:hi=m}lats.push([sgn*(lo+hi)/2,r])}
+  ctx.save();ctx.setLineDash([8,4]);ctx.strokeStyle='rgba(255,170,90,.95)';ctx.lineWidth=1.6;
+  for(const [la,r] of lats){ctx.strokeStyle='rgba(255,170,90,.95)';ctx.lineWidth=1.6;const pts=[];for(let lo=-180;lo<=180;lo+=2)pts.push([la,lo]);path(pts,st.layout==='E');ctx.stroke();const [x,y]=toPx(la,st.layout==='E'?-150:-45);label(`E–W ×${r}`,x+4,y-4,'#ffd2a3')}
+  ctx.restore()}
+// ---- ruler: true (globe) distance between two taps vs the straight line on this layout
+st.ruler=[];
+function straightPts(a,b,n=80){const pr=P[st.layout],A=pr.f(...a),B=pr.f(...b),o=[];for(let k=0;k<=n;k++){const t=k/n;o.push(pr.i(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t))}return o}
+function layoutMi(a,b){const pr=P[st.layout],A=pr.f(...a),B=pr.f(...b);return Math.hypot(A[0]-B[0],A[1]-B[1])*180*MI}
+function drawRuler(){const brk=st.layout==='E',[a,b]=st.ruler;ctx.save();
+  if(b){ctx.setLineDash([5,5]);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1.6;path(straightPts(a,b),brk);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='#ff9f43';ctx.lineWidth=3;path(gcPts(a,b),brk);ctx.stroke()}
+  for(const p of st.ruler){const [x,y]=toPx(...p);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle='#ff9f43';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
+  ctx.restore()}
+function rulerText(){const [a,b]=st.ruler;if(!b)return 'Ruler: tap a second point.';const g=gcD(...a,...b),f=layoutMi(a,b),fd=flatD(...a,...b);
+  return `True distance ${Math.round(g).toLocaleString()} mi (orange, the route a plane or ship can measure) · straight line on this map ${Math.round(f).toLocaleString()} mi (${(f/g).toFixed(2)}×)`+(st.layout==='N'?'':` · flat model ${Math.round(fd).toLocaleString()} mi`)}
+
 // ---- proofs
 const fmt=m=>{m=Math.round(m);return `${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')} m`};
 function dayLen(la,lo,test){const t0=st.day-lo/15*36e5;let c=0;for(let k=0;k<1440;k+=2)if(test(la,lo,sun(t0+k*6e4)))c+=2;return c}
-function verdict(v,meas,tol,atLeast){if(meas==null)return '';const ok=atLeast?v>=meas-tol:Math.abs(v-meas)<=tol;return `<span class="chip ${ok?'ok':'bad'}">${ok?'Match':'Miss'}</span>`}
-function proofs(){
+function verdict(v,meas,tol,atLeast,col){if(meas==null)return '';const ok=atLeast?v>=meas-tol:Math.abs(v-meas)<=tol;return ck(col,ok?'ok':'bad')}
+let TL;
+const ck=(col,v,txt)=>{if(TL&&v!=='up')TL[col][v]=(TL[col][v]||0)+1;const c=v==='ok'?'ok':v==='bad'?'bad':v==='up'?'up':'na';return `<span class="chip ${c}">${txt||(v==='ok'?'Match':v==='bad'?'Miss':v==='up'?'Upcoming':'No prediction')}</span>`};
+function proofs(){TL={f:{},c:{}};
   const key=new Date(st.day).toISOString().slice(0,10),M=MEAS[key];$('dlabel').textContent=new Date(st.day).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   $('measNote').textContent=M?'Measured values exist for this date, so each model is scored against them.':'No measurements stored for this date: the two models are compared side by side. Pick Dec solstice (2025) or Jun solstice (2025) to see scoring.';
   let h='';
   // 1 Antarctica
   let rows='';for(const [n,la,lo] of STA){const f=n==='South Pole'?null:dayLen(la,lo,litF),g=dayLen(la,lo,litG),ms=M&&M.sta[n];
-    rows+=`<tr><td>${n}</td><td class="n">${f==null?'no single point':fmt(f)} ${f==null?'':verdict(f,ms&&ms[0],10,true)}</td><td class="n">${fmt(g)} ${verdict(g,ms&&ms[0],10,true)}</td><td>${ms?ms[1]:'—'}</td></tr>`}
+    rows+=`<tr><td>${n}</td><td class="n">${f==null?'no single point':fmt(f)} ${f==null?(ms?ck('f','na'):''):verdict(f,ms&&ms[0],10,true,'f')}</td><td class="n">${fmt(g)} ${verdict(g,ms&&ms[0],10,true,'c')}</td><td>${ms?ms[1]:'—'}</td></tr>`}
   let together=0;{const t0=st.day;for(let k=0;k<1440;k+=2){const s=sun(t0+k*6e4);if(STA.slice(0,3).every(([n,la,lo])=>litF(la,lo,s)))together+=2}}
   h+=`<div class="proof"><div class="ph"><h3>1 · 24-hour sun across Antarctica</h3></div><p class="why">A spotlight over a flat disk can only light one side of the outer ring. On the corrected map the lit area wraps the whole rim in December, so stations on opposite sides stay lit at once.</p>
    <div class="scroll"><table><tr><th>Station</th><th>Flat</th><th>Corrected</th><th>Measured</th></tr>${rows}</table></div>
    <p class="note">Flat model: McMurdo, Vostok and Rothera all lit together for ${fmt(together)} of this day.</p></div>`;
   // 2 day length
-  rows='';for(const [n,la,lo] of CITY.slice(0,5)){const f=dayLen(la,lo,litF),g=dayLen(la,lo,litG),ms=M&&M.day[n];rows+=`<tr><td>${n}</td><td class="n">${fmt(f)} ${verdict(f,ms,10)}</td><td class="n">${fmt(g)} ${verdict(g,ms,10)}</td><td class="n">${ms?fmt(ms):'—'}</td></tr>`}
+  rows='';for(const [n,la,lo] of CITY.slice(0,5)){const f=dayLen(la,lo,litF),g=dayLen(la,lo,litG),ms=M&&M.day[n];rows+=`<tr><td>${n}</td><td class="n">${fmt(f)} ${verdict(f,ms,10,false,'f')}</td><td class="n">${fmt(g)} ${verdict(g,ms,10,false,'c')}</td><td class="n">${ms?fmt(ms):'—'}</td></tr>`}
   h+=`<div class="proof"><h3>2 · Day length flips between hemispheres</h3><p class="why">On the flat disk the southern cities sit far out on the rim, so they get short days all year. Lighting computed on a sphere gives the south long days in December and the north long days in June.</p>
    <div class="scroll"><table><tr><th>City</th><th>Flat</th><th>Corrected</th><th>Measured</th></tr>${rows}</table></div></div>`;
   // 3 flights
-  rows='';for(const [a,b,m] of FL){const fd=flatD(...AP[a],...AP[b]),gd=gcD(...AP[a],...AP[b]),hrs=m/60,fs=fd/hrs,gs=gd/hrs,ok=s=>`<span class="chip ${s>=400&&s<=650?'ok':'bad'}">${s>=400&&s<=650?'Match':'Miss'}</span>`;
-    rows+=`<tr><td class="n">${a}–${b}</td><td class="n">${Math.round(fd).toLocaleString()} mi · ${Math.round(fs)} mph ${ok(fs)}</td><td class="n">${Math.round(gd).toLocaleString()} mi · ${Math.round(gs)} mph ${ok(gs)}</td><td class="n">${Math.floor(m/60)} h ${m%60} m</td></tr>`}
+  rows='';for(const [a,b,m] of FL){const fd=flatD(...AP[a],...AP[b]),gd=gcD(...AP[a],...AP[b]),hrs=m/60,fs=fd/hrs,gs=gd/hrs,ok=(s,col)=>ck(col,s>=400&&s<=650?'ok':'bad');
+    rows+=`<tr><td class="n">${a}–${b}</td><td class="n">${Math.round(fd).toLocaleString()} mi · ${Math.round(fs)} mph ${ok(fs,'f')}</td><td class="n">${Math.round(gd).toLocaleString()} mi · ${Math.round(gs)} mph ${ok(gs,'c')}</td><td class="n">${Math.floor(m/60)} h ${m%60} m</td></tr>`}
   h+=`<div class="proof"><h3>3 · Southern flights</h3><p class="why">Straight lines across the disk make southern routes about twice as long, so jets would need 1,000+ mph. The corrected routes bend on the flat map (orange), and their true lengths give normal airliner speeds (400 to 650 mph).</p>
    <div class="scroll"><table><tr><th>Route</th><th>Flat</th><th>Corrected</th><th>Fastest schedule</th></tr>${rows}</table></div></div>`;
-  // 4 static
-  h+=`<div class="proof"><h3>4 · Other checks</h3><div class="scroll"><table><tr><th>Check</th><th>Flat</th><th>Corrected</th></tr>
-   <tr><td>South Pole is one place (one sunrise a year)</td><td><span class="chip na">No answer: it is the rim</span></td><td><span class="chip ok">Match</span> rim drawn as one point</td></tr>
-   <tr><td>Two pole stars (Polaris north, σ Octantis south)</td><td><span class="chip na">One center only</span></td><td><span class="chip ok">Each hemisphere has its own sky pole</span></td></tr>
-   <tr><td>Sun's size at sunset (Ostia, measured 1,970″)</td><td><span class="chip bad">Miss</span> 1,077″</td><td><span class="chip ok">Match</span> 1,948″</td></tr>
-   <tr><td>Moon upside down in the south</td><td><span class="chip na">No prediction</span></td><td><span class="chip ok">Match</span> turned 179.6°</td></tr>
-   <tr><td>Noon Sun angle, Spain (Mar 21, 2018)</td><td><span class="chip ok">Match</span> after fitting height</td><td><span class="chip ok">Match</span></td></tr></table></div>
-   <p class="note">From the app's <a href="evidence.html">Evidence page</a>; numbers there are sourced.</p></div>`;
+  // 4 eclipse 2027 (upcoming)
+  if(ECL){rows='';for(const c of ECL.cities)rows+=`<tr><td>${c.n.split(',')[0]}</td><td><span class="chip na">No shadow</span></td><td class="n">${fmtS(c.dur)}</td><td class="n">${fmtS(c.posted)} ${ck('c','up')}</td></tr>`;
+    h+=`<div class="proof"><h3>4 · Total solar eclipse, Aug 2, 2027 (upcoming)</h3><p class="why">The black band is where the Moon will fully cover the Sun; outside it, the purple dashes mark 90%, 50% and the edge of any partial eclipse. On Aug 2, 2027 the shadow moves with the clock. Scored after the eclipse against timed observations (±10 s).</p>
+     <div class="scroll"><table><tr><th>City</th><th>Flat</th><th>Corrected (computed)</th><th>Posted prediction</th></tr>${rows}</table></div>
+     <p class="note">Computed with Astronomy Engine; NASA gives greatest eclipse 25°30′N 33°11′E at 10:06:37 UT, 6m 22.6s, path 257.7 km wide. "Posted" = the Dec 2026 @todayyearsold list (a prediction, not a measurement). Not counted in the tally yet.</p></div>`}
+  else h+=`<div class="proof"><h3>4 · Total solar eclipse, Aug 2, 2027 (upcoming)</h3><p class="why">Loading the eclipse data…</p></div>`;
+  // 5 compass
+  rows='';for(const [n,la,lo,Dm,Im,Dw,Iw,u] of MAG){const okD=Math.abs(Dw-Dm)<=1,okI=Math.abs(Iw-Im)<=1;
+    rows+=`<tr><td><a href="${u}" target="_blank" rel="noopener">${n}</a></td><td>${ck('f','na','No field')}</td><td class="n">D ${Dw.toFixed(2)}°, dip ${Iw.toFixed(2)}° ${ck('c',okD&&okI?'ok':'bad')}</td><td class="n">D ${Dm.toFixed(2)}°, dip ${Im.toFixed(2)}°</td></tr>`}
+  h+=`<div class="proof"><h3>5 · Compass: declination and dip (Dec 2023)</h3><p class="why">A compass needle points a measured angle away from true north (declination D) and tilts down in the north and up in the south (dip). Tolerance ±1° on both.</p>
+   <div class="scroll"><table><tr><th>Observatory</th><th>Flat</th><th>Corrected (WMM2020)</th><th>Measured</th></tr>${rows}</table></div>
+   <p class="note">Measured: BGS monthly bulletins, December 2023 monthly means (provisional). Corrected: the World Magnetic Model, a field fitted to satellite and observatory data on a globe, so this checks consistency rather than an independent prediction. The flat model as built has no magnetic field. The dip flips sign between hemispheres (+66° at Hartland, −56° at South Georgia).</p></div>`;
+  // 6 equator length
+  {const fl=2*Math.PI*90*MI,co=2*Math.PI*RE,me=24901;
+  h+=`<div class="proof"><h3>6 · Length of the equator</h3><p class="why">On the north-centered disk the equator is a circle 90° × 69.09 mi from the center. Tolerance ±1%.</p>
+   <div class="scroll"><table><tr><th>Flat</th><th>Corrected</th><th>Measured</th></tr><tr><td class="n">2π × 6,218 = ${Math.round(fl).toLocaleString()} mi ${ck('f',Math.abs(fl-me)/me<=.01?'ok':'bad')}</td><td class="n">2π × 3,958.8 = ${Math.round(co).toLocaleString()} mi ${ck('c',Math.abs(co-me)/me<=.01?'ok':'bad')}</td><td class="n"><a href="https://en.wikipedia.org/wiki/Equator" target="_blank" rel="noopener">24,901 mi</a></td></tr></table></div>
+   <p class="note">The disk is ${(fl/me).toFixed(2)}× too long around the equator; at Sydney's latitude it is 2.6× too wide east–west. Turn on East–west stretch to see the ratio across the map. The measured value is the geodetic standard (40,075 km).</p></div>`}
+  // 7 every other Evidence test (verdicts from the Evidence page, same tolerances)
+  const E=[['Sunrise and sunset times, 5 cities (Dec 21, 2025)','bad','Miss ×5','ok','Match ×5'],
+   ['Polaris height = latitude','na','No star heights',null,'Not measured'],
+   ['Total lunar eclipse seen from Utah and Vietnam (Mar 3, 2026)','na','No eclipse shadow','ok','Match'],
+   ['Moon looks upside down in the south','na','No Moon orientation','ok','Match (turned 179.6°)'],
+   ['Noon Sun angle, Spain (Mar 21, 2018)','ok','Match (after fitting a Sun height)','ok','Match'],
+   ['Southern pole star (σ Octantis) height','na','No star heights',null,'Not measured'],
+   ["Sun's size at sunset (Ostia, 1,970″)",'bad','Miss (1,077″)','ok','Match (1,948″)']];
+  rows='';for(const [t,f,ft,c,ct] of E)rows+=`<tr><td>${t}</td><td>${ck('f',f,ft)}</td><td>${c?ck('c',c,ct):`<span class="chip na">${ct}</span>`}</td></tr>`;
+  h+=`<div class="proof"><h3>7 · The rest of the Evidence page</h3><div class="scroll"><table><tr><th>Check</th><th>Flat</th><th>Corrected</th></tr>${rows}</table></div>
+   <p class="note">Numbers, tolerances and sources are on the <a href="evidence.html">Evidence page</a>. The corrected map uses the globe's rules, so it takes the globe's verdicts.</p></div>`;
+  const tf=TL.f,tc=TL.c,n=o=>o||0;
+  $('tally').innerHTML=`<div><b>Corrected map</b>${n(tc.ok)} match · ${n(tc.bad)} miss</div><div><b>Flat model</b>${n(tf.ok)} match · ${n(tf.bad)} miss · ${n(tf.na)} no prediction</div>`;
   $('proofs').innerHTML=h}
 
 // ---- fixes cards
@@ -268,17 +353,18 @@ const seg=(id,k)=>$(id).addEventListener('click',e=>{const b=e.target.closest('b
 seg('model','model');seg('layout','layout');
 const setDay=v=>{const [y,mo,d]=v.split('-').map(Number);st.day=Date.UTC(y,mo-1,d);$('date').value=v;draw();proofs()};
 $('date').addEventListener('change',e=>e.target.value&&setDay(e.target.value));
-document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>setDay(b.dataset.preset)));
+document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.min){st.min=+b.dataset.min;$('t').value=st.min;clock();$('lEcl').checked=true}setDay(b.dataset.preset)}));
 const clock=()=>{const m=st.min;$('clock').textContent=`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')} UTC`};
 $('t').addEventListener('input',e=>{st.min=+e.target.value;clock();draw();tapInfo()});
 $('now').addEventListener('click',()=>{const n=new Date();st.min=n.getUTCHours()*60+n.getUTCMinutes();$('t').value=st.min;clock();setDay(n.toISOString().slice(0,10))});
-['lStations','lCities','lFlights','lRings','lEdge'].forEach(id=>$(id).addEventListener('change',draw));
+['lStations','lCities','lFlights','lRings','lEdge','lEcl','lStretch','lMag'].forEach(id=>$(id).addEventListener('change',draw));
+$('lRuler').addEventListener('change',e=>{st.ruler=[];$('readout').textContent=e.target.checked?'Ruler: tap the first point.':'Tap the map to compare both models at any spot.';draw()});
 let timer=null;$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';return}$('play').textContent='❚❚';timer=setInterval(()=>{st.min=(st.min+8)%1440;$('t').value=st.min;clock();draw();tapInfo()},90)});
 function tapInfo(){if(!st.tap)return;const [la,lo]=st.tap,s=sun(nowMs()),a=alt(la,lo,s),fd=flatD(la,lo,s.dec,s.lon);
   $('readout').textContent=`${Math.abs(la).toFixed(1)}°${la<0?'S':'N'} ${Math.abs(lo).toFixed(1)}°${lo<0?'W':'E'} · Corrected: Sun ${a>-.833?'up, '+a.toFixed(1)+'° high':'down ('+a.toFixed(1)+'°)'} · Flat: ${fd<=REACH?'lit':'dark'} (${Math.round(fd).toLocaleString()} mi from the Sun's spot)`}
-cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-W/2)/S,y=(e.clientY-r.top-H/2)/S,ll=P[st.layout].i(x,y);if(!ll)return;st.tap=ll;draw();tapInfo()});
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-W/2)/S,y=(e.clientY-r.top-H/2)/S,ll=P[st.layout].i(x,y);if(!ll)return;if($('lRuler').checked){st.ruler=st.ruler.length>=2?[ll]:st.ruler.concat([ll]);draw();$('readout').textContent=rulerText();return}st.tap=ll;draw();tapInfo()});
 const ro=new ResizeObserver(()=>draw());ro.observe(fig);
-clock();proofs();draw();
+clock();proofs();draw();eclLoad();
 }
 </script>
 </body>

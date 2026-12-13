@@ -72,7 +72,7 @@ table.ft th{color:var(--mute);font-weight:600}
 <main>
 <a class="back" href="index.html">← Back to the map</a> <a class="back" href="corrected-map.html">Globe-corrected flat map →</a>
 <h1>Evidence: Flat model vs Globe, scored against observations</h1>
-<p class="sub">Ten checks anyone can look up. Each one shows what the app's Flat-Earth model predicts, what the Globe model predicts, and what was actually measured, with numbers and sources. Both models are scored the same way against the same data.</p>
+<p class="sub">Eleven scored checks anyone can look up, plus one upcoming: the Aug 2, 2027 total solar eclipse. Each one shows what the app's Flat-Earth model predicts, what the Globe model predicts, and what was actually measured, with numbers and sources. Both models are scored the same way against the same data.</p>
 
 <section class="card" aria-labelledby="tallyH">
   <h2 id="tallyH">Tally</h2>
@@ -134,6 +134,11 @@ const S={
   njun:['National Astronomical Observatory of Japan (NAOJ), Tokyo, June 2025','https://eco.mtk.nao.ac.jp/koyomi/dni/2025/s1306.html.en'],
   sky:['SKYbrary, Boeing 787-9 performance (cruise 490 kt TAS, Mach 0.85)','https://skybrary.aero/aircraft/b789'],
   jet:['NOAA JetStream, "The Jet Stream" (winds can exceed 275 mph)','https://www.noaa.gov/jetstream/global/jet-stream'],
+  nasa27:['NASA/GSFC eclipse predictions by Fred Espenak, "Total Solar Eclipse of 2027 Aug 02" (EclipseWise)','https://eclipsewise.com/solar/SEprime/2001-2100/SE2027Aug02Tprime.html'],
+  bgsHAD:['BGS, Hartland Observatory monthly magnetic bulletin, December 2023 (provisional)','https://eap.bgs.ac.uk/data_service/data/bulletins/had/2023/had_dec23.pdf'],
+  bgsJCO:['BGS, Jim Carrigan Observatory (Prudhoe Bay) monthly magnetic bulletin, December 2023 (provisional)','https://geomag2.bgs.ac.uk/data_service/data/bulletins/jco/2023/jco_dec23.pdf'],
+  bgsKEP:['BGS, King Edward Point Observatory monthly magnetic bulletin, December 2023 (provisional)','https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf'],
+  wmm:['NOAA NCEI / BGS, World Magnetic Model, "State of the Geomagnetic Field," December 2023','https://www.ncei.noaa.gov/sites/default/files/2023-12/WMM_Annual_Report_2023.pdf'],
   nasaLE:['NASA, "March 2026 Total Lunar Eclipse: Your Questions Answered," Jan 29, 2026','https://science.nasa.gov/moon/eclipses/march-2026-total-lunar-eclipse-your-questions-answered/'],
   spaceLE:['Space.com, "The total lunar eclipse 2026 dazzles in incredible photos from around the world," Mar 4, 2026','https://www.space.com/stargazing/lunar-eclipses/the-total-lunar-eclipse-2026-dazzles-in-incredible-photos-from-around-the-world'],
   tps:['The Planetary Society, "Can the Moon be upside down?" Kate Howells, Sep 25, 2020','https://www.planetary.org/articles/can-the-moon-be-upside-down'],
@@ -284,6 +289,37 @@ const TESTS=[
   mv:'Directly measured: the sunset\'s duration, from video. Derived from it (same rate method): vertical diameter <b>1,865.2 ± 1.0″</b> (paper\'s ephemeris value 1,894″).',st:SRC_OBS,src:['sig']},
  ],
  extra:'Measured ÷ globe: 1.011 (Feb 2011) and 0.984 (Aug 2009). Measured ÷ flat: 1,970 ÷ 1,077 = 1.83 and 1,865.2 ÷ 757 = 2.46. Note: the measured diameters are derived with a spherical-sky sinking rate and an ephemeris azimuth, so they are not fully independent of the globe model; the raw sunset duration is the direct measurement.'},
+{n:11,pending:true,title:'Total solar eclipse of Aug 2, 2027: path and duration (upcoming)',
+ obs:'The Moon\'s shadow is predicted to cross the Atlantic, the Strait of Gibraltar, North Africa, Arabia and the Indian Ocean. People inside the path will be able to time totality; people outside it will see only a partial eclipse.',
+ tol:'Set now, before the eclipse: totality duration within ±10 seconds of timed observations at each site, and totality seen only between the predicted path edges. Same rule for both models.',
+ note:'Upcoming: not scored and left out of the tally until timed observations are published after Aug 2, 2027. The city times in the Dec 2026 @todayyearsold Instagram post are predictions too, not measurements; they agree with the globe numbers here to within 10 seconds.',
+ items:[
+ {h:'Luxor, Egypt (25.69° N, 32.64° E)',f:'np',npr:'The app\'s Flat-Earth view has no shadow-casting Moon, so it predicts no eclipse path or duration.',
+  g:null,gv:'Totality <b>6m 25s</b>, starting <b>10:01:55 UT</b>; Sun <b>81.8°</b> high',gm:'Astronomy Engine local eclipse search at 25.687° N, 32.639° E\nNASA: greatest eclipse 25°30′ N 33°11′ E, 6m 22.6s',
+  mv:'',nm:'Not observed yet (Aug 2, 2027).',src:['nasa27']},
+ {h:'Benghazi, Libya (32.12° N, 20.07° E)',f:'np',npr:'No eclipse shadow in the model as built.',
+  g:null,gv:'Totality <b>6m 13s</b>, starting <b>09:27:41 UT</b>; Sun <b>67.8°</b> high',mv:'',nm:'Not observed yet (Aug 2, 2027).',src:[]},
+ {h:'Gibraltar (36.14° N, 5.35° W)',f:'np',npr:'No eclipse shadow in the model as built.',
+  g:null,gv:'Totality <b>4m 29s</b>, starting <b>08:45:25 UT</b>; Sun <b>38.4°</b> high',mv:'',nm:'Not observed yet (Aug 2, 2027).',src:[]},
+ {h:'Málaga, Spain (36.72° N, 4.42° W), near the north edge',f:'np',npr:'No eclipse shadow in the model as built.',
+  g:null,gv:'Totality <b>1m 50s</b>, starting <b>08:48:02 UT</b>; Sun <b>39.3°</b> high',mv:'',nm:'Not observed yet (Aug 2, 2027).',src:[]},
+ {h:'Path of totality',f:'np',npr:'No eclipse shadow in the model as built.',
+  g:null,gv:'Center line from <b>28.4° N, 43.1° W</b> (08:25 UT) to <b>11.2° S, 86.7° E</b> (11:48 UT); about <b>261 km</b> wide at greatest eclipse (NASA: 257.7 km)',gm:'Shadow axis (Sun → Moon) meets the WGS-84 Earth, every minute;\nedges where the Moon just covers the Sun, found by bisection',
+  mv:'',nm:'Not observed yet (Aug 2, 2027). The path and city times are drawn on every map in the app (🌑 Aug 2, 2027 total solar eclipse).',src:['nasa27']},
+ ]},
+{n:12,title:'Compass: declination and dip at three observatories (Dec 2023)',
+ obs:'A compass needle points a measured angle east or west of true north (declination, D) and tilts below level (dip, I): down in the north, up in the south. Magnetic observatories publish both as monthly means.',
+ tol:'Within ±1.0° on both D and I. Same rule for both models.',
+ note:'The globe numbers come from the World Magnetic Model (WMM2020), a field fitted to satellite and observatory data on a globe, so this is a consistency check rather than an independent prediction. The measured values are December 2023 monthly means marked provisional.',
+ items:[
+ {h:'Hartland, UK (50.99° N, 4.48° W)',f:'np',npr:'The app\'s Flat-Earth view has no magnetic field, so it gives no compass direction or dip.',
+  g:'ok',gv:'D <b>−0.65°</b>, dip <b>+65.89°</b>',gm:'WMM2020 at 50.995° N, 4.484° W, Dec 15, 2023',mv:'D <b>−0° 42.0′</b> (−0.70°), dip <b>+66° 00.6′</b> (+66.01°)',st:SRC_OBS,src:['bgsHAD']},
+ {h:'Prudhoe Bay, Alaska, Jim Carrigan Observatory (70.36° N, 148.80° W)',f:'np',npr:'No magnetic field in the model as built.',
+  g:'ok',gv:'D <b>+15.09°</b>, dip <b>+80.72°</b>',mv:'D <b>+14° 54.4′</b> (+14.91°), dip <b>+80° 46.6′</b> (+80.78°)',st:SRC_OBS,src:['bgsJCO']},
+ {h:'King Edward Point, South Georgia (54.28° S, 36.49° W)',f:'np',npr:'No magnetic field in the model as built.',
+  g:'ok',gv:'D <b>−6.77°</b>, dip <b>−56.34°</b> (needle tilts up)',mv:'D <b>−6° 54.0′</b> (−6.90°), dip <b>−56° 15.8′</b> (−56.26°)',st:SRC_OBS,src:['bgsKEP']},
+ ],
+ xsrc:['wmm']},
 ];
 
 // ---- render
@@ -302,9 +338,9 @@ function render(){
   const direct=document.getElementById('directOnly').checked;let T={f:{ok:0,bad:0,np:0,ns:0},g:{ok:0,bad:0,np:0,ns:0}},I={f:{ok:0,bad:0,np:0},g:{ok:0,bad:0,np:0}};
   const out=TESTS.map(t=>{const items=t.flights?flightItems(t):t.items;
     const vf=verdict(items,'f',direct),vg=verdict(items,'g',direct);
-    if(vf)T.f[vf]++;else T.f.ns++;if(vg)T.g[vg]++;else T.g.ns++;
-    const cf=counts(items,'f',direct),cg=counts(items,'g',direct);for(const k in cf){I.f[k]+=cf[k];I.g[k]+=cg[k]}
-    const vtag=(lab,v)=>`<span class="chip c-src" style="font-weight:600">${lab}</span>${v?vchip(v):chip('nm','Not scored')}`;
+    const cf=counts(items,'f',direct),cg=counts(items,'g',direct);
+    if(!t.pending){if(vf)T.f[vf]++;else T.f.ns++;if(vg)T.g[vg]++;else T.g.ns++;for(const k in cf){I.f[k]+=cf[k];I.g[k]+=cg[k]}} // upcoming tests stay out of the tally
+    const vtag=(lab,v)=>`<span class="chip c-src" style="font-weight:600">${lab}</span>${t.pending?chip('nm','Upcoming'):v?vchip(v):chip('nm','Not scored')}`;
     const itemHtml=items.map(i=>{
       const meas=i.mv?`<div class="v">${i.mv}</div><div style="margin-top:4px">${chip('src',i.st)}${direct&&i.st===SRC_TAB?' '+chip('np','Left out of tally'):''}</div>`:`<div class="v">${chip('nm','Not measured')}</div><div class="note" style="margin-top:4px">${i.nm||''}</div>`;
       const fcol=i.f==='np'?`<div class="v">${i.npr}</div>`:`<div class="v">${i.fv}</div>${i.fm?`<div class="math">${i.fm}</div>`:''}`;
@@ -318,12 +354,12 @@ function render(){
     const flightMath=t.flights?`<div class="math">${t.fmath}</div><div class="math">${t.gmath}</div>`:'';
     const allSrc=[...new Set([...items.flatMap(i=>i.src||[]),...(t.src||[]),...(t.xsrc||[])])];
     const cnt=(c)=>`${c.ok} match · ${c.bad} miss · ${c.np} no prediction`;
-    return `<details${t.n===1?' open':''}><summary><div class="t"><span class="n">${t.n}</span><h2>${t.title}</h2><span class="arr">›</span></div>
+    return `<details id="t${t.n}"${t.n===1||(location.hash==='#t'+t.n)?' open':''}><summary><div class="t"><span class="n">${t.n}</span><h2>${t.title}</h2><span class="arr">›</span></div>
       <div class="chips">${vtag('Flat',vf)}${vtag('Globe',vg)}</div></summary><div class="body">
       <p class="lbl">What's observed</p><p>${t.obs}</p>
       <p class="lbl">Tolerance (set before comparing)</p><div class="tol">${t.tol}</div>
       ${t.note?`<p class="note">${t.note}</p>`:''}
-      <p class="lbl">Items scored: Flat ${cnt(cf)}; Globe ${cnt(cg)}</p>
+      <p class="lbl">${t.pending?'Items scored: none yet (upcoming)':`Items scored: Flat ${cnt(cf)}; Globe ${cnt(cg)}`}</p>
       ${itemHtml}${flightMath}
       ${t.extra?`<p class="note">${t.extra}</p>`:''}
       <p class="lbl">Sources</p><ul class="srcs">${allSrc.map(k=>`<li>${srcLink(k)}</li>`).join('')}</ul>

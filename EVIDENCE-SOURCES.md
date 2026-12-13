@@ -79,3 +79,20 @@ Measured altitudes: Not measured.
 | Derived vertical diameter, Ostia, Aug 11, 2009 (video) | 1865.2 ± 1.0″ (ephemeris 1894″) | https://arxiv.org/pdf/1106.2201 (Sigismondi) |
 | Solar radius from SOHO/MDI | 960.12 ± 0.09″ | https://arxiv.org/abs/1203.4898v1 (Emilio, Kuhn, Bush & Scholl 2012) — abstract does not state "at 1 AU" explicitly; page assumes the standard 1 AU reference |
 Ostia coordinates used: 41.735 N, 12.282 E (reviewer: matches the paper). Model results with H = 3,295 mi: Feb 2011 globe 1948.4″, flat 1077″ (ratio 0.553); Aug 2009 globe 1894.9″, flat 757″ (ratio 0.399).
+
+## Test 11 — Total solar eclipse, Aug 2, 2027 (upcoming, not scored)
+| Number | Value | Source | Type |
+|---|---|---|---|
+| Greatest eclipse | 25°30.2′N 33°11.0′E, 10:06:37 UT1, 6m 22.6s, path 257.7 km | https://eclipsewise.com/solar/SEprime/2001-2100/SE2027Aug02Tprime.html (NASA/Espenak) | Prediction |
+| City totality times, path, partial outlines | data/eclipse-2027-08-02.json | tools/eclipse-2027.js (Astronomy Engine) | Computed |
+| Posted city times | Luxor 6m21s … Málaga 1m51s | @todayyearsold Instagram post, Dec 2026 | Prediction |
+Accessed 2026-12-12. Score after Aug 2, 2027 against timed observer reports (±10 s).
+
+## Test 12 — Compass declination and dip (Dec 2023 monthly means, provisional)
+| Observatory | D | I | Source |
+|---|---|---|---|
+| Hartland (50°59′42″N 4°29′02″W) | −0° 42.0′ | 66° 00.6′ | https://eap.bgs.ac.uk/data_service/data/bulletins/had/2023/had_dec23.pdf |
+| Jim Carrigan, Prudhoe Bay (70°21′22″N 148°47′56″W) | 14° 54.4′ | 80° 46.6′ | https://geomag2.bgs.ac.uk/data_service/data/bulletins/jco/2023/jco_dec23.pdf |
+| King Edward Point (54°16′55″S 36°29′35″W) | −6° 54.0′ | −56° 15.8′ | https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf |
+Globe values: WMM2020 (npm geomagnetism) at Dec 15, 2023. Accessed 2026-12-12.
+
