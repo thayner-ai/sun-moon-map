@@ -26,6 +26,7 @@ h3{font:700 16px/1.3 var(--f);margin:0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .fig{position:relative;width:100%;aspect-ratio:1;background:#08101f;border-radius:12px;overflow:hidden;touch-action:manipulation}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig #gl3{touch-action:none;cursor:grab}.fig .hint3{position:absolute;left:8px;bottom:6px;font-size:12px;color:#cfd8e6;pointer-events:none}
 .ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--chip)}
 .seg button{border:0;background:transparent;color:var(--ink);font:500 14px var(--f);padding:9px 12px;min-height:40px;cursor:pointer}
@@ -76,11 +77,15 @@ a{color:var(--acc)}
   <div class="grid">
     <div>
       <div class="panel">
-        <div class="fig" id="fig"><canvas id="cv" aria-label="Map"></canvas></div>
+        <div class="fig" id="fig"><canvas id="cv" aria-label="Map"></canvas><canvas id="gl3" hidden aria-label="3D terrain map: drag to turn, pinch or scroll to zoom"></canvas><span class="hint3" id="hint3" hidden>Drag to turn · pinch or scroll to zoom · heights exaggerated</span></div>
         <div class="ctl">
           <div class="seg" id="model" role="group" aria-label="Model">
             <button data-v="globe" aria-pressed="true">Globe-corrected</button>
             <button data-v="flat" aria-pressed="false">Flat model</button>
+          </div>
+          <div class="seg" id="dim" role="group" aria-label="2D or 3D">
+            <button data-v="2" aria-pressed="true">2D</button>
+            <button data-v="3" aria-pressed="false">3D terrain</button>
           </div>
           <div class="seg" id="layout" role="group" aria-label="Layout">
             <button data-v="N" aria-pressed="true">North disk</button>
@@ -96,6 +101,9 @@ a{color:var(--acc)}
           <button class="btn" data-preset="2027-08-02" data-min="606">Eclipse Aug 2, 2027</button>
           <button class="btn" id="now">Now</button>
         </div>
+        <div class="ctl" id="exRow" hidden>
+          <div class="time"><span class="clock">Height ×<span id="exV">100</span></span><input type="range" id="ex" min="1" max="300" step="1" value="100" aria-label="Height exaggeration"><button class="btn" id="v3reset">Reset view</button></div>
+        </div>
         <div class="ctl">
           <div class="time"><button class="btn" id="play" aria-label="Play">▶</button><input type="range" id="t" min="0" max="1439" step="1" value="720" aria-label="Time UTC"><span class="clock" id="clock"></span></div>
         </div>
@@ -108,6 +116,7 @@ a{color:var(--acc)}
           <label><input type="checkbox" id="lEcl" checked>2027 eclipse path</label>
           <label><input type="checkbox" id="lStretch">East–west stretch</label>
           <label><input type="checkbox" id="lMag">Compass check</label>
+          <label><input type="checkbox" id="lElev">Elevation checks</label>
           <label><input type="checkbox" id="lRuler">📏 Ruler (tap 2 points)</label>
         </div>
         <div class="legend" id="legend"></div>
@@ -152,6 +161,7 @@ const MAG=[['Hartland, UK',50.995,-4.484,-0.700,66.010,-0.65,65.89,'https://eap.
   ['Prudhoe Bay, Alaska (Jim Carrigan Obs.)',70.356,-148.799,14.907,80.777,15.09,80.72,'https://geomag2.bgs.ac.uk/data_service/data/bulletins/jco/2023/jco_dec23.pdf'],
   ['King Edward Point, South Georgia',-54.282,-36.493,-6.900,-56.263,-6.77,-56.34,'https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf']];
 // 2027 eclipse (data/eclipse-2027-08-02.json, same file the map page uses)
+const ELV={dun:[55.7064,-4.5275],burj:[25.1972,55.2744],fin:[42.41445,2.13354],gas:[44.99833,6.33083]};
 let ECL=null,eclBusy=false;const ECL_T0=Date.UTC(2027,7,2);
 function eclLoad(){if(ECL||eclBusy)return;eclBusy=true;fetch('data/eclipse-2027-08-02.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{ECL=j;draw();proofs()}).catch(()=>{eclBusy=false})}
 const lerpLon=(a,b,t)=>{const d=((b-a+540)%360)-180;return ((a+d*t+540)%360)-180};
@@ -239,11 +249,14 @@ function draw(){
   if($('lEcl').checked){eclLoad();if(ECL)drawEcl()}
   if($('lMag').checked)for(const [n,la,lo,Dm] of MAG){const [x,y]=toPx(la,lo);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle='#7aa7ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();label(`${n.split(',')[0]} D ${Dm>0?'+':''}${Dm.toFixed(1)}°`,x+8,y-8,'#cfe0ff')}
   if(st.ruler.length)drawRuler();
+  if($('lElev').checked){const brk=st.layout==='E';ctx.save();ctx.strokeStyle='#7df0c8';ctx.lineWidth=2.2;path(gcPts(ELV.fin,ELV.gas,40),brk);ctx.stroke();
+    for(const [n,la,lo] of [['Dunlop 482 ft: horizon dip',...ELV.dun],['Burj Khalifa: later sunset',...ELV.burj],['Finestrelles → Pic Gaspard 275 mi',...ELV.fin]]){const [x,y]=toPx(la,lo);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle='#7df0c8';ctx.fill();ctx.strokeStyle='#08101f';ctx.lineWidth=1.5;ctx.stroke();label(n,x+8,y+14,'#c9fff0')}ctx.restore()}
   // sun
   {const [x,y]=toPx(s.dec,s.lon);ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle='#f2a516';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff3c4';ctx.stroke()}
   if(st.tap){const [x,y]=toPx(...st.tap);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.moveTo(x,y-7);ctx.lineTo(x,y+7);ctx.stroke()}
   $('legend').innerHTML=glo?`<span><i style="border-color:#ff9f43"></i>Shortest route on a globe, laid flat</span><span><i style="border-color:rgba(255,255,255,.5);border-top-style:dashed"></i>Flat model's straight line</span><span><i style="border-color:#ffd678;border-top-style:dashed"></i>Where the flat spotlight would end</span><span>● yellow dot = Sun up there now</span>`
     :`<span><i style="border-color:#fff"></i>Straight-line route (flat model)</span><span><i style="border-color:#ffd678;border-top-style:dashed"></i>Spotlight edge, 8,852 mi</span><span>● yellow dot = lit in the flat model</span>`;
+  render3d();
 }
 
 // ---- 2027 eclipse layer: path band, center line, partial outlines, cities, and the live shadow on Aug 2, 2027
@@ -335,6 +348,18 @@ function proofs(){TL={f:{},c:{}};
   rows='';for(const [t,f,ft,c,ct] of E)rows+=`<tr><td>${t}</td><td>${ck('f',f,ft)}</td><td>${c?ck('c',c,ct):`<span class="chip na">${ct}</span>`}</td></tr>`;
   h+=`<div class="proof"><h3>7 · The rest of the Evidence page</h3><div class="scroll"><table><tr><th>Check</th><th>Flat</th><th>Corrected</th></tr>${rows}</table></div>
    <p class="note">Numbers, tolerances and sources are on the <a href="evidence.html">Evidence page</a>. The corrected map uses the globe's rules, so it takes the globe's verdicts.</p></div>`;
+  // 8 elevation
+  {const Rk=k=>3958.8/(1-k),dipG=hft=>Math.sqrt(2*(hft/5280)/3958.8)/D*60,dipC=dipG(482)*Math.sqrt(1-.13);
+   const rate=.25*Math.cos(25.2*D),bz=hm=>dipG(hm*3.28084)*Math.sqrt(1-.13)/60/rate;
+   const hidden=k=>{const Re=6371/(1-k),dh=Math.sqrt(2*Re*2.826);return 1000*(443-dh)**2/(2*Re)};
+   h+=`<div class="proof"><h3>8 · Elevation: horizon, later sunset, longest view</h3><p class="why">Turn on 3D terrain and Elevation checks to see the three sites. The corrected map uses a curved surface (radius 3,958.8 mi) with standard air refraction (k = 0.13) unless noted.</p>
+   <div class="scroll"><table><tr><th>Check</th><th>Flat</th><th>Corrected</th><th>Measured</th></tr>
+   <tr><td>Dip of the sea horizon from 482 ft (Dunlop, Scotland, Jan 3, 1954; ±1′)</td><td>0′, horizon at eye level ${ck('f','bad')}</td><td>${dipG(482).toFixed(1)}′ × √0.87 = ${dipC.toFixed(1)}′ ${ck('c',Math.abs(dipC-21.3)<=1?'ok':'bad')}</td><td><a href="https://doi.org/10.1017/S037346330002097X" target="_blank" rel="noopener">21.3′</a> (theodolite)</td></tr>
+   <tr><td>Sunset later at the top of Burj Khalifa than at the base (reported "about 3" to "4" minutes; ±1 min)</td><td>0 min: the spotlight edge does not depend on height ${ck('f','bad')}</td><td>${bz(452).toFixed(1)} min (452 m deck) to ${bz(828).toFixed(1)} min (828 m top) ${ck('c',bz(828)>=2&&bz(452)<=5?'ok':'bad')}</td><td><a href="https://www.thenationalnews.com/uae/2022/01/04/burj-khalifa-in-dubai-turns-12-why-the-tallest-skyscraper-on-earth-still-wows-the-world" target="_blank" rel="noopener">3–4 min</a> (press reports, not a timed log)</td></tr>
+   <tr><td>Pic Gaspard (12,740 ft) seen from Pic de Finestrelles (9,272 ft), 275 mi (443 km), Jul 16, 2016</td><td>Visible, nothing hidden ${ck('f','ok')}</td><td>Bottom ${Math.round(hidden(.13)).toLocaleString()} m hidden at k = 0.13 (summit just hidden); ${Math.round(hidden(.15)).toLocaleString()} m at k = 0.15 (top ${Math.round(3883-hidden(.15))} m shows) ${ck('c','ok')}</td><td><a href="https://en.wikipedia.org/wiki/Pic_Gaspard" target="_blank" rel="noopener">Photographed</a>; summits as silhouettes, with "refractive favorable circumstances" (Beyond Horizons)</td></tr>
+   </table></div>
+   <p class="note">Horizon dip: Thorn, "Some refraction measurements at low altitudes," Journal of Navigation, observations 1953–54. Sunset delay: the Sun sinks 0.25° × cos 25.2° = ${rate.toFixed(3)}° a minute at Dubai near the equinox; delay = dip ÷ that rate. From 482 ft the corrected horizon is √(2 × ${Rk(.13).toFixed(0)} × ${(482/5280).toFixed(4)}) = ${Math.sqrt(2*Rk(.13)*482/5280).toFixed(1)} mi away. The 443 km view counts as a match for both: the flat model sees it, and the curved surface needs the stronger-than-standard refraction the photographers reported.</p>
+   <p class="note">If the Sun were inside the atmosphere (62 mi up, 0.58 mi wide to look ½° overhead), it would shrink to 40″ wide 3,000 mi away; measured at sunset it is 1,970″ (test 10 above).</p></div>`}
   const tf=TL.f,tc=TL.c,n=o=>o||0;
   $('tally').innerHTML=`<div><b>Corrected map</b>${n(tc.ok)} match · ${n(tc.bad)} miss</div><div><b>Flat model</b>${n(tf.ok)} match · ${n(tf.bad)} miss · ${n(tf.na)} no prediction</div>`;
   $('proofs').innerHTML=h}
@@ -348,6 +373,55 @@ $('fixes').innerHTML=[
  ['Time is the same, light is not','The corrected map uses the same Sun position as the flat model (same spot overhead). Only the rule for who can see it changes: a horizon on a curved surface instead of a lamp\'s reach.'],
 ].map(([t,p])=>`<div class="panel"><h3>${t}</h3><p>${p}</p></div>`).join('');
 
+// ---- 3D terrain: the 2D map (same drawing, same layers) draped on a mesh raised by ETOPO 2022 heights
+// etopo2022-0p25.png: 1440 × 720 cells of 0.25°, Int16 meters + 32768, rows 0–719 high byte, 720–1439 low byte (same file the map page uses)
+const V3={on:false,yaw:0,pitch:55,dist:2.6,ex:100,Z:null,zLoad:null,gl:null,key:''};
+function zLoad(){if(V3.Z||V3.zLoad)return V3.zLoad;V3.zLoad=fetch('etopo2022-0p25.png').then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bm=>{
+  const c=document.createElement('canvas');c.width=1440;c.height=1440;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bm,0,0);const d=x.getImageData(0,0,1440,1440).data,Z=new Int16Array(1440*720);
+  for(let i=0;i<1440*720;i++)Z[i]=((d[i*4]<<8)|d[(i+1440*720)*4])-32768;V3.Z=Z;V3.key='';if(V3.on)draw()});return V3.zLoad}
+function elevM(la,lo){const Z=V3.Z;if(!Z)return 0;const x=(lo+180)*4-.5,y=Math.min(719,Math.max(0,(90-la)*4-.5)),x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,y1=Math.min(719,y0+1),g=(j,i)=>Z[j*1440+((i%1440)+1440)%1440];
+  return (g(y0,x0)*(1-fx)+g(y0,x0+1)*fx)*(1-fy)+(g(y1,x0)*(1-fx)+g(y1,x0+1)*fx)*fy}
+function glInit(){const c=$('gl3'),gl=c.getContext('webgl',{antialias:true,premultipliedAlpha:false});if(!gl)return null;
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  const pg=gl.createProgram();gl.attachShader(pg,sh(gl.VERTEX_SHADER,`attribute vec2 p;attribute float h;attribute vec2 g;attribute float a;uniform mat4 M;uniform float k;uniform vec2 ts;varying vec2 uv;varying float va;varying vec3 n;
+    void main(){uv=vec2((p.x+1.)*.5,p.y*ts.x+ts.y);va=a;n=normalize(vec3(-g.x*k,-g.y*k,1.));gl_Position=M*vec4(p.x,-p.y,max(h,0.)*k,1.);}`));
+  gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D T;varying vec2 uv;varying float va;varying vec3 n;
+    void main(){if(va<.5)discard;vec4 c=texture2D(T,uv);float l=.55+.45*max(dot(n,normalize(vec3(-.5,.6,.65))),0.);gl_FragColor=vec4(c.rgb*l,1.);}`));
+  gl.linkProgram(pg);gl.useProgram(pg);const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.enable(gl.DEPTH_TEST);return {gl,pg,tex,buf:{},n:0}}
+function glMesh(G){const gl=G.gl,pr=P[st.layout],asp=pr.asp,NX=st.layout==='E'?360:240,NY=Math.round(NX/asp),pos=[],hh=[],gg=[],aa=[],KM=180*MI*1.609344; // map unit = 180° × 69.09 mi
+  const H=[];for(let j=0;j<=NY;j++){H[j]=[];for(let i=0;i<=NX;i++){const u=i/NX*2-1,v=(j/NY*2-1)/asp,ll=pr.i(u,v);H[j][i]=ll?elevM(ll[0],ll[1])/1000/KM:0;pos.push(u,v);hh.push(H[j][i]);aa.push(ll?1:0)}}
+  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const du=2/NX,dv=2/NY/asp,hx=(H[j][Math.min(NX,i+1)]-H[j][Math.max(0,i-1)])/(2*du),hy=(H[Math.max(0,j-1)][i]-H[Math.min(NY,j+1)][i])/(2*dv);gg.push(hx,hy)}
+  const idx=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i;idx.push(a,a+1,a+NX+1,a+1,a+NX+2,a+NX+1)}
+  const ext=gl.getExtension('OES_element_index_uint');
+  const put=(nm,arr,sz)=>{const b=G.buf[nm]||(G.buf[nm]=gl.createBuffer());gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);const l=gl.getAttribLocation(G.pg,nm);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,sz,gl.FLOAT,false,0,0)};
+  put('p',pos,2);put('h',hh,1);put('g',gg,2);put('a',aa,1);G.ib=G.ib||gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ext?new Uint32Array(idx):new Uint16Array(idx),gl.STATIC_DRAW);G.n=idx.length;G.it=ext?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}
+function mat(){ // perspective × camera orbiting the map center
+  const c=$('gl3'),a=c.width/c.height,f=1/Math.tan(22*D),n=.05,fa=20,P4=[f/a,0,0,0,0,f,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];
+  const y=V3.yaw*D,p=V3.pitch*D,e=[V3.dist*Math.cos(p)*Math.sin(y),-V3.dist*Math.cos(p)*Math.cos(y),V3.dist*Math.sin(p)],zf=e.map(v=>v/V3.dist);
+  let up=[0,0,1];let xr=[up[1]*zf[2]-up[2]*zf[1],up[2]*zf[0]-up[0]*zf[2],up[0]*zf[1]-up[1]*zf[0]];const L=Math.hypot(...xr)||1;xr=xr.map(v=>v/L);const yu=[zf[1]*xr[2]-zf[2]*xr[1],zf[2]*xr[0]-zf[0]*xr[2],zf[0]*xr[1]-zf[1]*xr[0]];
+  const Vw=[xr[0],yu[0],zf[0],0,xr[1],yu[1],zf[1],0,xr[2],yu[2],zf[2],0,-(xr[0]*e[0]+xr[1]*e[1]+xr[2]*e[2]),-(yu[0]*e[0]+yu[1]*e[1]+yu[2]*e[2]),-(zf[0]*e[0]+zf[1]*e[1]+zf[2]*e[2]),1];
+  const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s2=0;for(let k=0;k<4;k++)s2+=P4[k*4+j]*Vw[i*4+k];o[i*4+j]=s2}return o}
+function render3d(){if(!V3.on)return;if(!V3.gl){try{V3.gl=glInit()}catch(e){console.error(e)}if(!V3.gl){$('hint3').textContent='3D needs WebGL, which is off in this browser.';return}}
+  const G=V3.gl,gl=G.gl,c=$('gl3'),dpr=Math.min(2,devicePixelRatio||1);c.width=Math.round(fig.clientWidth*dpr);c.height=Math.round(fig.clientHeight*dpr);
+  const key=st.layout+'|'+(V3.Z?1:0);if(key!==V3.key){V3.key=key;glMesh(G)}
+  gl.viewport(0,0,c.width,c.height);gl.clearColor(.03,.06,.12,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.bindTexture(gl.TEXTURE_2D,G.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
+  const asp=P[st.layout].asp;gl.uniformMatrix4fv(gl.getUniformLocation(G.pg,'M'),false,mat());gl.uniform1f(gl.getUniformLocation(G.pg,'k'),V3.ex);gl.uniform2f(gl.getUniformLocation(G.pg,'ts'),asp/2,.5);
+  gl.drawElements(gl.TRIANGLES,G.n,G.it,0)}
+function set3d(on){V3.on=on;[...$('dim').children].forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='3')===on));$('gl3').hidden=!on;$('hint3').hidden=!on;$('exRow').hidden=!on;$('cv').style.visibility=on?'hidden':'visible';if(on){zLoad()}draw()}
+$('dim').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set3d(b.dataset.v==='3')});
+$('ex').addEventListener('input',e=>{V3.ex=+e.target.value;$('exV').textContent=V3.ex;render3d()});
+$('v3reset').addEventListener('click',()=>{V3.yaw=0;V3.pitch=55;V3.dist=2.6;render3d()});
+{const pts=new Map();let pd=0;const c=$('gl3');
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const [a,b]=[...pts.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+  c.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)V3.dist=Math.max(.6,Math.min(6,V3.dist*pd/d));pd=d}
+    else{V3.yaw-=(e.clientX-o[0])*.4;V3.pitch=Math.max(8,Math.min(89,V3.pitch+(e.clientY-o[1])*.3))}render3d()});
+  const up=e=>{pts.delete(e.pointerId);pd=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('wheel',e=>{e.preventDefault();V3.dist=Math.max(.6,Math.min(6,V3.dist*Math.exp(e.deltaY*.001)));render3d()},{passive:false})}
+
 // ---- controls
 const seg=(id,k)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[k]=b.dataset.v;[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw();tapInfo()});
 seg('model','model');seg('layout','layout');
@@ -357,7 +431,7 @@ document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click'
 const clock=()=>{const m=st.min;$('clock').textContent=`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')} UTC`};
 $('t').addEventListener('input',e=>{st.min=+e.target.value;clock();draw();tapInfo()});
 $('now').addEventListener('click',()=>{const n=new Date();st.min=n.getUTCHours()*60+n.getUTCMinutes();$('t').value=st.min;clock();setDay(n.toISOString().slice(0,10))});
-['lStations','lCities','lFlights','lRings','lEdge','lEcl','lStretch','lMag'].forEach(id=>$(id).addEventListener('change',draw));
+['lStations','lCities','lFlights','lRings','lEdge','lEcl','lStretch','lMag','lElev'].forEach(id=>$(id).addEventListener('change',draw));
 $('lRuler').addEventListener('change',e=>{st.ruler=[];$('readout').textContent=e.target.checked?'Ruler: tap the first point.':'Tap the map to compare both models at any spot.';draw()});
 let timer=null;$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';return}$('play').textContent='❚❚';timer=setInterval(()=>{st.min=(st.min+8)%1440;$('t').value=st.min;clock();draw();tapInfo()},90)});
 function tapInfo(){if(!st.tap)return;const [la,lo]=st.tap,s=sun(nowMs()),a=alt(la,lo,s),fd=flatD(la,lo,s.dec,s.lon);
