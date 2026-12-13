@@ -1,12 +1,12 @@
 # Contest of shapes: each shape gets its own best placement of the places, its own best Sun/Moon positions,
 # and one global light-bending curvature (kappa, 1/km; + bends rays toward the ground). Then every proof is scored.
-import json, math, numpy as np, heapq, sys
+import json, math, numpy as np, sys
 from scipy.optimize import minimize
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import shortest_path
 from geographiclib.geodesic import Geodesic
 W='/home/claude/work/'
-S=json.load(open(W+'sites.json')); H=json.load(open(W+'shape.json')); AN=json.load(open(W+'angles.json')); DA=json.load(open(W+'dims_atlas.json'))
+S=json.load(open(W+'sites.json')); H=json.load(open(W+'shape.json')); AN=json.load(open(W+'angles.json'));
 keep=H['keep']; n=len(keep); codes=[S['codes'][i] for i in keep]; ci={c:i for i,c in enumerate(codes)}
 D=np.array(S['D'])[np.ix_(keep,keep)]; E=np.array(H['E']); w=D[E[:,0],E[:,1]]
 X3=np.array(H['X3']); R=H['sphere_R_km']
@@ -15,47 +15,57 @@ def stress_generic(param_to_X, p0, dist='chord'):
         X=param_to_X(p); L=np.linalg.norm(X[E[:,0]]-X[E[:,1]],axis=1); r=(L-w)/w; return (r*r).sum()
     o=minimize(f,p0,method='L-BFGS-B',options={'maxiter':4000,'maxfun':400000}); return o.x
 SH={}
-# --- plane: best flat layout (from fit-3d, started from the distance-only Isomap layout; random starts did worse)
-X2=np.array(H['X2']); Pp=np.c_[X2,np.zeros(n)]; SH['plane']={'P':Pp,'N':np.tile([0,0,1.0],(n,1)),'Kfun':lambda i:0.0,'Rloc':lambda i:math.inf,'shape_k':0,'label':'Infinite plane'}
-# --- free 3D (fit-3d result) with the general-quadric normal
+LY=np.load(W+'layouts.npz')   # from layouts.py (converged, many starts)
+Pp=LY['plane']; SH['plane']={'P':Pp,'N':np.tile([0,0,1.0],(n,1)),'Kfun':lambda i:0.0,'Rloc':lambda i:math.inf,'shape_k':0,'label':'Infinite plane'}
+SH['free3d']=None  # filled below
 Qm=np.c_[X3[:,0]**2,X3[:,1]**2,X3[:,2]**2,X3[:,0]*X3[:,1],X3[:,0]*X3[:,2],X3[:,1]*X3[:,2],X3]; qc=np.linalg.lstsq(Qm,np.ones(n),rcond=None)[0]
 QA=np.array([[qc[0],qc[3]/2,qc[4]/2],[qc[3]/2,qc[1],qc[5]/2],[qc[4]/2,qc[5]/2,qc[2]]]); QB=qc[6:]
 N3=2*X3@QA+QB; N3/=np.linalg.norm(N3,axis=1,keepdims=True); N3[(N3*X3).sum(1)<0]*=-1
-SH['free3d']={'P':X3,'N':N3,'Kfun':lambda i:1/R**2,'Rloc':lambda i:R,'shape_k':9,'label':'Free 3D (fit-3d)'}
-# --- hollow shell: same surface, people on the inside, "up" toward the center
+# free 3D and hollow shell are scored on the same round surface (radius R), so both count one shape setting
+SH['free3d']={'P':X3,'N':N3,'Kfun':lambda i:1/R**2,'Rloc':lambda i:R,'shape_k':1,'label':'Free 3D (fit-3d)'}
 U3=X3/np.linalg.norm(X3,axis=1,keepdims=True); Ph=U3*R
 SH['hollow']={'P':Ph,'N':-U3,'Kfun':lambda i:1/R**2,'Rloc':lambda i:-R,'shape_k':1,'label':'Hollow shell (inside)'}
-# --- bowl: concave paraboloid z = r^2/(4f), people on the inside (concave) face
-def bowlX(p): xy=p[:-1].reshape(-1,2); f=math.exp(p[-1]); return np.c_[xy,(xy**2).sum(1)/(4*f)]
-pb=stress_generic(bowlX,np.r_[X2.ravel(),math.log(2e4)]); Pb=bowlX(pb); fb=math.exp(pb[-1])
+Pb=LY['bowl']; fb=float(LY['bowl_f'])
 Nb=np.c_[-Pb[:,0]/(2*fb),-Pb[:,1]/(2*fb),np.ones(n)]; Nb/=np.linalg.norm(Nb,axis=1,keepdims=True)
 def Kb(i): r2=(Pb[i,:2]**2).sum(); return (1/(4*fb*fb))/(1+r2/(4*fb*fb))**2
 SH['bowl']={'P':Pb,'N':Nb,'Kfun':Kb,'Rloc':lambda i:-1/math.sqrt(Kb(i)),'shape_k':1,'f':fb,'label':'Bowl (concave)'}
-# --- torus (ring torus, hole required: big radius >= tube radius), people on the outside
-ax=np.linalg.svd(X3-X3.mean(0))[2][2]
-def torX(p):
-    th=p[0:n]; ph=p[n:2*n]; r0=math.exp(p[-2]); R0=r0+math.exp(p[-1])
-    return np.c_[(R0+r0*np.cos(ph))*np.cos(th),(R0+r0*np.cos(ph))*np.sin(th),r0*np.sin(ph)]
-th0=np.arctan2(X3[:,1],X3[:,0]); ph0=np.arcsin(np.clip(X3[:,2]/np.linalg.norm(X3,axis=1),-1,1))
-best=None
-for r0i,gap in [(4000,10),(6000,500),(3000,3000),(8000,2000)]:
-    p=stress_generic(torX,np.r_[th0,ph0,math.log(r0i),math.log(gap)])
-    X=torX(p); L=np.linalg.norm(X[E[:,0]]-X[E[:,1]],axis=1); rms=np.sqrt((((L-w)/w)**2).mean())
-    if best is None or rms<best[0]: best=(rms,p)
-pt=best[1]; Pt=torX(pt); r0=math.exp(pt[-2]); R0=r0+math.exp(pt[-1]); php=pt[n:2*n]; thp=pt[:n]
+Pt=LY['torus']; r0=float(LY['tor_r0']); R0=float(LY['tor_R0']); php=LY['tor_ph']; thp=LY['tor_th']
 Nt=np.c_[np.cos(php)*np.cos(thp),np.cos(php)*np.sin(thp),np.sin(php)]
 def Kt(i): return math.cos(php[i])/(r0*(R0+r0*math.cos(php[i])))
-SH['torus']={'P':Pt,'N':Nt,'Kfun':Kt,'Rloc':lambda i:(1/math.sqrt(Kt(i)) if Kt(i)>0 else math.inf),'shape_k':2,'R0':R0,'r0':r0,'label':'Torus (ring)'}
+SH['torus']={'P':Pt,'N':Nt,'Kfun':Kt,'Rloc':lambda i:(1/math.sqrt(Kt(i)) if Kt(i)>0 else math.inf),'shape_k':2,'R0':R0,'r0':r0,'label':'Torus (any hole size)'}
+# dense-grid surface distance for the bowl and torus (shortest path over a fine mesh of the surface itself, 16 directions)
+from scipy.sparse.csgraph import dijkstra
+STEPS=[(1,0),(0,1),(1,1),(1,-1),(2,1),(1,2),(2,-1),(1,-2)]
+def grid_graph(XYZ,shape,wrap):
+    ny,nx=shape; idx=np.arange(ny*nx).reshape(ny,nx); I=[];J=[];L=[]
+    for dy,dx in STEPS:
+        a=idx; b=np.roll(np.roll(idx,-dy,0),-dx,1)
+        mask=np.ones_like(idx,bool)
+        if not wrap:
+            if dy>0: mask[-dy:,:]=False
+            if dx>0: mask[:,-dx:]=False
+            if dx<0: mask[:,:(-dx)]=False
+        a=a[mask];b=b[mask]; I.append(a);J.append(b);L.append(np.linalg.norm(XYZ[a]-XYZ[b],axis=1))
+    I=np.concatenate(I);J=np.concatenate(J);L=np.concatenate(L)
+    return csr_matrix((L,(I,J)),shape=(ny*nx,ny*nx))
+def bowl_grid():
+    ext=np.abs(Pb[:,:2]).max()*1.15; g_=np.linspace(-ext,ext,601); xx,yy=np.meshgrid(g_,g_); XYZ=np.c_[xx.ravel(),yy.ravel(),(xx.ravel()**2+yy.ravel()**2)/(4*fb)]
+    return XYZ,grid_graph(XYZ,xx.shape,False)
+def torus_grid():
+    th=np.linspace(-np.pi,np.pi,720,endpoint=False); ph=np.linspace(-np.pi,np.pi,360,endpoint=False); TT,PP=np.meshgrid(th,ph)
+    XYZ=np.c_[((R0+r0*np.cos(PP))*np.cos(TT)).ravel(),((R0+r0*np.cos(PP))*np.sin(TT)).ravel(),(r0*np.sin(PP)).ravel()]
+    return XYZ,grid_graph(XYZ,TT.shape,True)
+GRID={}
 # ---------- distances on each shape
 def surf_dist(sh,i,j):
     P=SH[sh]['P']
     if sh in ('free3d','hollow'):
         a=P[i]/np.linalg.norm(P[i]); b=P[j]/np.linalg.norm(P[j]); return R*math.acos(np.clip(a@b,-1,1))
     if sh=='plane': return float(np.linalg.norm(P[i]-P[j]))
-    # bowl, torus: shortest path along the shape's own network of pairs <= 1,500 km (chords), an upper bound within ~2%
-    if 'G' not in SH[sh]:
-        I,J=np.where((D<=1500)&(D>0)); L=np.linalg.norm(P[I]-P[J],axis=1); SH[sh]['G']=shortest_path(csr_matrix((L,(I,J)),shape=(n,n)),directed=False)
-    return float(SH[sh]['G'][i,j])
+    # bowl, torus: shortest path over a fine mesh of the surface (about 1-3% long because the mesh allows 16 directions)
+    if sh not in GRID: GRID[sh]=bowl_grid() if sh=='bowl' else torus_grid()
+    XYZ,G=GRID[sh]; a_=int(np.argmin(np.linalg.norm(XYZ-P[i],axis=1))); b_=int(np.argmin(np.linalg.norm(XYZ-P[j],axis=1)))
+    return float(dijkstra(G,directed=False,indices=a_)[b_])
 out={'shapes':{}}
 for k,sh in SH.items():
     P=sh['P']

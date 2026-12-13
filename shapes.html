@@ -39,18 +39,19 @@ details.card{padding:0}details.card>summary{list-style:none;cursor:pointer;paddi
 details.card>summary h2{display:inline;margin:0}details.card .body{padding:0 14px 14px}
 .box{border-left:4px solid var(--acc);background:#f6f8fd;padding:10px 12px;border-radius:6px}
 a{color:var(--acc)}
+.sb{font-size:13px}.sb th,.sb td{padding:5px 2px;text-align:center}.sb td:first-child,.sb th:first-child{text-align:left;padding-right:6px}.sb .chip{padding:3px 5px}
 </style>
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Back to the map</a><a class="back" href="fit-3d.html">3D map from measurements</a><a class="back" href="evidence.html">Evidence page</a>
 <h1>Any-shape map</h1>
-<p class="lede">Nothing here assumes the answer. The same measurements are given to five different shapes. Each shape gets its own best placement of every place, its own best Sun and Moon positions, and its own law for how light bends. It's also tested whether the places need 2, 3, 4 or 5 dimensions, and they're laid out with no shape at all. Pass/fail rules were <a href="data/shapes-thresholds.json">committed before any fit ran</a>.</p>
+<p class="lede">Five shapes get the same measurements. Each gets its own best placement of every place, its own best Sun position, and its own setting for how light bends. The places are also laid out in 2 to 5 dimensions, and with no shape at all. Pass/fail rules were <a href="data/shapes-thresholds.json">committed before any fit ran</a>.</p>
 
-<section class="card"><div class="box"><b>What "no starting shape" can and can't do.</b> Measurements decide a shape only as far as light is assumed to travel. If light may bend in any way at all, some shapes can't be told apart by any angle or distance. The page shows one such tie openly (the hollow shell, below) instead of scoring it. Everything else is scored, including the one light-bending setting each shape picks for itself.</div></section>
+<section class="card"><div class="box"><b>Read this first: what this test can and can't show.</b><br>1. <b>Some inputs come from globe-based sources.</b> The distances are computed from published coordinates, and those come from surveys reduced on the globe-shaped ellipsoid. The Sun angles come from an ephemeris built around a distant Sun. These are Tier B. When the free 3D shape passes a Tier B row, that partly shows it recovers the model the numbers came from. The Tier A rows (direct observations) are counted on their own.<br>2. <b>Light bending is limited to one number per shape.</b> If light may bend differently for every ray, any shape can tie on every sky row. The hollow shell below is one exact example. The sky rows only test shapes under a single, constant light-bending setting.</div></section>
 
 <section class="card"><h2>Scoreboard</h2><div class="wrap" id="board"></div>
-<p class="note">Each column is a shape fitted from scratch to the same data. <span class="chip c-ok">✓</span> meets the rule written down before fitting, <span class="chip c-bad">✗</span> misses it. BIC (Bayesian information criterion) weighs fit against the number of fitted numbers; lower is better, and a gap of 10 or more counts as decisive. The hollow shell and free 3D share the same ground; their 62-point gap on distances comes only from the free 3D shape counting 8 more shape settings. Distances, angle sums and the Sun angles below are <span class="chip c-b">Tier B</span> (from published coordinates or an ephemeris). Gauss's triangle, flights, stick shadows, dip and the Burj are <span class="chip c-a">Tier A</span> (direct observations).</p></section>
+<p class="note">Each row is a shape fitted to the same data. Columns 1–9 are the proofs; the key is under the table. <span class="chip c-ok">✓</span> meets the rule written down before fitting, <span class="chip c-bad">✗</span> misses it. BIC (Bayesian information criterion) weighs fit against the number of fitted numbers; lower is better, and a gap of 10 or more counts as decisive. Distances, angle sums and the Sun angles below are <span class="chip c-b">Tier B</span> (from published coordinates or an ephemeris). Gauss's triangle, flights, stick shadows, dip and the Burj are <span class="chip c-a">Tier A</span> (direct observations).</p></section>
 
 <section class="card"><h2>See each shape</h2>
 <div class="fig"><canvas id="gl"></canvas><div class="tag" id="tag"></div><div class="hint">Drag to turn · pinch or wheel to zoom</div></div>
@@ -79,59 +80,64 @@ for(const k of K){const s=SH[k],r=s.res,t={};
  t.sun=s.sun.n_pass===s.sun.n;
  const c=r.cesar;t.cesar=Math.sqrt(((c.CAUDE-49.30)**2+(c.CAUDE-50.00)**2+(c.GRANADA-52.86)**2)/3)<=.5;
  t.daylen=Object.values(r.daylen).every(([v,p])=>Math.abs(v-toMin(p))<=5);
- t.dip=Math.abs(r.dip.dunlop-21.3)<=1&&r.dip.burj828>=2&&r.dip.burj452<=5;
+ t.dip=Math.abs(r.dip.dunlop-21.3)<=1&&r.dip.burj828>=2&&r.dip.burj828<=5;
  t.size=['Sun','Moon'].every(b=>Math.abs(r.size[b].fit/r.size[b].eph-1)<=.02);
  T[k]=t}
-const rows=[['dist','Distances (neighbors)'],['angles','Angle sums'],['gauss','Gauss’s triangle'],['flights','Flight block times'],['sun','Sun angles, all day'],['cesar','Noon stick shadows'],['daylen','Day lengths'],['dip','Horizon dip + Burj'],['size','Sun/Moon size']];
+const rows=[['dist','Distances','B'],['angles','Angle sums','B'],['gauss','Gauss’s triangle','A'],['flights','Flight block times','A'],['sun','Sun angles, all day','B'],['cesar','Noon stick shadows','A'],['daylen','Day lengths','B'],['dip','Horizon dip + Burj','A'],['size','Sun/Moon size','B']];
+const cnt=(k,t)=>rows.filter(r=>(!t||r[2]===t)&&T[k][r[0]]).length,nA=rows.filter(r=>r[2]==='A').length,nB=rows.length-nA;
 const bestB=(blk)=>Math.min(...K.map(k=>SH[k][blk].bic));
-$('board').innerHTML=`<table><tr><th></th>${K.map(k=>`<th>${SH[k].label}</th>`).join('')}<th>Hollow + inversion light</th></tr>
-${rows.map(([id,l])=>`<tr><td>${l}</td>${K.map(k=>`<td>${yn(T[k][id])}</td>`).join('')}<td class="note">tie</td></tr>`).join('')}
-<tr><td><b>Passed</b></td>${K.map(k=>`<td><b>${Object.values(T[k]).filter(Boolean).length} of ${rows.length}</b></td>`).join('')}<td class="note">same as free 3D, by construction</td></tr>
-<tr><td>BIC, distances (Δ from best)</td>${K.map(k=>`<td class="n">+${km(SH[k].dist.bic-bestB('dist'))}</td>`).join('')}<td></td></tr>
-<tr><td>BIC, Sun angles (Δ from best)</td>${K.map(k=>`<td class="n">+${km(SH[k].sun.bic-bestB('sun'))}</td>`).join('')}<td></td></tr>
-<tr><td>Light bending κ</td>${K.map(k=>`<td class="n">${SH[k].kappa?'1/'+km(1/Math.abs(SH[k].kappa))+(SH[k].kappa<0?' up':' down'):'none'}</td>`).join('')}<td class="note">varies ray by ray</td></tr>
-<tr><td>Magnetism (Tier A)</td>${K.map(()=>`<td><span class="chip c-np">pending</span></td>`).join('')}<td></td></tr></table>`;
+$('board').innerHTML=`<table class="sb"><tr><th>Shape</th>${rows.map((r,i)=>`<th><span class="chip c-${r[2].toLowerCase()}" title="${r[1]}">${i+1}</span></th>`).join('')}</tr>
+${K.map(k=>`<tr><td>${SH[k].label}<br><span class="note">Tier A <b>${cnt(k,'A')}/${nA}</b> · Tier B ${cnt(k,'B')}/${nB}</span></td>${rows.map(r=>`<td>${T[k][r[0]]?'✓':'<span style="color:var(--bad)">✗</span>'}</td>`).join('')}</tr>`).join('')}</table>
+<p class="note">${rows.map((r,i)=>`${i+1} ${r[1]} (${r[2]})`).join(' · ')}</p>
+<div class="wrap"><table><tr><th>Shape</th><th>BIC distances, Δ</th><th>BIC Sun angles, Δ</th><th>Light bending</th></tr>
+${K.map(k=>`<tr><td>${SH[k].label}</td><td class="n">+${km(SH[k].dist.bic-bestB('dist'))}</td><td class="n">+${km(SH[k].sun.bic-bestB('sun'))}</td><td class="n">${SH[k].kappa?'radius '+km(1/Math.abs(SH[k].kappa))+' km, '+(SH[k].kappa<0?'up':'down'):'none'}</td></tr>`).join('')}</table></div>
+<p class="note">Not scored: the hollow shell with ray-by-ray "inversion" light (Section D), which ties free 3D by construction. Magnetism (Tier A) is pending (Section E).</p>`;
 // ---- sections
 const sec=[];const card=(id,t,h,open)=>sec.push(`<details class="card" id="${id}"${open?' open':''}><summary><h2>${t}</h2></summary><div class="body">${h}</div></details>`);
-{const d=D.dims,r2=Math.min(d[0].rms,D.flat_isomap_rms);
+{const d=D.dims,r2=Math.min(d[0].rms,SH.plane.dist.rms);
  card('dim','A · How many dimensions do the places need?',`
- <p>The same 2,449 distances, fitted from random starting points in 2, 3, 4 and 5 dimensions. More dimensions can only help, so the question is where the help stops.</p>
- <div class="wrap"><table><tr><th>Dimensions</th><th>Distance error, RMS</th><th>Worst</th><th>Size along each direction (largest = 1)</th></tr>
- ${d.map((x,i)=>`<tr><td>${x.dim}D</td><td class="n">${f((i?x.rms:r2)*100,i?3:2)}%</td><td class="n">${f(x.max*100,i?2:1)}%</td><td class="n">${x.sv.map(v=>f(v,3)).join(' · ')}</td></tr>`).join('')}</table></div>
- <div class="math">2D → 3D: ${f(r2*100,2)}% → ${f(d[1].rms*100,3)}% (${Math.round(r2/d[1].rms)}× smaller)
-3D → 4D: no gain. The 4th direction stays ${f(d[2].sv[3]*100,1)}% of the largest; the 5th stays ${f(d[3].sv[4]*100,1)}%</div>
- <p>The places need exactly 3 dimensions. A 4th or 5th is allowed but stays empty. Its leftover size (under 1%) is the gap between surface and straight-line distances and optimizer noise; it doesn't shrink the error.</p>
- <p class="note">2D from random starts got stuck at ${f(d[0].rms*100,1)}%. The figure shown is the best flat layout found by any method, ${f(D.flat_isomap_rms*100,2)}%, started from a layout built only from the distances.</p>`,true)}
-{const a=D.atlas,Kav=a.gap_total_deg*Math.PI/180/D.fan_area_km2,Rav=1/Math.sqrt(Kav),Ar=720/a.gap_total_deg*D.fan_area_km2;
+ <p>The same 2,449 distances, fitted in 2, 3, 4 and 5 dimensions. Each one gets 4 random starts. Each one also gets the best result from one dimension lower, with an extra empty axis added. For 3D the fit-3d result is also a start. That one was built with a curvature step, so the "best" column is not purely random-start.</p>
+ <div class="wrap"><table><tr><th>Dimensions</th><th>Random starts only (RMS)</th><th>Best of all starts (RMS)</th><th>Best start</th><th>Size along each direction</th></tr>
+ ${d.map((x,i)=>`<tr><td>${x.dim}D</td><td class="n">${f(x.rand_rms*100,2)}%</td><td class="n">${f((i?x.rms:r2)*100,i?3:2)}%</td><td>${i?x.seed:'unfolding of the 3D fit (contest, part 1)'}</td><td class="n">${x.sv.map(v=>f(v,3)).join(' · ')}</td></tr>`).join('')}</table></div>
+ <div class="math">random starts: 2D ${f(d[0].rand_rms*100,1)}% → 3D ${f(d[1].rand_rms*100,1)}% → 4D ${f(d[2].rand_rms*100,2)}% → 5D ${f(d[3].rand_rms*100,2)}%
+best found:    2D ${f(r2*100,2)}% → 3D ${f(d[1].rms*100,3)}% → 4D and 5D: no better than 3D</div>
+ <p>From random starts, every extra dimension helps a little. That's because a crumpled layout can use spare room to escape folds. The best 3D layout found, ${f(d[1].rms*100,3)}%, still beats every random 4D and 5D result by about 10×. When a 4th or 5th axis is added to it, the fit leaves the new axis empty. The places need 3 dimensions; nothing found so far gains from a 4th. What's left over (0.04%) is about the size of the gap between surface and straight-line distances over ~900 km.</p>`,true)}
+{const a=D.atlas,Kav=a.gap_total_deg*Math.PI/180/D.fan_area_km2,Rav=1/Math.sqrt(Kav),Ar=4*Math.PI/Kav;
  card('atlas','B · Shape-free atlas: flat pieces and the gaps between them',`
  <p>No surface at all. Each place and its neighbors are laid flat using only the distances among them. ${a.patch_n} such pieces, about 1,500 km across, cover the network. Every one lies flat on its own: median error ${f(a.patch_rms_median*100,3)}%, worst ${f(a.patch_rms_max*100,3)}%. They just can't all lie flat together, and the drawing shows why. These are Denver's 9 triangles, built only from measured side lengths and laid around Denver. They don't close.</p>
  <div class="fig" style="aspect-ratio:1"><canvas id="net"></canvas><div class="tag" id="netTag"></div></div>
  <div class="wrap"><table><tr><th>Piece radius</th>${a.size.filter(x=>x[2]>=10).map(x=>`<th>${km(x[0])} km</th>`).join('')}</tr><tr><td>Flat-layout error (median)</td>${a.size.filter(x=>x[2]>=10).map(x=>`<td class="n">${f(x[1]*100,x[1]<.001?3:2)}%</td>`).join('')}</tr></table></div>
  <p>Small pieces lie flat almost perfectly. Bigger pieces don't, and the error grows about with the square of the size, which is how a curved surface behaves. On a flat surface any piece, of any size, would lie flat.</p>
  <p>The mismatch is measurable at every place. Going around a place, the angles of its triangles (from measured sides only) should add to 360° if the ground is flat. Across ${a.gap_n} places they fall short by a median of ${f(a.gap_median,3)}°, and the shortfall never flips sign.</p>
- <div class="math">total shortfall = ${f(a.gap_total_deg,1)}°   over ${km(D.fan_area_km2/1e6)} million km² measured
-average curvature = ${f(a.gap_total_deg,1)}° × π/180 ÷ ${km(D.fan_area_km2)} km² = ${Kav.toExponential(3)} per km²  → radius √(1/K) = ${km(Rav)} km
-A closed surface's total shortfall can only be 720° (ball-type) or 0° (donut-type); it is a count of holes (Gauss–Bonnet).
-If this is ball-type: area = 720 ÷ ${f(a.gap_total_deg,1)} × ${km(D.fan_area_km2/1e6)} million km² = ${km(Ar/1e6)} million km²</div>
- <p class="note">For comparison, the published area of Earth is 510 million km² [Likely]. The ${a.gap_n} places measured only cover the land, so ocean is missing; the closed-surface line assumes the same curvature continues there. A donut (torus) would need the shortfall to turn negative on its inner side; no place shows a negative one.</p>`)}
+ <div class="math">sum of shortfalls = ${f(a.gap_total_deg,1)}°   each place's shortfall belongs to one third of its triangles' area; those areas add to ${km(D.fan_area_km2/1e6)} million km² (fans overlap, so this is a bookkeeping total, not ground covered)
+average curvature K = ${f(a.gap_total_deg,1)}° × π/180 ÷ ${km(D.fan_area_km2)} km² = ${Kav.toExponential(3)} per km²  → radius √(1/K) = ${km(Rav)} km
+Gauss–Bonnet: a closed surface's total shortfall is 720° × (1 − number of holes): 720° for a ball, 0° for a donut, −720° for two holes
+if it's ball-type and K is the same everywhere: area = 4π ÷ K = ${km(Ar/1e6)} million km²</div>
+ <p class="note">The published area of Earth is 510 million km². The places measured are mostly on land, so the ocean is a stretch of the assumption that K stays the same there. On a donut the shortfall turns negative on the inner side. All ${a.gap_n} measured places show a positive one.</p>`)}
 {const rowsC=K.map(k=>{const s=SH[k],r=s.res;return `<tr><td>${s.label}</td><td class="n">${f(s.dist.rms*100,s.dist.rms<.01?3:1)}% ${yn(T[k].dist)}</td><td class="n">${f(r.angles.pred_med,3)}° vs ${f(r.angles.meas_med,3)}° ${yn(T[k].angles)}</td><td class="n">${r.gauss.R?km(r.gauss.R)+' km':'flat (∞)'} ${yn(T[k].gauss)}</td></tr>`}).join('');
- const P=SH.torus.params,B=SH.bowl.params;
+ const P=SH.torus.params,B=SH.bowl.params,L=D.layouts;
  card('cshape','C · Contest, part 1: the ground itself',`
- <p>Each shape places all 563 places to match the measured neighbor distances as well as it can. Shape settings are fitted too: the bowl's depth, and the torus's two radii (it must keep its hole).</p>
+ <p>Each shape places all 563 places to match the measured neighbor distances as well as it can. Shape settings are fitted too: the bowl's depth, and the torus's two radii (its hole may be any size, down to none).</p>
  <div class="wrap"><table><tr><th>Shape</th><th>Distance error (RMS)</th><th>Angle shortfall, median: shape vs measured</th><th>Gauss triangle radius (needs 6,243–6,531 km)</th></tr>${rowsC}</table></div>
- <p><b>What the fits did:</b> the bowl flattened itself out: its best focal length is ${km(B.f)} km, so its curvature is too small to matter and it scores like the plane. The torus shrank its hole to almost nothing (ring radius ${km(P.R0)} km, tube radius ${km(P.r0)} km), trying to become a ball. Even so it misses the distances by ${f(SH.torus.dist.rms*100,1)}%, because a torus can't have the same curvature everywhere and the measurements show the same curvature everywhere. The hollow shell has exactly the same ground as the free 3D shape, viewed from inside, so it ties on every ground proof.</p>
+ <p><b>What the fits did.</b> Each shape was started many ways and run until its error stopped improving; the start that won is listed with each shape in <code>data/shapes.json</code>.</p>
+ <ul class="note">
+ <li><b>Plane:</b> best ${f(SH.plane.dist.rms*100,2)}%, from ${L.plane.start.replace('unfold@','an unfolding of the 3D fit around ')}. No flat layout meets the 1% rule. The layout has to tear somewhere, and the biggest misses (up to ${f(SH.plane.dist.max*100,0)}%) sit along that tear.</li>
+ <li><b>Bowl:</b> best ${f(SH.bowl.dist.rms*100,2)}% with focal length ${km(B.f)} km. That is a deep bowl, and it ${T.bowl.dist?'meets':'misses'} the 1% distance rule. Near its bottom it curves about like the free 3D shape, but the curvature fades toward the rim. The angle sums catch that: predicted median ${f(SH.bowl.res.angles.pred_med,3)}° against the measured ${f(SH.bowl.res.angles.meas_med,3)}°, RMS gap ${f(SH.bowl.res.angles.rms,2)}° (rule 0.2°).</li>
+ <li><b>Torus:</b> best ${f(SH.torus.dist.rms*100,2)}%, and it ${T.torus.dist?'meets':'misses'} the 1% rule. To get there it closed its hole completely: ring radius ${km(P.R0)} km, tube radius ${km(P.r0)} km, hole ${f(P.R0-P.r0,1)} km. Even with no hole, its curvature changes from place to place, and the angle sums show it (RMS gap ${f(SH.torus.res.angles.rms,2)}°).</li>
+ <li><b>Hollow shell:</b> the same ground as free 3D, seen from inside, so it ties on every ground proof.</li></ul>
+ <p class="note">Why the 1% distance rule is a weak test on its own: over a median link of 891 km, a round surface and a flat one differ by only about 0.08%. The angle sums use the same data but add up the small differences around each place, and they're much sharper.</p>
  <div class="wrap"><table><tr><th>Flight (out + back)</th>${K.map(k=>`<th>${SH[k].label}</th>`).join('')}</tr>${SH.plane.res.flights.map((x,i)=>`<tr><td>${x[0]}–${x[1]}</td>${K.map(k=>{const v=SH[k].res.flights[i];return `<td class="n">${mi(v[2])} mi · ${Math.round(v[3])} mph</td>`}).join('')}</tr>`).join('')}</table></div>
- <p class="note">Speed = 2 × distance ÷ (out + back hours); block times as on Evidence Test 4. The rule is 400–564 mph (787-9 cruise, 490 kt TAS). Bowl and torus distances follow their own network of neighbor links, which overstates them by up to about 2%.</p>`)}
+ <p class="note">Speed = 2 × distance ÷ (out + back hours); block times as on Evidence Test 4. The rule is 400–564 mph (787-9 cruise, 490 kt TAS). Bowl and torus distances are shortest paths over a fine mesh of each surface (16 directions per step), which overstates them by about 1–3%.</p>`)}
 {const rowsS=K.map(k=>{const s=SH[k],r=s.res,c=r.cesar,dl=r.daylen;return `<tr><td>${s.label}</td><td class="n">${f(s.sun.rms_med,s.sun.rms_med<1?3:1)}° (${s.sun.n_pass}/${s.sun.n}) ${yn(T[k].sun)}</td><td class="n">${f(c.CAUDE)}°, ${f(c.GRANADA)}° ${yn(T[k].cesar)}</td><td class="n">${Object.entries(dl).map(([nm,[v,p]])=>`${nm.split(' ')[0]} ${v>=1439?'never sets':hm(v)}`).join('<br>')} ${yn(T[k].daylen)}</td></tr>`}).join('');
  card('csky','C · Contest, part 2: the sky',`
  <p>For each shape, at each half hour of Dec 21, 2025, the Sun is free to sit anywhere that shape allows (above the plane, inside the shell, anywhere for the others). One light-bending curvature per shape is also fitted to all the instants together.</p>
  <div class="wrap"><table><tr><th>Shape</th><th>Sun-angle error, median (instants ≤ 0.5°)</th><th>Noon sticks, measured 49.30°/50.00°, 52.86°</th><th>Day length (published: Sydney 14:24:46, Buenos Aires 14:28:51, Cape Town 14:25:06, New York 9:15:16, Tokyo 9:44)</th></tr>${rowsS}</table></div>
- <p>Every shape except free 3D ends up with a local Sun a few thousand km from the places. That Sun can be seen from everywhere at once, so it never sets. Even with bending light, the best of them still misses the angles by 7–10° on a typical instant.</p>
- <div class="wrap"><table><tr><th>Shape</th><th>Dunlop dip, 482 ft (measured 21.3′)</th><th>Burj sunset delay, 452 m / 828 m (reported 3–4 min)</th><th>Size ratio low ÷ high place: Sun, Moon (ephemeris ${f(SH.free3d.res.size.Sun.eph,4)}, ${f(SH.free3d.res.size.Moon.eph,4)})</th></tr>${K.map(k=>{const r=SH[k].res;return `<tr><td>${SH[k].label}</td><td class="n">${f(r.dip.dunlop,1)}′</td><td class="n">${f(r.dip.burj452,1)} / ${f(r.dip.burj828,1)} min ${yn(T[k].dip)}</td><td class="n">${f(r.size.Sun.fit,3)}, ${f(r.size.Moon.fit,3)} ${yn(T[k].size)}</td></tr>`}).join('')}</table></div>
+ <p>Every shape except free 3D ends up with a Sun within ${km(Math.max(...K.filter(k=>k!=='free3d').map(k=>SH[k].res.size.Sun.h)))} km of the places it lights. On the shapes where it's visible from all five cities all day, "never sets" in the table means just that. Even with its best light-bending setting, each of these shapes misses the angles by several degrees at a typical instant (median shown). Note that any light bending at all keeps the Sun within 2 ÷ |κ| of the observer, so a bending setting can't be combined with a far-away Sun.</p>
+ <div class="wrap"><table><tr><th>Shape</th><th>Dunlop dip, 482 ft (measured 21.3′)</th><th>Burj sunset delay, 452 m / 828 m (reported 3–4 min)</th><th>Apparent size, high place ÷ low place: Sun, Moon (ephemeris ${f(SH.free3d.res.size.Sun.eph,4)}, ${f(SH.free3d.res.size.Moon.eph,4)})</th></tr>${K.map(k=>{const r=SH[k].res;return `<tr><td>${SH[k].label}</td><td class="n">${f(r.dip.dunlop,1)}′</td><td class="n">${f(r.dip.burj452,1)} / ${f(r.dip.burj828,1)} min ${yn(T[k].dip)}</td><td class="n">${f(r.size.Sun.fit,3)}, ${f(r.size.Moon.fit,3)} ${yn(T[k].size)}</td></tr>`}).join('')}</table></div>
  <div class="math">dip = √(2h × (1/R_ground − κ_shape − 0.13/6371)), where R_ground is the shape's own curvature (negative = concave), κ_shape is the light bending that shape chose, and 0.13 is standard refraction
 free 3D, Dunlop: √(2 × 0.1469 × (1/${km(SH.free3d.res.dip.Rd)} − 0 − 0.0000204)) = ${f(SH.free3d.res.dip.dunlop,1)}′
 hollow shell: the ground curves up (−1/${km(-SH.hollow.res.dip.Rd)}) but its light bends up even harder (κ = −1/${km(-1/SH.hollow.kappa)}), so: ${f(SH.hollow.res.dip.dunlop,1)}′</div>
- <p class="note">Sun-angle data: Tier B (ephemeris, geometric altitude). Sticks: ESA CESAR. Dip: Thorn 1954. Burj: press reports. All are listed on the <a href="fit-3d.html">fit-3d page</a>.</p>`)}
+ <p class="note">Rules: dip within ±1′ of 21.3′, and delay at the 828 m top between 2 and 5 min. The Sun's sinking rate (0.25° × cos 25.2° per minute) is taken from the clock for every shape. The torus uses its own curvature in the direction of the horizon, approximated as 1/√K. Only places where the Sun was more than 5° up are fitted; that drops the near-horizon angles where a local Sun does worst. Sun-angle data: Tier B (ephemeris, geometric altitude). Sticks: ESA CESAR. Dip: Thorn 1954. Burj: press reports. All are listed on the <a href="fit-3d.html">fit-3d page</a>.</p>`)}
 {const d=1.496e8,Rr=D.R,sc=Rr*Rr/d,mc=Rr*Rr/384400;
  card('tie','D · The tie that geometry can’t break',`
  <p>Turn the free 3D shape inside out with a mirror-like map called <i>inversion</i>: every point at distance r from the center moves to distance R²/r. The surface stays put; everything outside goes inside. Inversion keeps every angle (it is conformal). So every angle measured at the ground stays the same, and every proof above that the free 3D shape passes is passed here too, by construction.</p>
@@ -160,7 +166,7 @@ function draw(){const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(devicePixe
  const lit=P.map((p,i)=>{const d=S.map((v,j)=>v-p[j]),L=Math.hypot(...d),a=Math.asin(Math.max(-1,Math.min(1,(d[0]*up(i)[0]+d[1]*up(i)[1]+d[2]*up(i)[2])/L)))+Math.asin(Math.max(-1,Math.min(1,s.kappa*L/2)));return a>0});
  if(cur==='free3d'||cur==='hollow'){cx.beginPath();cx.arc(w/2,h/2,D.R*k,0,7);cx.fillStyle='#eef1f6';cx.fill();cx.strokeStyle='#1b1f27';cx.lineWidth=1.5;cx.stroke()}
  for(const pass of [0,1]){for(const bad of [false,true]){cx.beginPath();for(const [i,j] of D.edges){const fr=front(i)&&front(j);if((pass===1)!==fr)continue;
-   const L=Math.hypot(...P[i].map((v,q)=>v-P[j][q])),meas=s.meas?.[0];const e=Math.abs(L/edgeLen(i,j)-1)>.05;if(e!==bad)continue;cx.moveTo(Q[i][0],Q[i][1]);cx.lineTo(Q[j][0],Q[j][1])}
+   const L=Math.hypot(...P[i].map((v,q)=>v-P[j][q]));const e=Math.abs(L/EK.get(i+','+j)-1)>.05;if(e!==bad)continue;cx.moveTo(Q[i][0],Q[i][1]);cx.lineTo(Q[j][0],Q[j][1])}
    cx.strokeStyle=bad?(pass?'#b8322a':'#e6a19c'):(pass?'#8f99aa':'#d5dae2');cx.lineWidth=bad?1.1:.7;cx.stroke()}}
  const ord=[...Q.keys()].sort((a,b)=>Q[a][2]-Q[b][2]);
  for(const i of ord){const fr=front(i);cx.globalAlpha=fr?1:.3;cx.beginPath();cx.arc(Q[i][0],Q[i][1],fr?3:2,0,7);cx.fillStyle=lit[i]?'#f2c94c':'#24324f';cx.fill();if(fr){cx.lineWidth=.6;cx.strokeStyle='#1b1f27';cx.stroke()}}cx.globalAlpha=1;
@@ -168,8 +174,7 @@ function draw(){const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(devicePixe
  if(far){const a=pr([0,0,0]),dir=nrm(Sc),b=pr(dir.map(x=>x*ext*.95));cx.strokeStyle='#e0950a';cx.lineWidth=2.5;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();cx.font='600 13px system-ui';cx.fillStyle='#152033';cx.fillText('to the Sun',b[0]+6,b[1]-6)}
  else{const q=pr(Sc);cx.beginPath();cx.arc(q[0],q[1],9,0,7);cx.fillStyle='#f2a516';cx.fill();cx.lineWidth=1.5;cx.strokeStyle='#1b1f27';cx.stroke();cx.font='600 13px system-ui';cx.fillStyle='#152033';cx.fillText('Sun',q[0]+12,q[1]-8)}
  const row=s.sun_rows[36];$('tag').textContent=`${s.label} · 18:00 UTC · Sun-angle error ${f(row[1],row[1]<1?3:1)}° · distances off ${f(s.dist.rms*100,s.dist.rms<.01?2:1)}% RMS · ${T[cur]?Object.values(T[cur]).filter(Boolean).length:0} of 9 proofs`}
-// measured neighbor length: recover from the free 3D fit's surface distance (matches the measured lengths to 0.05%)
-const P3=SH.free3d.P,Rr=D.R;function edgeLen(i,j){const a=P3[i],b=P3[j],la=Math.hypot(...a),lb=Math.hypot(...b);return Rr*Math.acos(Math.max(-1,Math.min(1,(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/la/lb)))}
+const EK=new Map(D.edges.map(([i,j],q)=>[i+','+j,D.edge_km[q]]));   // measured neighbor lengths
 const ptr=new Map();let pinch=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
 cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const [x,y]=ptr.get(e.pointerId);if(ptr.size===1){yaw-=(e.clientX-x)*.008;pit=Math.max(-1.57,Math.min(1.57,pit+(e.clientY-y)*.008))}

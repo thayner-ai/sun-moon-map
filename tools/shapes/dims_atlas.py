@@ -15,7 +15,8 @@ rng=np.random.default_rng(7); dims=[]
 X3ref=np.array(H['X3'])
 import os
 PREV=json.load(open(W+'dims_atlas.json')) if os.path.exists(W+'dims_atlas.json') else None
-for dim in ([] if PREV else [2,3,4,5]):
+PREV=None
+for dim in [2,3,4,5]:
     best=None
     for s in range(4):
         X0=rng.normal(0,5000,(n,dim))
@@ -23,15 +24,16 @@ for dim in ([] if PREV else [2,3,4,5]):
         X,r=stress(X0)
         rms=float(np.sqrt((r**2).mean()))
         if best is None or rms<best[0]: best=(rms,float(abs(r).max()),X)
+    rand=(best[0],best[1]); seed='random'
     # also start from the best lower-dimension result padded with small noise (so a higher dimension is never worse by bad luck)
     if dims:
-        Xp=np.c_[dims[-1]['X'],rng.normal(0,50,(n,dim-dims[-1]['X'].shape[1]))]; X,r=stress(Xp); rms=float(np.sqrt((r**2).mean()))
-        if rms<best[0]: best=(rms,float(abs(r).max()),X)
+        Xp=np.c_[dims[-1]['X'],np.zeros((n,dim-dims[-1]['X'].shape[1]))]; X,r=stress(Xp); rms=float(np.sqrt((r**2).mean()))
+        if rms<best[0]: best=(rms,float(abs(r).max()),X); seed='best %dD result + a zero extra axis'%(dim-1)
     if dim==3:
         X,r=stress(X3ref); rms=float(np.sqrt((r**2).mean()))
-        if rms<best[0]: best=(rms,float(abs(r).max()),X)
+        if rms<best[0]: best=(rms,float(abs(r).max()),X); seed='fit-3d result'
     Xc=best[2]-best[2].mean(0); sv=np.linalg.svd(Xc,compute_uv=False)
-    dims.append({'dim':dim,'rms':best[0],'max':best[1],'sv':(sv/sv[0]).tolist(),'X':best[2]})
+    dims.append({'dim':dim,'rms':best[0],'max':best[1],'rand_rms':rand[0],'rand_max':rand[1],'seed':seed,'sv':(sv/sv[0]).tolist(),'X':best[2]})
     print(dim,best[0],best[1],(sv/sv[0]).round(4))
 # atlas: patches around evenly spaced centers; each laid flat by its own distances (all pairs inside the patch)
 def cmds(Dm,dim=2):
