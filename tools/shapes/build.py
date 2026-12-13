@@ -6,7 +6,7 @@ import numpy as np
 Dm=np.array(S['D'])[np.ix_(H['keep'],H['keep'])]; EL=[round(float(Dm[i,j]),1) for i,j in H['E']]   # measured neighbor lengths, km
 area=sum(d[2] for d in H['defects'])
 out={'dims':DA['dims'],'layouts':json.load(open(W+'layouts_log.json')),'atlas':{k:DA[k] for k in ['gap_total_deg','gap_n','gap_median','patch_rms_median','patch_rms_max','patch_n','patches_flat','size']},
-     'fan_area_km2':area,'codes':[S['codes'][i] for i in H['keep']],'names':[S['names'][i] for i in H['keep']],'edges':H['E'],'edge_km':EL,**C}
+     'fan_area_km2':area,'codes':[S['codes'][i] for i in H['keep']],'names':[S['names'][i] for i in H['keep']],'edges':H['E'],'edge_km':EL,'magnet':json.load(open(W+'magnet.json')),**C}
 import math
 def clean(x):
     if isinstance(x,float) and not math.isfinite(x): return None   # infinite radius (flat ground) is written as null
