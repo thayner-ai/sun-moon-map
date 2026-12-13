@@ -67,7 +67,7 @@ for shape in ['plane','free3d','hollow','bowl','torus']:
     p=best.x; c=p[:3]*scale; m=p[3:]; B=field(c,m,X); I,F=IF(B,UP)
     dI=I-Iobs; dF=F/Fobs-1
     r={'dI_med':float(np.median(abs(dI))),'dF_med':float(np.median(abs(dF))),'dI_max':float(abs(dI).max()),'dF_max':float(abs(dF).max()),
-       'pass':bool(np.median(abs(dI))<=5 and np.median(abs(dF))<=0.10),'dipole_c':c.round(0).tolist(),'dipole_depth':None,
+       'pass':bool(np.median(abs(dI))<=5 and np.median(abs(dF))<=0.10),'ls_cost':float(best.cost),'rms_dI':float(np.sqrt((dI**2).mean())),'rms_dF':float(np.sqrt((dF**2).mean())),'n5':int((abs(dI)<=5).sum()),'n10':int((abs(dF)<=0.10).sum()),'dipole_c':c.round(0).tolist(),'dipole_depth':None,
        'per':[[obs[i]['c'],round(float(I[i]),1),round(float(dI[i]),1),round(float(dF[i])*100,1)] for i in range(len(obs))],'X':X.round(0).tolist()}
     if shape in ('free3d','hollow'):
         r['dipole_from_center_km']=float(np.linalg.norm(c))
@@ -75,7 +75,7 @@ for shape in ['plane','free3d','hollow','bowl','torus']:
         B=field(pin,o2.x,X); I2,F2=IF(B,UP); r['pinned']={'dI_med':float(np.median(abs(I2-Iobs))),'dF_med':float(np.median(abs(F2/Fobs-1)))}
         # tilt of the fitted magnet against the fitted Sun's daily axis (both from this shape's own fits)
         tr=np.array(C['shapes'][shape]['track'],float); tr=tr/np.linalg.norm(tr,axis=1,keepdims=True); tc=tr-tr.mean(0); ax=np.linalg.svd(tc)[2][2]   # directions only: the far Sun's distance is not pinned down
-        r['tilt_deg']=float(math.degrees(math.acos(min(1,abs(ax@(o2.x/np.linalg.norm(o2.x)))))))
+        r['tilt_deg']=float(math.degrees(math.acos(min(1,abs(ax@(m/np.linalg.norm(m)))))))   # tilt of the free (best-fit) magnet
     else:
         # depth of the magnet below the nearest place (negative = above the surface)
         dmin=np.argmin(np.linalg.norm(X-c,axis=1)); r['dipole_depth']=float(-(c-X[dmin])@UP[dmin])
