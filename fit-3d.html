@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>3D Map from Measurements</title>
+<style>
+/* Measurements-only 3D map: places, Sun and Moon fitted to measured distances and angles, with no globe or flat starting shape */
+:root{--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:#f4f6fa;--card:#fff;--ink:#152033;--mute:#566275;--line:#d8dee8;--acc:#2459c4;--ok:#17784c;--bad:#b8322a;--np:#7a5a00;--chip:#eef2f8;--sun:#f2a516}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
+main{padding:max(12px,env(safe-area-inset-top,0px)) max(4vw,14px) 48px;max-width:1100px;margin:0 auto}
+.back{display:inline-block;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--acc);margin:0 6px 8px 0}
+h1{font:800 clamp(24px,4vw,36px)/1.15 var(--f);letter-spacing:-.02em;margin:6px 0 6px}
+h2{font:800 19px/1.25 var(--f);margin:0 0 8px}
+h3{font:700 16px/1.3 var(--f);margin:12px 0 4px}
+.lede{color:var(--mute);margin:0 0 14px;max-width:72ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.fig{position:relative;width:100%;aspect-ratio:1;max-height:78svh;background:#fff;border:1px solid #1b1f27;border-radius:10px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fig .hint{position:absolute;left:8px;bottom:6px;font-size:12px;color:#4a5466;pointer-events:none;background:#ffffffcc;padding:1px 4px;border-radius:4px}
+.fig .tag{position:absolute;left:8px;top:6px;font-size:13px;color:#152033;background:#ffffffd9;padding:2px 6px;border-radius:5px;pointer-events:none;max-width:90%}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{font:600 13px var(--f);border:0;background:var(--card);color:var(--ink);padding:7px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #1b1f27;vertical-align:-1px;margin-right:4px}
+.chip{display:inline-block;font:700 12px/1 var(--f);padding:4px 7px;border-radius:999px;white-space:nowrap}
+.c-ok{background:#dff3e8;color:var(--ok)}.c-bad{background:#fbe3e1;color:var(--bad)}.c-np{background:#fdf1d2;color:var(--np)}.c-a{background:#e5edfb;color:var(--acc)}.c-b{background:#efe9fb;color:#5b3fb0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 5px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{overflow-x:auto}
+.math{font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--chip);border-radius:8px;padding:8px 10px;margin:8px 0;overflow-x:auto;white-space:pre-wrap}
+.note{color:var(--mute);font-size:14px}
+details.card{padding:0}details.card>summary{list-style:none;cursor:pointer;padding:14px}details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2{display:inline;margin:0}details.card .body{padding:0 14px 14px}
+details.card>summary .v{float:right;margin-left:8px}
+.score{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:760px){.score{grid-template-columns:1fr 1fr}}
+.big{font:800 28px/1 var(--f)}
+svg text{font:12px var(--f);fill:#3b4556}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a><a class="back" href="evidence.html">Evidence page</a><a class="back" href="corrected-map.html">Globe-corrected flat map</a>
+<h1>3D map from measurements only</h1>
+<p class="lede">No globe and no flat Earth go in. The fit gets distances between places and the angles people at those places would measure to the Sun and Moon. It works out where the places, the Sun and the Moon must sit in 3D space to match those numbers. Then it tests the hypothesis that the Sun and Moon are local, inside the atmosphere. Pass/fail rules were <a href="data/fit3d-thresholds.json">written down and committed</a> before any fit was run.</p>
+
+<section class="card" aria-labelledby="sH"><h2 id="sH">Score</h2><div class="score" id="score"></div>
+<p class="note">Data tiers: <span class="chip c-a">A · raw observation</span> a direct measurement or record (survey angles, airline block times, stick shadows, a timed sunset, theodolite dip). <span class="chip c-b">B · derived</span> a number calculated from published survey coordinates or an ephemeris; it carries the model that produced it, so its result is shown in its own column.</p></section>
+
+<section class="card" aria-labelledby="vH"><h2 id="vH">The fitted shape</h2>
+<div class="fig"><canvas id="gl"></canvas><div class="tag" id="tag"></div><div class="hint">Drag to turn · pinch or wheel to zoom</div></div>
+<div class="ctl">
+ <div class="seg" id="mode"><button data-v="sun" aria-pressed="true">Sun · Dec 21, 2025</button><button data-v="ecl" aria-pressed="false">Eclipse · Aug 2, 2027</button></div>
+ <div class="seg" id="shape"><button data-v="3d" aria-pressed="true">Best 3D fit</button><button data-v="2d" aria-pressed="false">Best flat fit</button></div>
+ <div class="seg" id="sunm"><button data-v="free" aria-pressed="true">Sun from the angles</button><button data-v="h10000" aria-pressed="false">Local Sun ≤ 10,000 km</button></div>
+</div>
+<input type="range" id="t" min="0" max="47" value="36" aria-label="Time">
+<div class="leg" id="leg"></div>
+<p class="note">Every dot is a place (563 airports, airfields and measurement sites). Gray lines are the 2,449 neighbor distances the shape is built from. The pale surface is the smoothest shape through the fitted dots; nothing about latitude or longitude is drawn because the fit never sees them. Distances cannot tell a shape from its mirror image, so one axis is flipped to read like an ordinary map. No angle or distance changes.</p>
+</section>
+
+<div id="proofs"></div>
+
+<section class="card"><h2>Method, limits and how to rerun</h2>
+<p class="note"><b>Where the circularity is.</b> The Tier B distances come from published coordinates, and those come from geodetic surveys that are reduced on an ellipsoid. A fit to them can only say what shape those published numbers require. The Tier B Sun and Moon angles come from an ephemeris built on a distant Sun and an orbiting Moon. A local Sun is tested here by asking whether any point inside the atmosphere can reproduce those angles. The Tier A checks (Gauss's survey triangle, airline block times, stick shadows, a timed sunset, theodolite dip and the Burj Khalifa reports) do not pass through either model, and they are scored on their own.</p>
+<p class="note"><b>Accuracy of the fitted "up".</b> At each place, "up" is the normal of one smooth surface (a general quadric, which can be a plane, bowl, saddle, cylinder or sphere) fitted through all the fitted places. When checked afterward against published survey normals, it is off by 0.08° median and 0.19° at worst. That limits how well the Sun's distance can be read from angles (see Proof 5) and how tightly the eclipse shadow can be placed (Proof 9).</p>
+<p class="note"><b>Steps.</b> 1 <code>tools/fit3d/sites.py</code> picks the places and measures every distance. 2 <code>tools/fit3d/shape.py</code> builds the shape. 3 <code>tools/fit3d/angles.js</code> asks the ephemeris for each place's Sun and Moon angles. 4 <code>tools/fit3d/fit.py</code> fits the Sun and Moon and scores each proof, writing <code>data/fit3d.json</code>. Places come from the <a href="https://github.com/mborsetti/airportsdata">airportsdata</a> package (version 20261207), distances from <a href="https://geographiclib.sourceforge.io/">GeographicLib</a> (WGS84) and angles from <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Built Dec 12, 2026; sources accessed that day unless noted.</p>
+</section>
+<a class="back" href="index.html">← Back to the map</a><a class="back" href="evidence.html">Evidence page</a>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const F=await (await fetch('data/fit3d.json')).json();
+const KM=1.609344, mi=k=>Math.round(k/KM).toLocaleString(), km=k=>Math.round(k).toLocaleString(), f=(x,d=2)=>Number(x).toFixed(d);
+const chip=(c,t)=>`<span class="chip c-${c}">${t}</span>`, OK=b=>b?chip('ok','Match'):chip('bad','Miss');
+const A=chip('a','Tier A'),B=chip('b','Tier B');
+const hm=m=>{m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const toMin=s=>{const p=s.split(':').map(Number);return p[0]*60+p[1]+(p[2]||0)/60};
+const proofs=[];const score={shape:{flat:[],fit:[]},sky:{local:[],free:[]}};
+function proof(id,title,tier,verdicts,html){proofs.push(`<details class="card" id="${id}"${id==='p1'?' open':''}><summary><h2>${title}</h2> ${tier} <span class="v">${verdicts}</span></summary><div class="body">${html}</div></details>`)}
+// ---------- 1 shape
+{const e3=F.shape_edge_rms3*100,e2=F.shape_edge_rms2*100,m3=F.shape_edge_max3*100,m2=F.shape_edge_max2*100,p3=e3<=1,p2=e2<=1;
+ score.shape.fit.push(p3);score.shape.flat.push(p2);
+ proof('p1','1 · Shape from distances',B,`Flat ${OK(p2)} 3D ${OK(p3)}`,`
+ <p>Each place is joined to up to ${F.shape_k} nearest places within ${km(F.shape_cap_km)} km (${mi(F.shape_cap_km)} mi): ${F.shape_edges.toLocaleString()} measured distances, median ${km(F.shape_edge_len_median)} km (${mi(F.shape_edge_len_median)} mi). The fit then places the ${F.shape_n} places so those distances come out as close as possible, once in 3D and once forced flat. ${F.shape_dropped.length} places across a wide ocean gap had no neighbor within the limit and were left out: ${F.shape_dropped.join(', ')}.</p>
+ <div class="math">residual = (fitted length − measured length) ÷ measured length
+best 3D fit:   RMS ${f(e3,3)}%, worst ${f(m3,2)}%   → ${p3?'≤':'>'} 1% ${p3?'pass':'fail'}
+best flat fit: RMS ${f(e2,2)}%,  worst ${f(m2,1)}%  → ${p2?'≤':'>'} 1% ${p2?'pass':'fail'}</div>
+ <p>The 3D result is closest to this simple shape: a sphere of radius ${km(F.shape_sphere_R_km)} km (${mi(F.shape_sphere_R_km)} mi) fits it with an RMS gap of ${f(F.shape_sphere_rms_km,1)} km. A plane through the same points misses by ${km(F.shape_plane_rms_km)} km RMS. The best smooth surface (a general quadric) has semi-axes ${F.quadric.semi_axes_km.map(km).join(', ')} km. That is nearly round; it recovers only part of the 21 km flattening the survey ellipsoid has. [Likely] the cause is that a single radius was used to turn the longer surface distances into straight lines (next paragraph).</p>
+ <p class="note">How it got there without a starting shape: (A) local distances only, from scratch (RMS ${f(F.shape_stageA.rms*100,2)}%). Large ocean gaps leave that network bendable, so (B) every surface distance was turned into a straight line using the curvature measured in Proof 2, embedded all at once, and (C) refined on the ${F.shape_stageA.pairsC.toLocaleString()} pairs up to 4,000 km. For pairs that short, a 10 km error in the radius used changes a straight line by under 0.3 km. The residuals above are against the measured local distances. The fit's 4th dimension carries only ${f(F.shape_stageA.evB[3]/F.shape_stageA.evB[2]*100,2)}% of the 3rd's weight, so the places need 3 dimensions, and no more.</p>`)}
+// ---------- 2 curvature
+{const d=F.shape_defect_median_deg,flat=Math.abs(d)<=0.1,t=F.fan.tri,sum=t.reduce((a,x)=>a+x[5],0),ar=t.reduce((a,x)=>a+x[6],0),Rk=Math.sqrt(ar/3/((360-sum)*Math.PI/180));
+ score.shape.flat.push(flat);score.shape.fit.push(!flat);
+ const H=F.defect_hist,mx=Math.max(...H),bw=300/H.length;
+ const bars=H.map((v,i)=>`<rect x="${30+i*bw}" y="${130-v/mx*110}" width="${bw-1}" height="${v/mx*110}" fill="#2459c4"/>`).join('');
+ proof('p2','2 · Curvature from angle sums',B,`Flat ${OK(flat)} Curved ${OK(!flat)}`,`
+ <p>This uses no layout at all. Around any place, the triangles formed with its neighbors have angles that follow from the three measured side lengths alone (law of cosines). On a flat surface they add up to exactly 360°. Anything short of 360° is curvature you can measure from the ground (Gauss's Theorema Egregium).</p>
+ <p>Worked example: Denver, ${t.length} triangles. Each angle = arccos((a² + b² − c²) ÷ 2ab), where c is the side facing Denver.</p>
+ <div class="wrap"><table><tr><th>Neighbors</th><th>a, b (km)</th><th>c (km)</th><th>Angle at Denver</th></tr>${t.map(x=>`<tr><td>${x[0]} · ${x[1]}</td><td class="n">${x[2]}, ${x[3]}</td><td class="n">${x[4]}</td><td class="n">${f(x[5],4)}°</td></tr>`).join('')}</table></div>
+ <div class="math">sum = ${f(sum,4)}°   shortfall = 360 − ${f(sum,4)} = ${f(360-sum,4)}°
+radius = √(area ÷ 3 ÷ shortfall in radians) = √(${km(ar/3)} km² ÷ ${f((360-sum)*Math.PI/180,6)}) = ${km(Rk)} km</div>
+ <p>Across all ${F.shape_defect_n} places with neighbors on every side, the median shortfall is <b>${f(d,3)}°</b>. The rule set before fitting calls a surface flat if that median is within ±0.1° of 0, so this one is curved. The median implied radius is ${km(F.shape_R_from_defect_median)} km (${mi(F.shape_R_from_defect_median)} mi); the middle half falls between ${F.shape_R_from_defect_iqr.map(km).join(' and ')} km.</p>
+ <svg viewBox="0 0 340 160" width="100%" style="max-width:520px" role="img" aria-label="Histogram of angle shortfalls"><line x1="30" y1="130" x2="330" y2="130" stroke="#1b1f27"/>${bars}<text x="30" y="148">0°</text><text x="${30+bw*10}" y="148">0.5°</text><text x="${30+bw*20}" y="148">1.0°</text><text x="${30+bw*30-20}" y="148">1.5°</text><text x="30" y="14">Places by angle shortfall (a flat surface puts all of them at 0°)</text></svg>`)}
+// ---------- 3 Gauss
+{const g=F.gauss,R0=F.shape_R_from_defect_median,p=R0>=g.R_range[0]&&R0<=g.R_range[1];score.shape.fit.push(p);score.shape.flat.push(false);
+ proof('p3','3 · Gauss’s survey triangle (1820s)',A,`Flat ${OK(false)} 3D ${OK(p)}`,`
+ <p>Gauss measured the angles of the triangle Inselsberg · Hohehagen · Brocken by theodolite and heliotrope. Its longest side is about 107 km. The three angles add to more than 180°:</p>
+ <div class="math">${Object.entries(g.angles).map(([k,v])=>`${k.padEnd(11)} ${f(v,6)}°`).join('\n')}
+sum − 180° = ${f(g.excess_arcsec,3)}″   (a flat triangle gives 0″)</div>
+ <p>The excess equals area ÷ radius². The area comes from the measured side Inselsberg–Brocken (${f(g.side_km*1000,2)} m) and the angles, each first reduced by a third of the excess:</p>
+ <div class="math">area = b²·sin A·sin C ÷ (2·sin B) = ${km(g.area_km2)} km²
+radius = √(area ÷ excess) = √(${km(g.area_km2)} ÷ ${(g.excess_arcsec/206264.806).toExponential(4)}) = ${km(g.R)} km
+with the measured angle sum good to ±⅔″: ${g.R_range.map(km).join(' to ')} km</div>
+ <p>The distance fit's radius, ${km(R0)} km, ${p?'falls inside':'falls outside'} that range. A flat surface would need 0″.</p>
+ <p class="note">Angles and side: Jordan, <i>Handbuch der Vermessungskunde</i> §40–41 (<a href="https://digital.ub.uni-paderborn.de/download/pdf/7975297.pdf">Paderborn digital copy</a>). Gauss's own reductions (−4.951″ at each corner, excess 14.85348″) are quoted in <a href="https://arxiv.org/pdf/2208.12757">arXiv 2208.12757</a>. Breitenberger (1984), <a href="https://doi.org/10.1007/BF00327704">Arch. Rational Mech. 31</a>, reports that the measured sum differed from 180° plus the computed excess by less than ⅔″.</p>`)}
+// ---------- 4 flights
+{const rows=F.flights.map(r=>{const h=(r.out+r.back)/60,v3=2*r.d3/h/KM,v2=2*r.d2/h/KM,ok=v=>v>=400&&v<=564;return {...r,h,v3,v2,ok3:ok(v3),ok2:ok(v2)}});
+ const a3=rows.every(r=>r.ok3),a2=rows.every(r=>r.ok2);score.shape.fit.push(a3);score.shape.flat.push(a2);
+ proof('p4','4 · Airline block times',A,`Flat ${OK(a2)} 3D ${OK(a3)}`,`
+ <p>Published fastest scheduled block times, both directions (FlightConnections, accessed Nov 29, 2026; listed on the <a href="evidence.html">Evidence page</a>, Test 4). Averaging out and back cancels most of the wind. The distance comes from each fit: around the fitted surface for 3D, and a straight line for the best flat fit.</p>
+ <div class="wrap"><table><tr><th>Route</th><th>Out + back</th><th>3D fit</th><th>Flat fit</th></tr>${rows.map(r=>`<tr><td>${r.a}–${r.b}</td><td class="n">${hm(r.out)} + ${hm(r.back)}</td><td class="n">2 × ${mi(r.d3)} mi ÷ ${f(r.h,2)} h = ${Math.round(r.v3)} mph ${OK(r.ok3)}</td><td class="n">2 × ${mi(r.d2)} mi ÷ ${f(r.h,2)} h = ${Math.round(r.v2)} mph ${OK(r.ok2)}</td></tr>`).join('')}</table></div>
+ <p class="note">Pass band 400–564 mph. 564 mph is the 787-9 cruise speed, 490 kt TAS (<a href="https://skybrary.aero/aircraft/b789">SKYbrary</a>). The 400 mph floor is Claude's choice, set before fitting, to allow for taxi, climb and routing.</p>`)}
+// ---------- 5 Sun angles
+{const rows=F.sun_dec,P=F.profile,thr=.5,fr=rows.filter(r=>r.free[1]<=thr).length,lo=rows.filter(r=>r.h10000[1]<=thr).length,l1=rows.filter(r=>r.h100[1]<=thr).length;
+ const pf=fr===rows.length,pl=lo===rows.length;score.sky.free.push(pf);score.sky.local.push(pl);
+ const med=k=>{const a=rows.map(r=>r[k][1]).sort((x,y)=>x-y);return a[a.length>>1]};
+ const W=320,Hh=170,lx=h=>30+(Math.log10(h)-2)/(Math.log10(1.496e8)-2)*(W-40),ly=v=>150-Math.log10(Math.max(v,.01)+0)/2*0-((Math.log10(Math.max(v,.02))+2)/(Math.log10(100)+2))*130;
+ const lines=P.rows.map((r,i)=>`<polyline fill="none" stroke="${i===9?'#b8322a':'#2459c466'}" stroke-width="${i===9?2:1}" points="${r.rms.map((v,k)=>lx(P.h[k])+','+ly(v)).join(' ')}"/>`).join('');
+ proof('p5','5 · Sun height from simultaneous angles',B,`Local ${OK(pl)} Free ${OK(pf)}`,`
+ <p>At each 10-minute mark on Dec 21, 2025 (144 instants), every place where the Sun stood more than 5° up gives one angle, 161 to 278 places at once. The fit looks for the one point in space that matches all of those angles together. "Up" at each place comes from the fitted shape (Method, below).</p>
+ <div class="math">predicted angle = arcsin( up · (Sun − place) ÷ |Sun − place| )
+free Sun:               median RMS ${f(med('free'),3)}°  → ${fr} of ${rows.length} instants ≤ 0.5°
+Sun ≤ 10,000 km high:   median RMS ${f(med('h10000'),1)}°   → ${lo} of ${rows.length}
+Sun ≤ 100 km high:      median RMS ${f(med('h100'),1)}°   → ${l1} of ${rows.length}</div>
+ <p><b>How close can the Sun be?</b> For each fixed height, the best direction was found and its RMS recorded (every 2 hours, one line each; 18:00 UTC in red). The RMS reaches 0.5° only once the Sun is at least <b>${km(P.hmin)} km (${mi(P.hmin)} mi)</b> away. That is ${Math.round(P.hmin/10000)} times the 10,000 km top of the exosphere (<a href="https://science.nasa.gov/earth/earth-atmosphere/earths-atmosphere-a-multi-layered-cake/">NASA</a>). Past about 10 million km the angles stop changing at this precision, so they set no upper limit.</p>
+ <svg viewBox="0 0 ${W} ${Hh+10}" width="100%" style="max-width:560px" role="img" aria-label="Angle error versus Sun height"><line x1="30" y1="150" x2="${W-10}" y2="150" stroke="#1b1f27"/><line x1="30" y1="10" x2="30" y2="150" stroke="#1b1f27"/>
+ <line x1="30" x2="${W-10}" y1="${ly(.5)}" y2="${ly(.5)}" stroke="#17784c" stroke-dasharray="4 3"/><text x="${W-60}" y="${ly(.5)-4}">0.5° rule</text>
+ <line y1="10" y2="150" x1="${lx(1e4)}" x2="${lx(1e4)}" stroke="#f2a516" stroke-dasharray="4 3"/><text x="${lx(1e4)+3}" y="22">top of the</text><text x="${lx(1e4)+3}" y="35">atmosphere</text>
+ ${lines}${[100,1e4,1e6,1e8].map(h=>`<text x="${lx(h)-10}" y="165">${h>=1e6?(h/1e6)+'M':h>=1e3?(h/1e3)+'k':h} km</text>`).join('')}
+ ${[.1,1,10,60].map(v=>`<text x="2" y="${ly(v)+4}">${v}°</text>`).join('')}</svg>
+ <p class="note">Angles: Astronomy Engine, geometric altitude (no refraction), for each place's published coordinates. Tier B: the ephemeris assumes a distant Sun. The question is whether a point inside the atmosphere can reproduce what it says people measure. The direct-measurement version of this test is Proof 6.</p>`)}
+// ---------- 6 CESAR
+{const c=F.cesar,m=c.measured,fits=Object.fromEntries(c.fits),rms=k=>Math.sqrt(((fits[k].CAUDE-m.CAUDE[0])**2+(fits[k].CAUDE-m.CAUDE[1])**2+(fits[k].GRANADA-m.GRANADA[0])**2)/3);
+ const pf=rms('free')<=.5,pl=rms('h10000')<=.5;score.sky.free.push(pf);score.sky.local.push(pl);
+ proof('p6','6 · Noon stick shadows, Mar 21, 2018',A,`Local ${OK(pl)} Free ${OK(pf)}`,`
+ <p>ESA CESAR schools measured noon shadows in Spain. From Caude: 100 cm stick, 86.0 cm and 83.9 cm shadows, so the Sun stood at 49.30° and 50.00°. From Granada: 101 cm stick, 76.5 cm shadow, 52.86° (<a href="https://cesar.esa.int/upload/201808/eratosthenescaude21mar2018_v2_03apr2018.pdf">CESAR PDF</a>). The Sun was fitted to every place's angles that day, then asked to predict these two sites' noon heights:</p>
+ <div class="wrap"><table><tr><th>Sun</th><th>Caude</th><th>Granada</th><th>RMS vs the 3 readings</th></tr>${['free','h10000','h100'].map(k=>`<tr><td>${{free:'From the angles',h10000:'≤ 10,000 km',h100:'≤ 100 km'}[k]}</td><td class="n">${f(fits[k].CAUDE)}°</td><td class="n">${f(fits[k].GRANADA)}°</td><td class="n">${f(rms(k),2)}° ${k==='h100'?'':OK(rms(k)<=.5)}</td></tr>`).join('')}</table></div>
+ <p class="note">Why it takes many places: two sites only 360 km apart can be matched by a near Sun over a flat patch (the Evidence page fits 3,295 mi to these same three readings, RMS 0.48°) or by a far Sun over a curved one. The two pictures only split apart once the angles come from across the world (Proof 5).</p>`)}
+// ---------- 7 day length
+{const r=F.daylen,ok=(a,b)=>Math.abs(a-b)<=5,pf=r.every(x=>ok(x.free,toMin(x.pub))),pl=r.every(x=>ok(x.h10000,toMin(x.pub)));score.sky.free.push(pf);score.sky.local.push(pl);
+ proof('p7','7 · Day length, Dec 21, 2025',B,`Local ${OK(pl)} Free ${OK(pf)}`,`
+ <p>The day length implied by each fitted Sun, counted at the standard −0.833° line, compared with the published tables (timeanddate and NAOJ, listed on the Evidence page, Test 2). Points used are the nearest airports (Sydney, Aeroparque, Cape Town, LaGuardia, Haneda); that moves the time by seconds.</p>
+ <div class="wrap"><table><tr><th>City</th><th>Published</th><th>Sun from the angles</th><th>Sun ≤ 10,000 km</th><th>Sun ≤ 100 km</th></tr>${r.map(x=>{const p=toMin(x.pub);return `<tr><td>${x.city}</td><td class="n">${x.pub}</td><td class="n">${hm(x.free)} (${x.free-p>=0?'+':''}${f(x.free-p,1)} min) ${OK(ok(x.free,p))}</td><td class="n">${hm(x.h10000)} (${f(x.h10000-p,0)} min) ${OK(ok(x.h10000,p))}</td><td class="n">${x.h100?hm(x.h100):'no daylight'}</td></tr>`}).join('')}</table></div>
+ <p class="note">Rule: within ±5 min. A Sun held under 100 km cannot get above the fitted horizon anywhere these cities are, because its best compromise sits on the far side.</p>`)}
+// ---------- 8 sizes
+{const o=F.size_ostia,meas=1970/1947.6,ok=v=>v!=null&&Math.abs(v/meas-1)<=.02,pf=ok(o.closest.ratio),pl=ok(o.h10000.ratio);
+ const si=F.same_instant,okS=(v,e)=>Math.abs(v/e-1)<=.02,sf=okS(si.Sun.closest,si.Sun.eph),sl=okS(si.Sun.h10000,si.Sun.eph),mf=okS(si.Moon.free,si.Moon.eph),ml=okS(si.Moon.h10000,si.Moon.eph);
+ score.sky.free.push(pf&&sf&&mf);score.sky.local.push(pl&&sl&&ml);
+ proof('p8','8 · Sun and Moon angular size',A+' '+B,`Local ${OK(pl&&sl&&ml)} Free ${OK(pf&&sf&&mf)}`,`
+ <p><b>Through the day (Tier A).</b> Sigismondi timed the setting Sun at Ostia on Feb 2, 2011: 190 ± 1 s, giving a vertical diameter of 1970 ± 10″ against the ephemeris value of 1947.6″ (<a href="https://arxiv.org/pdf/1106.2201">arXiv 1106.2201</a>). So sunset size ÷ ephemeris size = 1970 ÷ 1947.6 = ${f(meas,4)}. A Sun's apparent size scales as 1 ÷ distance:</p>
+ <div class="math">predicted sunset ÷ noon = distance at noon ÷ distance at sunset
+closest Sun the angles allow (${km(F.profile.hmin)} km): ${km(o.closest.d_noon)} ÷ ${km(o.closest.d_set)} = ${f(o.closest.ratio,4)}  ${pf?'within':'outside'} ±2% of ${f(meas,4)}
+Sun ≤ 10,000 km:                 ${km(o.h10000.d_noon)} ÷ ${km(o.h10000.d_set)} = ${f(o.h10000.ratio,4)}  ${pl?'within':'outside'} ±2%
+Sun ≤ 100 km:                    ${o.h100.ratio==null?'no sunset at Ostia at all (the fitted Sun never rises there)':f(o.h100.ratio,4)}</div>
+ <p><b>Same moment, two places (Tier B).</b> At ${si.Sun.utc} UTC on Aug 2, 2027 the Sun stood ${si.Sun.hi[1]}° up at ${si.Sun.hi[0]} and ${si.Sun.lo[1]}° up at ${si.Sun.lo[0]}. The ephemeris size ratio (high ÷ low) is ${f(si.Sun.eph,5)}. The Moon's is ${f(si.Moon.eph,5)}, at ${si.Moon.hi[0]} vs ${si.Moon.lo[0]}: it looks about 1.6% larger overhead because it is one Earth radius closer.</p>
+ <div class="wrap"><table><tr><th></th><th>Ephemeris</th><th>From the angles</th><th>≤ 10,000 km</th></tr>
+ <tr><td>Sun</td><td class="n">${f(si.Sun.eph,4)}</td><td class="n">${f(si.Sun.closest,4)} ${OK(sf)}</td><td class="n">${f(si.Sun.h10000,4)} ${OK(sl)}</td></tr>
+ <tr><td>Moon</td><td class="n">${f(si.Moon.eph,4)}</td><td class="n">${f(si.Moon.free,4)} ${OK(mf)}</td><td class="n">${f(si.Moon.h10000,4)} ${OK(ml)}</td></tr></table></div>
+ <p class="note">Rule: within ±2%. Under a local Sun or Moon, the low one would look about 40% smaller than the high one (1 ÷ 1.64). The Moon fitted from its angles alone comes out ${km(F.eclipse[20].free.moon_h)} km above the surface. Its distance shows up in the angles because the Moon is near enough for its parallax (about 1°) to beat the 0.08° error in the fitted "up".</p>`)}
+// ---------- 9 eclipse
+{const ev=F.eclipse,ff=ev.filter(e=>e.free.miss_km!=null),pass=ff.filter(e=>e.free.miss_km<=50).length,lh=ev.filter(e=>e.h10000.miss_km!=null).length;
+ const pf=pass===ev.length,pl=false;score.sky.free.push(pf);score.sky.local.push(pl);
+ proof('p9','9 · Eclipse path, Aug 2, 2027',B,`Local ${OK(pl)} Free ${OK(pf)}`,`
+ <p>Every 5 minutes, the Sun and the Moon were each fitted to their own angles from every place. The predicted shadow center is where the line from the Sun through the Moon meets the fitted surface. It is compared with the computed center line already in the app (<code>data/eclipse-2027-08-02.json</code>, which matches NASA/Espenak), placed into the fitted shape from its distances to the nearest fitted places.</p>
+ <div class="wrap"><table><tr><th>UTC</th><th>Center line</th><th>From the angles: miss</th><th>Local Sun and Moon ≤ 10,000 km</th></tr>${ev.map(e=>`<tr><td class="n">${e.utc}</td><td class="n">${f(e.center[0],2)}°, ${f(e.center[1],2)}°</td><td class="n">${e.free.miss_km==null?'shadow misses the surface':km(e.free.miss_km)+' km ('+mi(e.free.miss_km)+' mi) '+OK(e.free.miss_km<=50)}</td><td>${e.h10000.miss_km==null?'no shadow on the ground':km(e.h10000.miss_km)+' km'}</td></tr>`).join('')}</table></div>
+ <p><b>Sun and Moon from the angles:</b> ${pass} of ${ev.length} minutes land within 50 km (31 mi). The misses are all in the first 45 minutes, while the shadow grazes the surface at sunrise over the Atlantic. There, a tiny error in direction slides the hit point a long way. The rule set before fitting asks for every minute, so this proof is scored a <b>Miss</b>. The cause is the 0.08° error in the fitted "up", not a shadow on the wrong side of the world. <b>Local Sun and Moon:</b> ${lh?lh+' minutes reach the ground':'the line from the Sun through the Moon never touches the surface'}, so there is no eclipse at all.</p>`)}
+// ---------- 10 dip and Burj
+{const e=F.elev,k=.13,dip=(hkm,R)=>Math.sqrt(2*hkm/R)*180/Math.PI*60*Math.sqrt(1-k),d=dip(482*0.3048/1000,e.DUNLOP.R),pd=Math.abs(d-21.3)<=1;
+ const rate=.25*Math.cos(25.2*Math.PI/180),b4=dip(.452,e.BURJ.R)/60/rate,b8=dip(.828,e.BURJ.R)/60/rate,pb=b8>=2&&b4<=5;
+ score.shape.fit.push(pd&&pb);score.shape.flat.push(false);
+ proof('p10','10 · Horizon dip and sunset delay with height',A,`Flat ${OK(false)} 3D ${OK(pd&&pb)}`,`
+ <p>Both use the curvature measured from angle sums around the nearest places (Proof 2), not an assumed radius. At Dunlop, ${e.DUNLOP.n} places within 1,500 km give a median radius of ${km(e.DUNLOP.R)} km. At Dubai, ${e.BURJ.n} places give ${km(e.BURJ.R)} km. Refraction k = 0.13, the same value the corrected map uses.</p>
+ <div class="math">dip = √(2h ÷ R) × √(1 − k)
+Dunlop, 482 ft = 0.1469 km: √(2 × 0.1469 ÷ ${km(e.DUNLOP.R)}) = ${f(dip(.1469136,e.DUNLOP.R)/60/Math.sqrt(1-k)*Math.PI/180,6)} rad × 3437.7 × 0.9327 = ${f(d,1)}′   measured 21.3′ ${OK(pd)}
+Burj Khalifa: Sun sinks 0.25° × cos 25.2° = ${f(rate,4)}° per minute
+  452 m deck: ${f(dip(.452,e.BURJ.R),1)}′ ÷ 60 ÷ ${f(rate,4)} = ${f(b4,1)} min      828 m top: ${f(dip(.828,e.BURJ.R),1)}′ → ${f(b8,1)} min   reported 3–4 min ${OK(pb)}</div>
+ <p class="note">Dip: Thorn, "Some refraction measurements at low altitudes," <a href="https://doi.org/10.1017/S037346330002097X">Journal of Navigation</a>, theodolite, Jan 3, 1954, ±1′. Burj: press reports, not a timed log (<a href="https://www.thenationalnews.com/uae/2022/01/04/burj-khalifa-in-dubai-turns-12-why-the-tallest-skyscraper-on-earth-still-wows-the-world">The National</a>). Rules: dip within ±1′; delay 2–5 min. The best flat fit has no curvature, so it gives 0′ and 0 min.</p>`)}
+$('proofs').innerHTML=proofs.join('').replace(/<div class="math">([\s\S]*?)<\/div>/g,(m,b)=>'<div class="math">'+b.replace(/ {2,}/g,' ')+'</div>');
+{const c=a=>`${a.filter(Boolean).length} of ${a.length}`,s=score;
+ $('score').innerHTML=`<div><p class="note" style="margin:0">Shape (Proofs 1–4, 10)</p><p><span class="big">${c(s.shape.fit)}</span> best 3D fit<br><span class="big">${c(s.shape.flat)}</span> best flat fit</p></div>
+ <div><p class="note" style="margin:0">Sun and Moon (Proofs 5–9)</p><p><span class="big">${c(s.sky.local)}</span> local Sun and Moon, ≤ 10,000 km<br><span class="big">${c(s.sky.free)}</span> Sun and Moon placed by the angles</p></div>
+ <p class="note" style="grid-column:1/-1;margin:0">The angles put the Sun at least ${km(F.profile.hmin)} km (${mi(F.profile.hmin)} mi) away and the Moon about ${km(F.eclipse[20].free.moon_h)} km (${mi(F.eclipse[20].free.moon_h)} mi) up. Neither fits inside the atmosphere. The one Miss for the fitted Sun and Moon is the eclipse's sunrise edge (Proof 9).</p>`;
+ window.__score=s}
+// ---------- 3D view (plain canvas; orthographic projection, far side faded)
+const cv=$('gl'),cx=cv.getContext('2d');
+const P=F.places.map(p=>p.x),P2=F.flat_xy.map(p=>[p[0],p[1],0]),R=F.R_fit;
+const st={mode:'sun',shape:'3d',sun:'free',t:36};let yaw=.6,pit=.35,zoom=1;
+const nrm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function view(v){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit);
+ const x=v[0]*cy+v[1]*sy, y=-v[0]*sy+v[1]*cy;            // turn about the vertical axis
+ return [y, v[2]*cp-x*sp, v[2]*sp+x*cp]}                 // tilt; third value = toward the viewer
+function alt(S,i){const d=sub(S,P[i]);return Math.asin(Math.max(-1,Math.min(1,dot(d,nrm(P[i]))/Math.hypot(...d))))} // drawing only (scores use the fitted quadric normal)
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(devicePixelRatio||1,2);cv.width=w*dpr;cv.height=h*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+ cx.fillStyle='#fff';cx.fillRect(0,0,w,h);
+ const is3=st.shape==='3d',V=is3?P:P2,ext=is3?R*1.35:Math.max(...P2.map(p=>Math.hypot(p[0],p[1])))*1.08,k=Math.min(w,h)/2/ext*zoom;
+ const pr=v=>{const q=view(v);return [w/2+q[0]*k,h/2-q[1]*k,q[2]]};
+ const Q=V.map(pr);let tag='',S=null,colr=null;
+ if(st.mode==='sun'){const t=Math.min(st.t,47),tr=F.sun_track[st.sun][t],row=F.sun_dec[t*3];S=tr;
+  colr=P.map((_,i)=>alt(S,i)>0);const lit=colr.filter(Boolean).length;
+  tag=st.sun==='free'?`${row.utc} UTC · Sun from the angles: at least ${km(F.profile.hmin)} km away, drawn as a direction · fit RMS ${f(row.free[1],3)}° · ${lit} places in daylight`:`${row.utc} UTC · local Sun held ≤ 10,000 km: best compromise RMS ${f(row.h10000[1],1)}° (rule 0.5°) · ${lit} places lit`}
+ else{const e=F.eclipse[Math.min(st.t,F.eclipse.length-1)];tag=is3?`${e.utc} UTC · black: computed center line · red: shadow from the fitted Sun and Moon${e.free.miss_km!=null?`, ${km(e.free.miss_km)} km off`:', off the surface'} · Moon fitted ${km(e.free.moon_h)} km up`:'The flat fit has no eclipse geometry; switch to the 3D fit'}
+ // surface
+ if(is3){cx.beginPath();cx.arc(w/2,h/2,R*k,0,7);cx.fillStyle='#eef1f6';cx.fill();cx.lineWidth=1.5;cx.strokeStyle='#1b1f27';cx.stroke()}
+ else{cx.fillStyle='#eef1f6';cx.fillRect(8,8,w-16,h-16);cx.strokeStyle='#1b1f27';cx.lineWidth=1.5;cx.strokeRect(8,8,w-16,h-16)}
+ const front=i=>!is3||Q[i][2]>=0;
+ // edges: back first (faint), then front
+ for(const pass of [0,1]){cx.beginPath();for(const [i,j] of F.edges){const fr=front(i)&&front(j);if((pass===1)!==fr)continue;cx.moveTo(Q[i][0],Q[i][1]);cx.lineTo(Q[j][0],Q[j][1])}
+  cx.strokeStyle=pass?'#8f99aa':'#cfd5df';cx.lineWidth=pass?.8:.6;cx.stroke()}
+ // dots
+ const ord=[...Q.keys()].sort((a,b)=>Q[a][2]-Q[b][2]);
+ for(const i of ord){const fr=front(i);cx.beginPath();cx.arc(Q[i][0],Q[i][1],fr?3:2,0,7);
+  cx.fillStyle=colr?(colr[i]?'#f2c94c':'#24324f'):'#8792a5';cx.globalAlpha=fr?1:.35;cx.fill();if(fr){cx.lineWidth=.6;cx.strokeStyle='#1b1f27';cx.stroke()}cx.globalAlpha=1}
+ // Sun / Moon
+ const arrow=(dir,len,c,lab)=>{const a=pr([0,0,0]),b=pr(dir.map(x=>x*len));cx.strokeStyle=c;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+  const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);cx.beginPath();cx.moveTo(b[0],b[1]);cx.lineTo(b[0]-12*Math.cos(ang-.4),b[1]-12*Math.sin(ang-.4));cx.lineTo(b[0]-12*Math.cos(ang+.4),b[1]-12*Math.sin(ang+.4));cx.closePath();cx.fillStyle=c;cx.fill();
+  cx.font='600 13px system-ui';cx.fillStyle='#152033';cx.fillText(lab,b[0]+6,b[1]-6)};
+ if(is3&&st.mode==='sun'){if(st.sun==='free')arrow(nrm(S),R*1.3,'#e0950a','to the Sun');
+  else{const s=pr(S);cx.beginPath();cx.arc(s[0],s[1],9,0,7);cx.fillStyle='#f2a516';cx.fill();cx.lineWidth=1.5;cx.strokeStyle='#1b1f27';cx.stroke();cx.font='600 13px system-ui';cx.fillStyle='#152033';cx.fillText('local Sun',s[0]+12,s[1]-8)}}
+ if(is3&&st.mode==='ecl'){const e=F.eclipse[Math.min(st.t,F.eclipse.length-1)];
+  for(const c of F.eclipse){const q=pr(c.C);if(q[2]<0)continue;cx.beginPath();cx.arc(q[0],q[1],2.2,0,7);cx.fillStyle='#111';cx.fill()}
+  arrow(nrm(e.C),R*1.3,'#566275','toward the Moon');
+  if(e.free_hit){const q=pr(e.free_hit);cx.beginPath();cx.arc(q[0],q[1],6,0,7);cx.fillStyle='#b8322a';cx.fill();cx.lineWidth=1.2;cx.strokeStyle='#1b1f27';cx.stroke()}}
+ if(!is3&&st.mode==='sun')tag=`Best flat fit: the same places laid flat. Neighbor distances are off by up to ${f(F.shape_edge_max2*100,0)}% (3D: ${f(F.shape_edge_max3*100,1)}%). Daylight colors are copied from the 3D fit.`;
+ $('tag').textContent=tag}
+function legend(){$('leg').innerHTML=st.mode==='sun'?`<span><i class="dot" style="background:#f2c94c"></i>Sun above the fitted horizon</span><span><i class="dot" style="background:#24324f"></i>Sun below</span>${st.sun==='free'?'<span>Arrow: the direction to the Sun</span>':'<span><i class="dot" style="background:#f2a516"></i>Local Sun</span>'}<span>Faded: far side</span>`:`<span><i class="dot" style="background:#111"></i>Computed center line</span><span><i class="dot" style="background:#b8322a"></i>Predicted shadow center</span>`;
+ const t=$('t');t.max=st.mode==='sun'?47:F.eclipse.length-1;if(st.t>+t.max)st.t=+t.max;t.value=st.t}
+for(const id of ['mode','shape','sunm'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));
+ if(id==='mode'){st.mode=b.dataset.v;st.t=st.mode==='sun'?36:20;$('sunm').style.display=st.mode==='sun'?'':'none';if(st.mode==='ecl'){const c=F.eclipse[20].C,l=Math.hypot(...c);yaw=Math.atan2(c[1],c[0]);pit=Math.asin(c[2]/l)}}
+ if(id==='shape'){st.shape=b.dataset.v;pit=st.shape==='2d'?Math.PI/2:.35}
+ if(id==='sunm')st.sun=b.dataset.v;legend();draw()});
+$('t').addEventListener('input',e=>{st.t=+e.target.value;draw()});
+const ptr=new Map();let pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
+cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const [x,y]=ptr.get(e.pointerId);
+ if(ptr.size===1){yaw-=(e.clientX-x)*.008;pit=Math.max(-1.57,Math.min(1.57,pit+(e.clientY-y)*.008))}
+ ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.max(.5,Math.min(6,zoom*d/pinch));pinch=d}draw()});
+const up_=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=0};cv.addEventListener('pointerup',up_);cv.addEventListener('pointercancel',up_);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(6,zoom*(1-Math.sign(e.deltaY)*.1)));draw()},{passive:false});
+// start facing the daylit side at 18:00 UTC
+{const s=F.sun_track.free[36],l=Math.hypot(...s);yaw=Math.atan2(s[1],s[0])-.5;pit=Math.asin(s[2]/l)*.6+.15}
+addEventListener('resize',draw);legend();draw();window.__ready=true;
+</script>
+</body>
+</html>
