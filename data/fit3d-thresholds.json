@@ -1,0 +1,12 @@
+{"written":"2026-12-12, before any fit was run (see git history: this file is committed before data/fit3d.json)",
+ "shape_edges":"3D fit consistent if edge residual RMS <= 1% of edge length; same test for the best flat (2D) fit",
+ "curvature":"surface is flat if the median angle defect around a place is within +/-0.1 deg of 0",
+ "flights":"round-trip block speed (2 x distance / (out time + back time)) between 400 and 564 mph; 564 mph = 787-9 cruise 490 kt TAS (skybrary). 400 mph lower bound chosen by Claude to allow for taxi, climb and routing",
+ "sun_angles":"a Sun position fits an instant if altitude residual RMS <= 0.5 deg over every place where the Sun is above 5 deg (0.5 deg ~ the CESAR stick-and-shadow scatter)",
+ "local_sun":"the local-Sun hypothesis passes an instant only if a Sun no higher than 10,000 km above the fitted surface (top of the exosphere, NASA) meets the sun_angles test",
+ "sun_size":"predicted sunset/noon size ratio within +/-2% of the measured ratio",
+ "day_length":"within +/-5 min of the published table",
+ "eclipse":"predicted shadow center within 50 km (31 mi) of the published center line at each minute",
+ "horizon_dip":"within +/-1 arcmin of 21.3' (Thorn, 482 ft)",
+ "burj_delay":"top-of-tower sunset delay between 2 and 5 min",
+ "gauss_triangle":"radius implied by the measured excess agrees with the radius from the distance fit within the excess uncertainty (+/-2/3 arcsec, Breitenberger 1984)"}
