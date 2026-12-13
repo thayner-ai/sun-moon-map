@@ -1692,6 +1692,94 @@ window.__sky={SKY,select:skySelect,compute:skyCompute};
 window.Astronomy=Astronomy; // shared with later plugins (ground view)
 
 }
+{/* plugin 26-eclipse2027 */
+(function(){
+// 🌑 Total solar eclipse of Aug 2, 2027 on every map (all flat views, 🌐 Globe, ⧉ Compare: plugin draw runs on the globe texture too).
+// Data: data/eclipse-2027-08-02.json, made by tools/eclipse-2027.js with Astronomy Engine (the library this app vendors):
+// center line and north/south edges of totality every minute, the 0% / 50% / 90% partial outlines (most of the Sun covered at any
+// moment, Sun up), the shadow and partial outlines every 3 minutes for the live view, and totality at 11 cities.
+// Cross-check (NASA/Espenak): greatest eclipse 25°30′N 33°11′E at 10:06:37 UT, 6m 22.6s, path 257.7 km wide.
+const E={on:false,data:null,loading:null,err:''};
+const T0=Date.UTC(2027,7,2,0,0,0),PEAK=Date.UTC(2027,7,2,10,6,37);
+const fmtD=s=>`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`;
+function load(){if(E.data||E.loading)return E.loading;E.loading=fetch('data/eclipse-2027-08-02.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{E.data=j;card()}).catch(e=>{E.err='Could not load the eclipse data ('+e.message+').';E.loading=null;card()});return E.loading}
+// live shadow center from the app's Astronomy Engine (smooth between the 3-minute frames)
+function center(ms){const A=window.Astronomy;if(!A)return null;const t=new Date(ms),S=A.GeoVector(A.Body.Sun,t,true),M=A.GeoVector(A.Body.Moon,t,true);
+  let dx=M.x-S.x,dy=M.y-S.y,dz=M.z-S.z;const n=Math.hypot(dx,dy,dz);dx/=n;dy/=n;dz/=n;const re=6378.137/A.KM_PER_AU,b=M.x*dx+M.y*dy+M.z*dz,c=M.x*M.x+M.y*M.y+M.z*M.z-re*re,disc=b*b-c;if(disc<0)return null;
+  const k=-b-Math.sqrt(disc),P=new A.Vector(M.x+k*dx,M.y+k*dy,M.z+k*dz,t),eq=A.EquatorFromVector(A.RotateVector(A.Rotation_EQJ_EQD(t),P));
+  return [eq.dec,((eq.ra-A.SiderealTime(t))*15+540)%360-180]}
+function frameAt(ms){const F=E.data.frames,m=(ms-T0)/6e4;if(m<F[0].m-3||m>F[F.length-1].m+3)return null;let b=F[0];for(const f of F)if(Math.abs(f.m-m)<Math.abs(b.m-m))b=f;return b}
+// filled polygon in map coordinates; skipped (outline only) if it would cross the Flat rectangle seam
+function fillPoly(pts,style){const P=pts.map(([a,b])=>proj(a,b));for(let i=1;i<P.length;i++)if(Math.abs(P[i][0]-P[i-1][0])>W/2)return false;
+  ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=style;ctx.fill();return true}
+function draw(c,p){
+  if(!E.on||!E.data)return;const d=E.data,f0=fpx(12,10.5);
+  ctx.save();ctx.lineJoin='round';ctx.setLineDash([]);
+  // partial outlines over the whole event
+  const Z=[['any','rgba(120,60,140,.55)',1.2,'Partial eclipse seen (edge)'],['p50','rgba(120,60,140,.75)',1.4,'50% of the Sun covered'],['p90','rgba(120,60,140,.95)',1.6,'90% covered']];
+  ctx.setLineDash([5,4]);for(const [k,col,lw] of Z){ctx.strokeStyle=col;ctx.lineWidth=lw;for(const l of d.zones[k])polyline(l,false)}ctx.setLineDash([]);
+  // path of totality: band, edges, center line
+  const N=d.north.filter(Boolean),S=d.south.filter(Boolean);
+  fillPoly(N.concat(S.slice().reverse()),'rgba(20,20,30,.28)');
+  ctx.strokeStyle='rgba(20,20,30,.85)';ctx.lineWidth=1.2;polyline(N,false);polyline(S,false);
+  ctx.strokeStyle='#111';ctx.lineWidth=2.2;polyline(d.center.map(q=>[q[1],q[2]]),false);
+  // live: Moon's shadow and the partial outlines at this moment
+  const fr=frameAt(st.t),boxes=[];
+  if(fr){ctx.setLineDash([2,3]);for(const [k,col] of [['any','rgba(160,40,90,.9)'],['p50','rgba(160,40,90,.9)'],['p90','rgba(160,40,90,.95)']]){ctx.strokeStyle=col;ctx.lineWidth=k==='p90'?2.2:1.6;for(const l of fr[k])polyline(l,false)}ctx.setLineDash([]);
+    const cl=fr.u&&center(st.t);
+    if(cl){const dla=cl[0]-fr.c[0],dlo=cl[1]-fr.c[1],ring=fr.u.map(([a,b])=>[a+dla,b+dlo]);fillPoly(ring,'rgba(0,0,0,.85)');ctx.strokeStyle='#f2a516';ctx.lineWidth=1.5;polyline(ring.concat([ring[0]]),false);
+      const [x,y]=proj(cl[0],cl[1]);ctx.font=`700 ${f0}px system-ui`;ctx.textAlign='left';ctx.textBaseline='middle';const tw=ctx.measureText('Totality now').width;boxes.push([x+mk(12),y-mk(12)-f0*0.6,x+mk(12)+tw,y-mk(12)+f0*0.6]);haloText(ctx,'Totality now',x+mk(12),y-mk(12),'#111',f0*0.22)}}
+  // greatest eclipse
+  {const [x,y]=proj(d.greatest.lat,d.greatest.lon);ctx.beginPath();ctx.arc(x,y,mk(6),0,7);ctx.fillStyle='#111';ctx.fill();ctx.strokeStyle='#f2a516';ctx.lineWidth=2;ctx.stroke()}
+  // cities: dots, labels where they fit
+  ctx.font=`600 ${f0}px system-ui`;ctx.textAlign='left';ctx.textBaseline='middle';
+  for(const ci of d.cities.slice().sort((a,b)=>b.dur-a.dur)){const [x,y]=proj(ci.la,ci.lo);ctx.beginPath();ctx.arc(x,y,mk(3.5),0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=1.5;ctx.stroke();
+    const t=`${ci.n.split(',')[0]} ${fmtD(ci.dur)}`,w=ctx.measureText(t).width,bx=[x+mk(6),y-f0*0.6,x+mk(6)+w,y+f0*0.6];
+    if(boxes.some(b=>!(bx[2]+3<b[0]||bx[0]>b[2]+3||bx[3]+3<b[1]||bx[1]>b[3]+3)))continue;boxes.push(bx);haloText(ctx,t,bx[0],y,'#111',f0*0.22)}
+  ctx.restore();
+}
+function card(){
+  const b=$('eclBody');if(!b)return;const d=E.data;
+  if(E.err){b.innerHTML=`<p class="eclNote">${E.err}</p>`;return}
+  if(!d){b.innerHTML='<p class="eclNote">Loading…</p>';return}
+  const rows=d.cities.map(c=>`<tr><td>${c.n}</td><td>${fmtD(c.dur)}</td><td>${fmtD(c.posted)}</td><td>${c.start} UT</td><td>${c.alt.toFixed(1)}°</td></tr>`).join('');
+  b.innerHTML=`<p class="eclNote" id="eclNow"></p>
+<div class="eclScroll"><table class="eclT"><tr><th>City</th><th>Totality (computed)</th><th>Posted</th><th>Starts</th><th>Sun height</th></tr>${rows}</table></div>
+<p class="eclNote">Drawn on every view: the path of totality (dark band, black center line), the 0%, 50% and 90% partial outlines (purple dashes), the point of greatest eclipse, and these cities. Between about 07:00 and 13:00 UT on Aug 2, 2027 the Moon's shadow (black) and the outlines at that moment (red dots) move with the clock.</p>
+<p class="eclNote">Computed with Astronomy Engine. Greatest eclipse ${d.greatest.lat.toFixed(2)}°N ${d.greatest.lon.toFixed(2)}°E at ${d.greatest.utc.slice(11,19)} UT; NASA (Espenak) gives 25°30′N 33°11′E at 10:06:37 UT, 6m 22.6s, path 257.7 km wide (<a href="${d.nasa.src}" target="_blank" rel="noopener">EclipseWise</a>). "Posted" = the times in the @todayyearsold Instagram post (Dec 2026); they agree within 10 s. Not yet observed: the <a href="evidence.html#t11">Evidence page</a> scores it after the eclipse.</p>`;
+}
+function status(){const n=$('eclNow');if(!n||!E.data)return;const fr=frameAt(st.t),c=fr&&fr.u?center(st.t):null;
+  const t=new Date(st.t).toISOString().slice(0,16).replace('T',' ');
+  n.textContent=c?`${t} UT · Totality now at ${Math.abs(c[0]).toFixed(1)}°${c[0]>=0?'N':'S'}, ${Math.abs(c[1]).toFixed(1)}°${c[1]>=0?'E':'W'}`:fr?`${t} UT · Partial eclipse under way; no totality on the ground at this moment`:'Set the clock to Aug 2, 2027 (Jump or Watch) to see the shadow move.'}
+function jump(ms,speed){const g=window.__globe&&window.__globe.G;if(g){g.lat0=24;g.lon0=18;g.dlon=0} // point the 🌐 Globe at the path
+  setLive(false);st.t=ms;lastNext=0;if(speed){st.speed=speed;st.dir=1;$('rev').classList.remove('on');document.querySelectorAll('#speeds button').forEach(x=>x.classList.remove('on'));if(!st.playing)$('play').click()}else if(st.playing)$('play').click()}
+function setOn(v){E.on=v;$('eclShow').classList.toggle('on',v);$('eclShow').textContent=v?'✓ On the map':'Show on map';if(v)load()}
+registerPlugin({name:'eclipse2027',
+  init(){
+    const css=document.createElement('style');css.textContent=`
+#eclBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px}
+#eclBox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+#eclBox .eclBtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.eclNote{font-size:12px;color:var(--mute);margin:4px 0}#eclNow{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.eclScroll{overflow-x:auto}.eclT{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;width:100%}
+.eclT th,.eclT td{text-align:left;padding:3px 6px 3px 0;border-bottom:1px solid var(--line);white-space:nowrap}.eclT th{color:var(--mute);font-weight:500}`;
+    document.head.appendChild(css);
+    const d=document.createElement('details');d.id='eclBox';
+    d.innerHTML=`<summary>🌑 Aug 2, 2027 total solar eclipse</summary>
+<div class="eclBtns"><button class="solo" id="eclShow">Show on map</button><button class="solo" id="eclJump">Jump to greatest (10:06 UT)</button><button class="solo" id="eclWatch">▶ Watch it (5 min/s)</button></div>
+<div id="eclBody"></div>`;
+    const sky=$('skyBox');sky&&sky.parentNode===$('plugins')?sky.after(d):$('plugins').appendChild(d);
+    $('eclShow').onclick=()=>setOn(!E.on);
+    $('eclJump').onclick=()=>{setOn(true);jump(PEAK)};
+    $('eclWatch').onclick=()=>{setOn(true);jump(Date.UTC(2027,7,2,7,30),300)};
+    d.addEventListener('toggle',()=>{if(d.open){load();card()}});
+    window.__ecl27={E,load,setOn,jump};
+  },
+  draw,
+  info(){const d=$('eclBox');if(d&&d.open&&(!E._i||performance.now()-E._i>500)){E._i=performance.now();status()}}
+});
+})();
+}
 {/* plugin 30-sats.js */
 (function(){
 // 🛰 Satellites plugin: ISS live position + ground track, Starlink constellation.
