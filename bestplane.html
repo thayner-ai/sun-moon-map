@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>The Most Accurate Flat Earth</title>
+<style>
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--acc:#2f6fd6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}h1{font-size:21px;margin:4px 0}h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 10px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.read{border-left:4px solid #d99a1a;background:#fff8e8}.back{display:inline-block;margin:2px 6px 8px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--ink)}
+#fig{position:relative;width:100%;aspect-ratio:1;background:#0b1220;border-radius:12px;overflow:hidden;touch-action:none}#cv{width:100%;height:100%;display:block}
+.note{color:var(--mute);font-size:13px}.math{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#eef1f6;border-radius:6px;padding:6px 8px;white-space:pre-wrap;word-break:break-word;margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.key{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+</style></head><body><main>
+<a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="shapes.html">Any-shape map</a><a class="back" href="alt-maps.html">Non-globe maps</a>
+<h1>The most accurate flat Earth the measurements allow</h1>
+<p class="sub">Built 12/13/2026. A flat layout of 563 airports and survey sites, placed only to match the measured distances between neighbors, with no globe and no extra rules. Pinch or drag to zoom.</p>
+<div class="card read"><b>Read first.</b> No flat map can keep every measured distance: the distances themselves contain curvature (Gauss's survey triangle has 14.85″ of extra angle; flat ground gives 0″). This is the plane that gets as close as possible. Nearby places come out nearly true. Long trips across the south come out about twice too long, which is where a plane fails.</div>
+<div id="fig"><canvas id="cv" aria-label="Best-fit flat map"></canvas></div>
+<div class="key"><span><i style="background:#2fbf71"></i>stretch within 2%</span><span><i style="background:#f2c14e"></i>2–5%</span><span><i style="background:#e8604c"></i>over 5%</span><span>orange lines: five measured flight routes, straight on the plane</span></div>
+<div class="card"><h2>How accurate is it?</h2><div id="acc"></div></div>
+<div class="card"><h2>Flights across the south</h2><p class="note">Measured distance and fastest scheduled block time, same as Evidence Test 4. A route on the plane is its straight line.</p><div id="fl"></div></div>
+<div class="card"><h2>How it was made</h2>
+<p>The layout is the shapes page's best plane: placed by least squares to the measured distances between each place and its 8 nearest neighbors within 1,500 km, from many starting layouts (<a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/shapes/layouts.py">tools/shapes/layouts.py</a>). Distances between places come from their published coordinates (Tier B), the same inputs every shape on the shapes page uses. A plane can't tell left from right or which way is north, so it is mirrored to match the globe's handedness and turned so the line from the southernmost to the northernmost place points up.</p>
+<p class="note">Coastlines are drawn between the fitted places by smooth interpolation; they are a drawing aid, not measurements, and are left out where no fitted place lies within 700 km. Antarctica is barely mapped because few places there are in the data. Build script: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/bestplane/build.py">tools/bestplane/build.py</a>.</p></div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),fmt=n=>Math.round(n).toLocaleString();
+let J=null,W=0,dpr=1,view={s:1,x:0,y:0},ext=1;
+fetch('data/bestplane.json').then(r=>r.json()).then(j=>{J=j;ext=Math.max(...j.places.map(p=>Math.max(Math.abs(p[4]),Math.abs(p[5]))))*1.05;info();draw()});
+const toPx=(x,y)=>[W/2+(x/ext*W/2)*view.s+view.x,W/2-(y/ext*W/2)*view.s+view.y];
+const col=s=>s==null?'#8896aa':Math.abs(s-1)<=.02?'#2fbf71':Math.abs(s-1)<=.05?'#f2c14e':'#e8604c';
+function draw(){if(!J)return;dpr=Math.min(2,devicePixelRatio||1);W=$('fig').clientWidth;cv.width=W*dpr;cv.height=W*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,W);
+  ctx.strokeStyle='rgba(176,204,132,.9)';ctx.lineWidth=1.1;
+  for(const p of J.land){ctx.beginPath();for(let i=0;i<p.length;i+=2){const q=toPx(p[i],p[i+1]);i?ctx.lineTo(...q):ctx.moveTo(...q)}ctx.stroke()}
+  const ix=Object.fromEntries(J.places.map((p,i)=>[p[0],i])),AP={SYD:'YSSY',SCL:'SCEL',JNB:'FAOR',PER:'YPPH',AKL:'NZAA',EZE:'SAEZ',LHR:'EGLL'};
+  J.flights.forEach((f,fi)=>{const a=J.places[ix[AP[f.a]]],b=J.places[ix[AP[f.b]]],A=toPx(a[4],a[5]),B=toPx(b[4],b[5]);
+    ctx.strokeStyle='#ff9f43';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke();
+    const t=[.3,.7,.45,.6,.4][fi],m=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];label(`${f.a}–${f.b} ${fmt(f.plane_mph)} mph`,m[0],m[1]-5,'#ffd2a3')});
+  for(const p of J.places){const [x,y]=toPx(p[4],p[5]);ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fillStyle=col(p[6]);ctx.fill()}
+}
+function label(t,x,y,c){ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(5,10,22,.9)';ctx.strokeText(t,x,y);ctx.fillStyle=c;ctx.fillText(t,x,y)}
+function info(){const st=J.places.map(p=>p[6]).filter(x=>x!=null),w2=st.filter(s=>Math.abs(s-1)<=.02).length;
+  $('acc').innerHTML=`<div class="math">Neighbor distances (within 1,500 km): ${fmt(J.edge_n)} pairs, average error ${J.edge_rms_pct.toFixed(1)}%
+(the fit's own 2,449 nearest-neighbor pairs: 1.99%)
+Places whose local stretch is within 2%: ${w2} of ${st.length}
+Stretch range: ${Math.min(...st).toFixed(2)} to ${Math.max(...st).toFixed(2)} × true</div><p>Locally, the plane is close to true almost everywhere. The error builds up over long distances, so the plane can't be right for trips across the south.</p>`;
+  $('fl').innerHTML='<div class="wrap"><table><tr><th>Route</th><th>Measured</th><th>On the plane</th><th>Implied speed on the plane</th></tr>'+J.flights.map(f=>`<tr><td>${f.a}–${f.b}</td><td>${fmt(f.measured_km*0.621371)} mi</td><td>${fmt(f.plane_km*0.621371)} mi</td><td><b>${fmt(f.plane_mph)} mph</b> (measured route: ${fmt(f.measured_mph)} mph)</td></tr>`).join('')+'</table></div><p class="note">A jet cruises at about 400–650 mph. On the plane, four of the five southern routes would need 940–1,310 mph; London–Perth, which runs mostly north–south, comes out close.</p>'}
+// pinch/drag zoom
+let pts=new Map(),last=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY])});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId),q=[e.offsetX,e.offsetY];
+  if(pts.size===1){view.x+=q[0]-p[0];view.y+=q[1]-p[1]}else{const o=[...pts.values()].find(v=>v!==p),d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(q[0]-o[0],q[1]-o[1]);if(d0>0)view.s=Math.min(12,Math.max(.6,view.s*d1/d0))}
+  pts.set(e.pointerId,q);draw()});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>pts.delete(e.pointerId)));
+cv.addEventListener('wheel',e=>{e.preventDefault();view.s=Math.min(12,Math.max(.6,view.s*(e.deltaY<0?1.15:1/1.15)));draw()},{passive:false});
+addEventListener('resize',draw);
+}
+</script></body></html>
