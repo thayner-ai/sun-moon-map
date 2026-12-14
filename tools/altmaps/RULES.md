@@ -29,3 +29,12 @@ Count: 1 number (R) plus 4 rules (moved bodies, light, rulers, magnetism).
 
 ## Amendment after review (12/13/2026)
 A second-eyes review found the first version wrong on magnetism (the Kelvin-transform claim) and short on the flat sheet's rule count. Both are corrected above; nothing else in the rules changed except the wording of Map 2 rule 3.
+
+## Map 3: concentric rings (added 12/13/2026 on Thayne's request, before the view is built)
+The app's flat map: North Pole at the center, a place at latitude lat sits at radius r = (90 - lat) x 111.195 km, direction lon. North-south distances are drawn true.
+Rules:
+1. Rings are short: the true length of the ring at radius r is 2 pi R sin(r / R), not 2 pi r (R = 6,371 km). East-west lengths on the drawing are multiplied by t(r) = sin(r/R) / (r/R) to get true lengths; north-south lengths are true as drawn. True route length = sum of sqrt(dr^2 + (t(r) r dtheta)^2).
+2. Light: every observer's sky and every angle between directions is the globe's (the ring rule alone keeps distances, not angles, so light needs its own rule).
+3. Sun, Moon and stars: positions in the sky are the ephemeris's, carried by rule 2.
+4. Magnetism: the field at each point is carried over with the map, point by point.
+Count: 1 number (R) plus 4 rules. The South Pole is the whole outer rim (radius 20,015 km), where t = 0.

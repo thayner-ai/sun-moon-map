@@ -111,7 +111,7 @@ Ostia sunset Aug 11, 2009: D &lt; 13,700 km
 </details>
 
 <details class="card" style="padding:0" id="precession">
-  <summary><div class="t"><span class="n">↻</span><h2>Precession: 859 stars from 1437 to today (not scored)</h2><span class="arr">›</span></div></summary>
+  <summary><div class="t"><span class="n">↻</span><h2>Precession: Ulugh Beg (1437) and Tycho (1601) to today (not scored)</h2><span class="arr">›</span></div></summary>
   <div class="body">
   <p>Ulugh Beg measured the positions of about 1,000 stars at Samarkand around 1437 (machine-readable edition by Verbunt &amp; van Gent 2012). The same stars, measured by the Hipparcos satellite and carried back to 1437 with each star's own measured motion, show how far the sky has turned since. Rule committed before the run: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/precession/RULE.md">tools/precession/RULE.md</a>. Reviewed separately: pass with notes.</p>
   <div class="math">Stars used: 859 (secure identifications, not copied from Ptolemy)
@@ -125,6 +125,13 @@ Scatter per star: 26.7′ in longitude, 15.9′ in latitude</div>
   <p><b>What it shows.</b> Star positions measured from the equinox are not fixed: the whole pattern turned 7.67° in 563 years, about one axis, far more than the 27′ scatter. That fits a flat map with a slowly turning dome exactly as well as a globe, with the same one number, so it does not separate the shapes.</p>
   <p><b>The 10′ gap to the theory</b> is Ulugh Beg's own: the catalog's editors report an offset of about −10′ in longitude and about 7′ in latitude, the same as found here. So the 49.1″ a year includes that offset; the theory rate is 50.2″ a year.</p>
   <p><b>Where the globe stands.</b> It explains the drift physically (the Sun and Moon pulling on Earth's equatorial bulge), but the bulge value it uses is itself calibrated from the observed precession, so the rate is not an independent prediction. A dome has to be given the rate as a rule.</p>
+  <p><b>Second date: Tycho Brahe, 1601 (925 stars, measured about 10 times more sharply).</b></p>
+  <div class="math">Shift 1601 → 2000: 333.6′ over 399 years
+Rate: 333.6′ × 60 ÷ 399 = 50.16″ per year (theory 50.19″)
+Tycho's catalog offset: only −0.16′; scatter per star 3.2′
+Ulugh Beg → Tycho, same 647 stars, 164 years:
+  44.5″ per year raw; 49.4″ after each catalog's offset (95% range 49.1–50.1; theory on the same stars 50.2″)</div>
+  <p>Tycho matches the theory rate over 400 years. Ulugh Beg's older catalog is consistent with it to within about 1″ a year; his own offset (−10′ to −14′) can't be told apart from a rate difference that small. The theory rate is itself calibrated from catalogs like these, so the match is a consistency check, not an independent prediction. Tycho data: <a href="https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/516/A28">VizieR J/A+A/516/A28</a> (Verbunt &amp; van Gent 2010). Reviewed separately: pass with notes.</p>
   <p class="note">Exploratory, not part of the rule: the shift differs by sky latitude (about 17′ larger for far-southern stars after allowing for longitude), a catalog effect not reported by the editors. Stars were identified by the editors assuming precession, a mild built-in assumption that does not create the shift. Data: <a href="https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/544/A31">VizieR J/A+A/544/A31</a> and Hipparcos new reduction (I/311).</p>
   </div>
 </details>
