@@ -1,0 +1,51 @@
+{
+ "rule": "tools/precession/RULE.md",
+ "n_stars": 859,
+ "M0_no_drift": {
+  "median_dl_arcmin": 460.3371688990387,
+  "spread_dl_arcmin": 26.72723202444527,
+  "median_db_arcmin": 7.333045207582103,
+  "spread_db_arcmin": 15.8652567888075,
+  "note": "no drift predicts dl = 0; the median is the drift itself"
+ },
+ "M1_one_rotation": {
+  "fitted_shift_arcmin": 460.3371688990387,
+  "fitted_shift_deg": 7.672286148317312,
+  "rate_arcsec_per_yr": 49.059023328494355,
+  "spread_dl_arcmin": 26.72723202444527,
+  "spread_db_arcmin": 15.8652567888075
+ },
+ "M2_globe_theory": {
+  "residual_median_dl_arcmin": -10.377929205978944,
+  "spread_dl_arcmin": 27.17325129765087,
+  "residual_median_db_arcmin": 6.6301505238755,
+  "spread_db_arcmin": 14.95055326923434,
+  "predicted_shift_arcmin": 470.71509810501766
+ },
+ "latitude_bands": [
+  {
+   "band": "-90 to -30",
+   "n": 106,
+   "median_dl_arcmin": 481.0032189765417,
+   "median_globe_residual_dl_arcmin": 10.941585175413593
+  },
+  {
+   "band": "-30 to 0",
+   "n": 285,
+   "median_dl_arcmin": 463.334187877349,
+   "median_globe_residual_dl_arcmin": -7.57613803767299
+  },
+  {
+   "band": "0 to 30",
+   "n": 266,
+   "median_dl_arcmin": 455.674095649789,
+   "median_globe_residual_dl_arcmin": -16.06072678886676
+  },
+  {
+   "band": "30 to 90",
+   "n": 202,
+   "median_dl_arcmin": 454.3048451948914,
+   "median_globe_residual_dl_arcmin": -16.172748389921026
+  }
+ ]
+}
