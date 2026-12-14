@@ -22,14 +22,6 @@
   "all_within2": 509,
   "all_rms_pct": 132.70861461887213
  },
- "turned": {
-  "label": "continents turned",
-  "south_n": 747,
-  "south_within2": 42,
-  "south_rms_pct": 238.30154168201526,
-  "all_within2": 482,
-  "all_rms_pct": 217.9871445749876
- },
  "flights_mph_noturn_turned": [
   [
    "YSSY",
@@ -60,14 +52,6 @@
    1189
   ]
  ],
- "turned_NA0": {
-  "south_within2": 42,
-  "south_median_pct": 59.0,
-  "south_rms_pct": 238.3,
-  "south_same_continent_median_pct": 61.4,
-  "south_cross_ocean_median_pct": 23.6,
-  "all_within2": 494
- },
  "compare": {
   "classic_no_turn": {
    "south_within2": 44,
@@ -82,7 +66,7 @@
    "south_median_pct": 59.0,
    "south_rms_pct": 238.3,
    "south_same_continent_median_pct": 61.4,
-   "south_cross_ocean_median_pct": 23.6,
+   "south_cross_ocean_median_pct": 22.8,
    "all_within2": 494
   },
   "best_flat_plane": {
