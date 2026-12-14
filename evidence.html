@@ -136,6 +136,24 @@ Ulugh Beg → Tycho, same 647 stars, 164 years:
   </div>
 </details>
 
+<details class="card" style="padding:0" id="magnet-loo">
+  <summary><div class="t"><span class="n">N</span><h2>Magnetism: predict compasses the map never saw (not scored)</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+  <p>32 INTERMAGNET observatories report how steeply the field dips (down in the north, up in the south) and how strong it is. Each map gets one fitted magnet (6 numbers: where it sits and which way it points). For each observatory, the magnet is fitted to the other 31, then has to predict the one left out. Same starts, weights and effort for every map. Rule written before the run: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/shapes/RULE_DIP.md">RULE_DIP.md</a>.</p>
+  <div class="math">dip I = arctan(Z ÷ H)    strength F = √(H² + Z²)
+score = RMS of the 32 held-out errors
+Boulder: I = arctan(47,069 ÷ 20,728) = 66.2°</div>
+  <div class="wrap"><table class="ft"><tr><th>Map</th><th>Held-out dip error (RMS)</th><th>Strength error (RMS)</th></tr>
+  <tr><td>Globe (the inside-out world is the same model)</td><td>8.4°</td><td>16.3%</td></tr>
+  <tr><td>Torus</td><td>19.0°</td><td>28.0%</td></tr>
+  <tr><td>Bowl (paraboloid)</td><td>22.7°</td><td>66.4%</td></tr>
+  <tr><td>Flat plane</td><td>42.3°</td><td>52.1%</td></tr></table></div>
+  <p><b>What it shows.</b> With one magnet, the globe predicts unseen compass dips about 5 times better than the flat plane. Even the globe misses a few stations by 12–26° (worst: Tsumeb, Namibia): the real field is lumpier than one bar magnet.</p>
+  <p><b>Why it isn't scored.</b> Two-magnet fits did not settle. The globe and the inside-out world are one model and must score the same, yet with two magnets they came out 3.3° and 5.3°. So two-magnet numbers are upper bounds only and rank nothing. One rule change after the first run (more starting points, applied to every map) is disclosed in the rule file; first-run numbers are kept.</p>
+  <p class="note">Reviewed by a separate agent from the repo alone: leave-one-out confirmed, numbers reproduced exactly; two-magnet ranking rejected as not converged. Data: <a href="data/magnetic-observatories.json">32 observatories</a>, 2023-06-15 00:00–00:02 UTC; results <a href="data/magnet-loo.json">magnet-loo.json</a>.</p>
+  </div>
+</details>
+
 <details class="card" style="padding:0">
   <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
   <div class="body">
