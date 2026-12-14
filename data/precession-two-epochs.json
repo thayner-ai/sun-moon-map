@@ -1,0 +1,35 @@
+{
+ "rule": "tools/precession/RULE.md",
+ "ulugh_beg_1437": {
+  "epoch": 1437,
+  "n": 859,
+  "shift_arcmin": 460.3371688990387,
+  "rate_arcsec_per_yr": 49.059023328494355,
+  "spread_dl_arcmin": 26.72723202444527,
+  "spread_db_arcmin": 15.8652567888075,
+  "theory_shift_arcmin": 470.71509810501766,
+  "theory_rate_arcsec_per_yr": 50.165019336236334,
+  "catalog_zero_point_arcmin": -10.377929205978944,
+  "theory_spread_dl_arcmin": 27.17325129765087
+ },
+ "tycho_1601": {
+  "epoch": 1601,
+  "n": 925,
+  "shift_arcmin": 333.58353069448185,
+  "rate_arcsec_per_yr": 50.16293694653862,
+  "spread_dl_arcmin": 3.2393808178106496,
+  "spread_db_arcmin": 4.792844899868208,
+  "theory_shift_arcmin": 333.7472565889243,
+  "theory_rate_arcsec_per_yr": 50.187557381793134,
+  "catalog_zero_point_arcmin": -0.16372589444245023,
+  "theory_spread_dl_arcmin": 2.7421897164148317
+ },
+ "common_stars": {
+  "n": 648,
+  "median_tycho_minus_ub_longitude_arcmin": 121.74999999999841,
+  "spread_arcmin": 24.83354999999764,
+  "rate_arcsec_per_yr": 44.54268292682869,
+  "note_zero_point": "catalog_zero_point = median(theory - catalog); a catalog that reads too large has a negative zero point",
+  "rate_after_both_zero_points_arcsec_per_yr": 48.279586577390816
+ }
+}
