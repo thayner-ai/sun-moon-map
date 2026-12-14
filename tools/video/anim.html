@@ -1,0 +1,78 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#05080f}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="astronomy.browser.min.js"></script>
+<script>
+const W=1080,H=1920,cv=document.getElementById('c'),ctx=cv.getContext('2d'),D=Math.PI/180;
+let J,C,P3,P2,idx;
+const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>ease((t-a)/(b-a));
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+async function load(){J=await (await fetch('onemap.json')).json();C=await (await fetch('cap.json')).json();
+  P3=J.places.map(p=>[p[1],p[2],p[3]]);P2=J.places.map(p=>[p[4],p[5],0]);idx=Object.fromEntries(J.places.map((p,i)=>[p[0],i]));
+  // order of appearance: by longitude sweep, deterministic
+  J.order=J.places.map((p,i)=>[i,((p[7]+180)%360)+p[6]*0.01]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);J.rank=new Array(P3.length);J.order.forEach((i,k)=>J.rank[i]=k)}
+function sub(body,ms){const t=new Date(ms),v=Astronomy.GeoVector(body,t,true),e=Astronomy.EquatorFromVector(Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(t),v)),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180}}
+const gv=(la,lo,r)=>[r*Math.cos(la*D)*Math.cos(lo*D),r*Math.cos(la*D)*Math.sin(lo*D),r*Math.sin(la*D)];
+let cam={yaw:0,pitch:0,scale:1,cy:960};
+function proj(v){const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  const x=v[0]*cy-v[1]*sy,y0=v[0]*sy+v[1]*cy,z=v[2];const y=y0*cp-z*sp,zz=y0*sp+z*cp;return [W/2+x*cam.scale,cam.cy-zz*cam.scale,y]}
+const colE=r=>Math.abs(r-1)<=.02?[47,191,113]:Math.abs(r-1)<=.05?[242,193,78]:[232,96,76];
+function text(t,x,y,size,col,al,wt){ctx.font=`${wt||600} ${size}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;ctx.textAlign=al||'center';ctx.lineJoin='round';ctx.lineWidth=size/5;ctx.strokeStyle='rgba(3,6,12,.92)';ctx.strokeText(t,x,y);ctx.fillStyle=col||'#fff';ctx.fillText(t,x,y)}
+function caption(lines,a){if(a<=0)return;ctx.globalAlpha=a;lines.forEach((l,i)=>text(l[0],W/2,250+i*78,l[1]||60,l[2]||'#fff','center',l[3]));ctx.globalAlpha=1}
+function foot(lines,a){if(a<=0)return;ctx.globalAlpha=a;lines.forEach((l,i)=>text(l,W/2,1620+i*62,44,'#cfd6e4','center',500));ctx.globalAlpha=1}
+function stars(){ctx.fillStyle='#05080f';ctx.fillRect(0,0,W,H);let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<260;i++){const x=rnd()*W,y=rnd()*H,b=rnd();ctx.fillStyle=`rgba(255,255,255,${.15+.5*b*b})`;ctx.fillRect(x,y,b>.9?2.4:1.4,b>.9?2.4:1.4)}}
+const DAY0=Date.UTC(2026,11,21,0,0);
+function frame(t){stars();
+  // ---------- timeline (seconds) ----------
+  // S1 0-8 appear; S2 8-18 rotate + coast; S3 18-30 day; S4 30-44 flatten; S5 44-54 south cap; S6 54-60 end
+  const flat=seg(t,32,40)*(t<44?1:0)+(t>=44?0:0);
+  const s5=seg(t,44,47),s6=seg(t,54,55.5);
+  cam.yaw=(-100+t*6)*D;let pd=18;if(t>=18)pd=18-73*seg(t,18,20.5);if(t>=29.5)pd=-55+73*seg(t,29.5,31.5);if(t>=31.5)pd=18+72*seg(t,31.5,38);cam.pitch=pd*D;
+  cam.scale=((1-flat)*470/6400+flat*470/14500); cam.cy=960-170*flat;
+  const ms=DAY0+cl((t-18)/12,0,1)*86400000+ (t<18?43200000*0:0), sunp=sub(Astronomy.Body.Sun,ms), moonp=sub(Astronomy.Body.Moon,ms), sv=gv(sunp.lat,sunp.lon,1);
+  const dayOn=seg(t,18,19.5);
+  if(t<44){
+    const PP=P3.map((p,i)=>lerp(p,P2[i],flat)),PX=PP.map(proj),back=p=>flat<.5&&p[2]>0;
+    const shown=i=>J.rank[i]<cl((t-0.3)/3.7,0,1)*P3.length;
+    // coastlines
+    const ca=seg(t,10,13)*(1-flat);if(ca>0){ctx.globalAlpha=ca;ctx.strokeStyle='rgba(176,204,132,.9)';ctx.lineWidth=2;for(const p of J.land){ctx.beginPath();let pen=false;for(let i=0;i<p.length;i+=3){const q=proj([p[i],p[i+1],p[i+2]]);if(q[2]>0){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke()}ctx.globalAlpha=1}
+    // links
+    const la=seg(t,4,7.5);let n2=0,nn=0;
+    if(la>0)for(const [a,b,km] of J.edges){const A=PP[a],B=PP[b],r=Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])/km;nn++;if(Math.abs(r-1)<=.02)n2++;
+      const pa=PX[a],pb=PX[b];if(back(pa)&&back(pb))continue;const c=colE(r);ctx.strokeStyle=`rgba(${c[0]},${c[1]},${c[2]},${(back(pa)||back(pb)?.22:.85)*la})`;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke()}
+    // places
+    for(let i=0;i<PX.length;i++){if(!shown(i))continue;const p=PX[i];if(back(p))continue;const n=P3[i],L=Math.hypot(...n),lit=(n[0]*sv[0]+n[1]*sv[1]+n[2]*sv[2])/L>-0.0145;
+      const day=[255,211,77],night=[58,79,122],base=[207,214,228],c=dayOn>0?(lit?day:night).map((v,k)=>base[k]+(v-base[k])*dayOn):base;ctx.beginPath();ctx.arc(p[0],p[1],4.2,0,7);ctx.fillStyle=`rgb(${c})`;ctx.fill()}
+    // sun & moon overhead (day scene)
+    if(t>=18&&t<31){const a=seg(t,18,19.5)*(1-seg(t,29.5,31));ctx.globalAlpha=a;for(const [b,col,lab] of [[sunp,'#f2a516','☀'],[moonp,'#d8dde6','☾']]){const q=proj(gv(b.lat,b.lon,6450));if(q[2]>0)continue;ctx.beginPath();ctx.arc(q[0],q[1],16,0,7);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.stroke()}ctx.globalAlpha=1}
+    // flights during flatten
+    if(t>=31){const fa=seg(t,31,32.5);J.flights.forEach(([a,b,mins],fi)=>{const ia=idx[a],ib=idx[b],A3=P3[ia],B3=P3[ib],pts=[];const ra=Math.hypot(...A3),rb=Math.hypot(...B3),ua=A3.map(x=>x/ra),ub=B3.map(x=>x/rb),w=Math.acos(Math.min(1,ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2]));
+      for(let k=0;k<=60;k++){const q=k/60,s1=Math.sin((1-q)*w)/Math.sin(w),s2=Math.sin(q*w)/Math.sin(w),r=ra+(rb-ra)*q,v3=[0,1,2].map(j=>(s1*ua[j]+s2*ub[j])*r);pts.push(lerp(v3,lerp(P2[ia],P2[ib],q),flat))}
+      let L=0;for(let k=1;k<pts.length;k++)L+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1],pts[k][2]-pts[k-1][2]);
+      ctx.globalAlpha=fa;ctx.strokeStyle='#ff9f43';ctx.lineWidth=5;ctx.beginPath();let pen=false;for(const v of pts){const q=proj(v);if(flat<.5&&q[2]>0){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke();ctx.globalAlpha=1;
+      if(fi<4){const mph=L*0.621371/(mins/60);const IA={YSSY:'SYD',SCEL:'SCL',FAOR:'JNB',YPPH:'PER',NZAA:'AKL',SAEZ:'EZE',EGLL:'LHR'};const lab=`${IA[a]}–${IA[b]}  ${fmt(mph)} mph`;ctx.globalAlpha=fa;text(lab,W/2,1400+fi*62,46,mph>650?'#ff8a7a':'#ffd2a3','center',700);ctx.globalAlpha=1}})}
+    // captions
+    caption([['Built from measurements only',62],['563 places · distances between neighbors',42,'#cfd6e4',500]],seg(t,.5,1.5)*(1-seg(t,7,8)));
+    caption([['They settle into one shape',62],[`2,449 links · ${fmt(n2)} within 2%`,44,'#9fe3bd',600]],seg(t,8.5,9.5)*(1-seg(t,17,18)));
+    caption([['One day, Dec 21',62],['24-hour sun over Antarctica',44,'#ffe08a',600]],seg(t,18.5,19.5)*(1-seg(t,29,30)));
+    caption([['Now flatten it',62],[`links within 2%: ${fmt(n2)} of ${fmt(nn)}`,44,flat>.5?'#ffb3a8':'#9fe3bd',600]],seg(t,30.5,31.5)*(1-seg(t,43,44)));
+    ctx.save();ctx.translate(0,110);foot(['Same flights, same times.','A jet cruises at 400–650 mph.'],seg(t,38,39.5)*(1-seg(t,43,44)));ctx.restore();
+  } else if(t<54){
+    // south-only fit
+    const Y=C.cap,ix=C.idx;cam.scale=470/6400;cam.yaw=(-100+44*6+(t-44)*9)*D;cam.pitch=-50*D;const a=s5*(1-seg(t,53,54));
+    const PX=Y.map(proj);ctx.globalAlpha=a;
+    for(const [i,j] of C.edges){const p=PX[i],q=PX[j];ctx.strokeStyle=`rgba(47,191,113,${p[2]>0&&q[2]>0?.25:.85})`;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke()}
+    for(const p of PX){ctx.beginPath();ctx.arc(p[0],p[1],4.2,0,7);ctx.fillStyle=p[2]>0?'rgba(207,214,228,.35)':'#cfd6e4';ctx.fill()}
+    ctx.globalAlpha=1;
+    caption([['The south alone',62],[`${C.n} places · ${C.links} links, no north`,42,'#cfd6e4',500]],seg(t,44.5,45.5)*(1-seg(t,53,54)));
+    foot([`Best fit curls into a cap: radius ≈ 6,400 km`,`flat: 1.06% error · curved: ${C.rms_pct.toFixed(3)}%`],seg(t,47.5,49)*(1-seg(t,53,54)));
+  } else {
+    const a=s6;ctx.globalAlpha=a;
+    text('Every hemisphere,',W/2,720,74,'#fff','center',700);text('the same curvature',W/2,810,74,'#fff','center',700);
+    text('3D: 0.04% · flat: 2–4%',W/2,960,52,'#9fe3bd','center',600);
+    text('radius ≈ 6,370 km',W/2,1040,52,'#ffe08a','center',600);
+    text('sun-moon-map.vercel.app/one-map.html',W/2,1260,40,'#cfd6e4','center',500);ctx.globalAlpha=1;
+  }
+}
+window.ready=load();window.frame=frame;
+</script></body></html>
