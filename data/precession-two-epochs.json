@@ -25,11 +25,18 @@
   "theory_spread_dl_arcmin": 2.7421897164148317
  },
  "common_stars": {
-  "n": 648,
-  "median_tycho_minus_ub_longitude_arcmin": 121.74999999999841,
-  "spread_arcmin": 24.83354999999764,
-  "rate_arcsec_per_yr": 44.54268292682869,
-  "note_zero_point": "catalog_zero_point = median(theory - catalog); a catalog that reads too large has a negative zero point",
-  "rate_after_both_zero_points_arcsec_per_yr": 48.279586577390816
+  "n_unique": 647,
+  "median_tycho_minus_ub_longitude_arcmin": 121.49999999999864,
+  "spread_arcmin": 24.462899999997976,
+  "rate_raw_arcsec_per_yr": 44.451219512194626,
+  "zero_point_ub_common_arcmin": -13.762880723456874,
+  "zero_point_tycho_common_arcmin": -0.11477914233182673,
+  "note_zero_point": "zero point = median(theory - catalog) on the common stars",
+  "rate_after_common_zero_points_arcsec_per_yr": 49.44442740772818,
+  "bootstrap_95pct": [
+   49.05976539383579,
+   50.11630936711
+  ],
+  "theory_rate_same_stars_arcsec_per_yr": 50.21706299972449
  }
 }

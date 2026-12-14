@@ -19,9 +19,14 @@ function run(rows,epoch,skip){const T=A.MakeTime((epoch-2000)*365.25),R=A.Rotati
   return {stars:st,summary:{epoch,n:st.length,shift_arcmin:med(DL),rate_arcsec_per_yr:med(DL)*60/yrs,spread_dl_arcmin:rs(DL),spread_db_arcmin:rs(st.map(s=>s.db)),
     theory_shift_arcmin:med(DL)-med(RL),theory_rate_arcsec_per_yr:(med(DL)-med(RL))*60/yrs,catalog_zero_point_arcmin:med(RL),theory_spread_dl_arcmin:rs(RL)}}}
 const ub=run(table('ulughbeg-1437-vizier.tsv'),1437,o=>o.n_U==='c'),ty=run(table('tycho-brahe-1601-vizier.tsv'),1601,()=>false);
-const m=new Map(ty.stars.map(s=>[s.hip,s])),common=ub.stars.filter(s=>m.has(s.hip)).map(s=>{const t=m.get(s.hip);return {d:wrap(t.el-s.el)*60,dz:wrap(t.el-s.el)*60-(t.rl-s.rl)*0}});
-const cs=common.map(c=>c.d);
+const m=new Map(ty.stars.map(s=>[s.hip,s])),seenH=new Set(),pairs=[];for(const s of ub.stars){if(!m.has(s.hip)||seenH.has(s.hip))continue;seenH.add(s.hip);pairs.push([s,m.get(s.hip)])}
+const cs=pairs.map(([u,t])=>wrap(t.el-u.el)*60),zU=med(pairs.map(([u])=>u.rl)),zT=med(pairs.map(([,t])=>t.rl)),thc=med(pairs.map(([u,t])=>wrap(t.el-u.el)*60+(t.rl-u.rl)));
+let rng=1;const rnd=()=>(rng=(rng*1103515245+12345)%2147483648)/2147483648,boot=[];
+for(let b=0;b<1000;b++){const sm=[];for(let i=0;i<pairs.length;i++){const [u,t]=pairs[Math.floor(rnd()*pairs.length)];sm.push([u,t])}
+  boot.push((med(sm.map(([u,t])=>wrap(t.el-u.el)*60))-med(sm.map(([u])=>u.rl))+med(sm.map(([,t])=>t.rl)))*60/164)}
+boot.sort((a,b)=>a-b);
 const out={rule:'tools/precession/RULE.md',ulugh_beg_1437:ub.summary,tycho_1601:ty.summary,
-  common_stars:{n:cs.length,median_tycho_minus_ub_longitude_arcmin:med(cs),spread_arcmin:rs(cs),rate_arcsec_per_yr:med(cs)*60/164,
-    note_zero_point:'catalog_zero_point = median(theory - catalog); a catalog that reads too large has a negative zero point',rate_after_both_zero_points_arcsec_per_yr:(med(cs)-ub.summary.catalog_zero_point_arcmin+ty.summary.catalog_zero_point_arcmin)*60/164}};
+  common_stars:{n_unique:cs.length,median_tycho_minus_ub_longitude_arcmin:med(cs),spread_arcmin:rs(cs),rate_raw_arcsec_per_yr:med(cs)*60/164,
+    zero_point_ub_common_arcmin:zU,zero_point_tycho_common_arcmin:zT,note_zero_point:'zero point = median(theory - catalog) on the common stars',
+    rate_after_common_zero_points_arcsec_per_yr:(med(cs)-zU+zT)*60/164,bootstrap_95pct:[boot[25],boot[974]],theory_rate_same_stars_arcsec_per_yr:thc*60/164}};
 fs.writeFileSync(process.argv[2],JSON.stringify(out,null,1));console.log(JSON.stringify(out,null,1));
