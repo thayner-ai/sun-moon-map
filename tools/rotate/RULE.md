@@ -18,3 +18,13 @@ North America has no southern links, so the southern fit leaves its angle uncons
 at -232 deg, which only damages the all-links score). Reported with North America held at 0, as Europe-Asia is.
 Added for context (not part of the fit): median error, and the same southern links on the best-fit flat plane
 and the globe from data/onemap.json.
+
+## Review (2026-12-14, separate agent, from the repo alone): FAIL on two supporting claims, core holds
+- Reproduced byte for byte; turning cannot change within-piece distances (691 of 747 southern links): median 61% stays.
+- Withdrawn: the four "after turning" flight speeds. South America + Antarctica share a free turn (same objective
+  from -60 to +120 deg), so their speeds are not a result.
+- Withdrawn: "cross-ocean 51.6% -> 22.8%". The 56 between-piece links come mostly from where the boxes are drawn
+  (Indonesia/PNG split at -8 deg, Madagascar-Mascarenes, Tierra del Fuego-Antarctic Peninsula).
+- Kept, checked by the main session: Africa vs Oceania is pinned; no relative turn puts JNB-PER and SYD-JNB both at
+  400-650 mph (closest about 414 and 731 mph; globe 535 and 576).
+- Reworded: the per-latitude east-west correction is the globe's curve; no single flat sheet applies it everywhere.

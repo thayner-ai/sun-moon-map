@@ -154,6 +154,24 @@ Boulder: I = arctan(47,069 ÷ 20,728) = 66.2°</div>
   </div>
 </details>
 
+<details class="card" style="padding:0" id="rotate">
+  <summary><div class="t"><span class="n">⟲</span><h2>Turn the continents around the North Pole (not scored)</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+  <p>The classic flat map, centered on the North Pole: each place sits (90° − latitude) × 111.2 km from the pole, at its longitude. Here each continent may turn as one solid piece around the pole, with the turns fitted to make the 747 southern distances (both ends south of the equator) as right as possible. Rule written before the run: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/rotate/RULE.md">RULE.md</a>.</p>
+  <div class="math">Sydney–Perth on this map: both about 33°S, 35.2° apart in longitude
+distance = 2 × (90 + 33) × 111.2 × sin(35.2° ÷ 2) ≈ 8,270 km
+airport to airport (published coordinates): about 3,280 km</div>
+  <div class="wrap"><table class="ft"><tr><th>Map</th><th>Southern links within 2%</th><th>Typical error</th></tr>
+  <tr><td>Classic flat map</td><td>44 of 747</td><td>60%</td></tr>
+  <tr><td>Same map, continents turned to fit</td><td>42 of 747</td><td>59%</td></tr>
+  <tr><td>Best-fit flat map (every place free)</td><td>657 of 747</td><td>0.4%</td></tr>
+  <tr><td>Globe</td><td>747 of 747</td><td>0.1%</td></tr></table></div>
+  <p><b>Why turning can't fix it.</b> 691 of the 747 southern links run inside one continent. Turning a whole piece leaves every distance inside it unchanged, and on this map those come out about 61% too long. East–west distances in the south are stretched most: about 2.6 times at Sydney's latitude. The correction they need at each latitude is exactly the globe's curve, and no single flat sheet can apply it everywhere. (The best-fit flat layout above does better by moving every place, not by turning.)</p>
+  <p><b>Flights.</b> South America and Antarctica are tied only to each other, so their turn is free and their flight speeds are not a result. Africa against Australia is pinned: no turn puts both Johannesburg–Perth and Sydney–Johannesburg between 400 and 650 mph. The closest pair is about 414 and 731 mph; on the globe they are 535 and 576.</p>
+  <p class="note">Disclosed after the run: North America has no southern links, so its angle is held at 0. Continents are latitude/longitude boxes; a few islands land in the wrong piece (e.g. Mauritius, Seychelles with Europe-Asia), which cannot change distances inside a piece. Reviewed by a separate agent: core result reproduced exactly; turned flight speeds and a "cross-ocean" figure were withdrawn. Results: <a href="data/rotate-continents.json">rotate-continents.json</a>.</p>
+  </div>
+</details>
+
 <details class="card" style="padding:0">
   <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
   <div class="body">
