@@ -110,6 +110,25 @@ Ostia sunset Aug 11, 2009: D &lt; 13,700 km
   </div>
 </details>
 
+<details class="card" style="padding:0" id="precession">
+  <summary><div class="t"><span class="n">↻</span><h2>Precession: 859 stars from 1437 to today (not scored)</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+  <p>Ulugh Beg measured the positions of about 1,000 stars at Samarkand around 1437 (machine-readable edition by Verbunt &amp; van Gent 2012). The same stars, measured by the Hipparcos satellite and carried back to 1437 with each star's own measured motion, show how far the sky has turned since. Rule committed before the run: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/precession/RULE.md">tools/precession/RULE.md</a>. Reviewed separately: pass with notes.</p>
+  <div class="math">Stars used: 859 (secure identifications, not copied from Ptolemy)
+Shift along the Sun's yearly path: median 460.3′ = 7.67°
+Rate: 460.3′ × 60 ÷ 563 years = 49.1″ per year
+Scatter per star: 26.7′ in longitude, 15.9′ in latitude</div>
+  <div class="wrap"><table class="ft"><tr><th>Model</th><th>Fitted numbers</th><th>Longitude scatter</th></tr>
+  <tr><td>Sky never moves</td><td>0</td><td>misses by 7.67°</td></tr>
+  <tr><td>One steady turn about the pole of the Sun's path (a turning dome or a wobbling globe axis)</td><td>1</td><td>26.7′</td></tr>
+  <tr><td>Globe precession theory, no fitted shift</td><td>0</td><td>27.2′ (theory 7.85°, stars 7.67°)</td></tr></table></div>
+  <p><b>What it shows.</b> Star positions measured from the equinox are not fixed: the whole pattern turned 7.67° in 563 years, about one axis, far more than the 27′ scatter. That fits a flat map with a slowly turning dome exactly as well as a globe, with the same one number, so it does not separate the shapes.</p>
+  <p><b>The 10′ gap to the theory</b> is Ulugh Beg's own: the catalog's editors report an offset of about −10′ in longitude and about 7′ in latitude, the same as found here. So the 49.1″ a year includes that offset; the theory rate is 50.2″ a year.</p>
+  <p><b>Where the globe stands.</b> It explains the drift physically (the Sun and Moon pulling on Earth's equatorial bulge), but the bulge value it uses is itself calibrated from the observed precession, so the rate is not an independent prediction. A dome has to be given the rate as a rule.</p>
+  <p class="note">Exploratory, not part of the rule: the shift differs by sky latitude (about 17′ larger for far-southern stars after allowing for longitude), a catalog effect not reported by the editors. Stars were identified by the editors assuming precession, a mild built-in assumption that does not create the shift. Data: <a href="https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/544/A31">VizieR J/A+A/544/A31</a> and Hipparcos new reduction (I/311).</p>
+  </div>
+</details>
+
 <details class="card" style="padding:0">
   <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
   <div class="body">
