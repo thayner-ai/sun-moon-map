@@ -25,3 +25,13 @@ scores must match. With K=1 they did (8.4 deg); with K=2 they didn't (7.3 vs 5.6
 were stopping in different local minima. Change, applied to every shape alike: 24 random starts per fit
 (was 12), plus 4 warm starts for K=2 built from that fold's best K=1 magnet with a small second magnet added.
 Rules for scoring and the winner are unchanged. First-run numbers stay in data/magnet-loo-run1.json.
+
+## Review (2026-12-13, separate agent, from the repo alone)
+PASS on mechanics: leave-one-out is real (warm starts come from the same fold), every shape treated alike,
+numbers reproduce bit-for-bit (plane, free3d, hollow; torus K=1).
+FAIL on any K=2 ranking: free3d and hollow are one model (hollow with moment m = free3d with -m), and their K=2
+training costs differ in 20 of 32 folds (sum 285.3 vs 352.0), so K=2 fits are not converged. K=2 numbers are
+upper bounds only. Read literally, the winner rule would crown free3d alone at K=2; that is set aside as an
+optimizer artifact. Torus K1 -> K2 getting worse: cause not attributed.
+Allowed headline (K=1, one magnet): sphere (free3d = hollow) 8.4 deg / 16.3%, torus 19.0 / 28.0%,
+bowl (paraboloid) 22.7 / 66.4%, flat plane 42.3 / 52.1%.
