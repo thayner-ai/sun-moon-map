@@ -19,11 +19,11 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px
 .legend{font-size:13px;color:var(--mute);margin-top:6px}
 </style></head><body><main>
 <a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="shapes.html">Any-shape map</a>
-<h1>Two non-globe maps that hit every proof</h1>
-<p class="sub">Built 12/13/2026 on request: a flat sheet and an inside-out world, each matching every measured proof. Rules committed before the page was built: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md">tools/altmaps/RULES.md</a>.</p>
+<h1>Three non-globe maps that hit every proof</h1>
+<p class="sub">Built 12/13/2026 on request: a flat sheet, an inside-out world and the app's own flat map with concentric rings, each matching every measured proof. Rules committed before the page was built: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md">tools/altmaps/RULES.md</a>.</p>
 <div class="card read"><b>Read first.</b> Distances measured along a surface fix its curvature (Gauss), and a closed surface with the measured distances everywhere, built with straight rulers and straight light, has to be a round sphere (Liebmann's theorem). So these maps can match every proof only by changing how rulers and light behave. Each map below lists its extra rules. With those rules, each one is the globe redrawn: it predicts exactly what the globe predicts, number for number. That is why it hits every proof, and also why no measurement can ever choose between it and the globe.</div>
 
-<div class="seg" id="mode"><button data-m="flat" class="on">Flat sheet, stretchy rulers</button><button data-m="inv">Inside-out world</button></div>
+<div class="seg" id="mode"><button data-m="flat" class="on">Flat sheet, stretchy rulers</button><button data-m="inv">Inside-out world</button><button data-m="rings">Concentric rings</button></div>
 <div id="fig"><canvas id="cv" aria-label="Map with live Sun and Moon"></canvas></div>
 <div class="ctl"><label>Date <input type="date" id="dt"></label><button id="now" class="back" style="margin:0">Now</button><button id="play" class="back" style="margin:0">▶ Play</button></div>
 <div class="ctl"><span id="tlbl" style="min-width:92px">12:00 UTC</span><input type="range" id="tm" min="0" max="1439" value="720"></div>
@@ -80,6 +80,26 @@ function drawFlat(s,mo){
   for(const [b,c,t] of [[s,'#f2a516','☀'],[mo,'#d8dde6','☾']]){if(b.lat<-60)continue;const [x,y]=toPx(b.lat,b.lon);ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();label(t+(t==='☀'?' Sun overhead':' Moon overhead'),x+12,y+4)}
   $('legend').innerHTML='Orange: the five flight routes, drawn where light runs (circles on the sheet). Blue rings: 1,000 km of true distance each; they grow toward the edge, which is the ruler rule. Shading: day and night by rule 2.';
 }
+
+// ---- concentric rings (the app's flat map): r = (90-lat) x 111.195 km; true ring length 2 pi R sin(r/R)
+const aR=la=>(90-la)*111.195, aXY=(la,lo)=>{const r=aR(la);return [r*Math.sin(lo*D),r*Math.cos(lo*D)]}, aInv=(x,y)=>{const r=Math.hypot(x,y);return r>20015?null:[90-r/111.195,Math.atan2(x,y)/D]};
+const tR=r=>r<1e-6?1:Math.sin(r/R)/(r/R), AMAX=20015;
+function ringRoute(a,b){const P=gcPts(a,b,400).map(p=>[aR(p[0]),p[1]*D]);let L=0,T=0;for(let i=1;i<P.length;i++){const dr=P[i][0]-P[i-1][0],rm=(P[i][0]+P[i-1][0])/2,dth=((P[i][1]-P[i-1][1]+3*Math.PI)%(2*Math.PI))-Math.PI;L+=Math.hypot(dr,rm*dth);T+=Math.hypot(dr,tR(rm)*rm*dth)}return {sheet:L,trueKm:T}}
+const toPxA=(la,lo)=>{const [x,y]=aXY(la,lo);return [W/2+x/AMAX*S,W/2+y/AMAX*S]};
+function pathA(pts){ctx.beginPath();let pv=null;pts.forEach((p,i)=>{const q=toPxA(...p);(i&&pv&&Math.abs(p[1]-pv[1])<180)?ctx.lineTo(...q):ctx.moveTo(...q);pv=p})}
+function drawRings(s,mo){
+  const res=Math.min(480,Math.round(W*dpr*.7));off.width=res;off.height=res;const img=og.createImageData(res,res),px=img.data;
+  for(let j=0;j<res;j++)for(let i=0;i<res;i++){const x=((i+.5)/res*2-1)*AMAX,y=((j+.5)/res*2-1)*AMAX,o=(j*res+i)*4,ll=aInv(x,y);if(!ll){px[o+3]=0;continue}
+    const a=altG(ll[0],ll[1],s);let f=Math.min(1,Math.max(0,(a+8)/8.833));f=f*f*(3-2*f);const L=isLand(ll[0],ll[1]),A=L?[176,204,132]:[86,152,210],B=L?[34,46,70]:[10,20,40];
+    px[o]=B[0]+(A[0]-B[0])*f;px[o+1]=B[1]+(A[1]-B[1])*f;px[o+2]=B[2]+(A[2]-B[2])*f;px[o+3]=255}
+  og.putImageData(img,0,0);ctx.drawImage(off,0,0,W,W);
+  ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=1;for(let la=-60;la<=60;la+=30){ctx.beginPath();ctx.arc(W/2,W/2,aR(la)/AMAX*S,0,7);ctx.stroke()}
+  for(const [la,lo] of [[51.5,0],[0,0],[-34,151],[-34,-58],[64,-22]]){ctx.strokeStyle='rgba(122,167,255,.95)';ctx.lineWidth=1.5;pathA(ring(la,lo,1000));ctx.stroke()}
+  FL.forEach(([a,b])=>{ctx.strokeStyle='#ff9f43';ctx.lineWidth=2.2;pathA(gcPts(AP[a],AP[b]));ctx.stroke()});
+  ctx.strokeStyle='rgba(255,138,128,.9)';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(W/2,W/2,S-1.5,0,7);ctx.stroke();label('Rim = the South Pole (true ring length 0)',W/2,W-10,'#ffb3ab','center');
+  for(const [b,c,t] of [[s,'#f2a516','☀ Sun overhead'],[mo,'#d8dde6','☾ Moon overhead']]){const [x,y]=toPxA(b.lat,b.lon);ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();label(t,x+12,y+4)}
+  $('legend').innerHTML='The app\'s own flat map. Blue rings: 1,000 km of true distance each; in the south they stretch sideways, because each ring is drawn longer than it really is. Orange: the five flight routes along the true shortest paths. Shading: day and night by the light rule.';
+}
 function drawInv(s,mo){
   // cross-section through the poles and the Sun's overhead meridian; we live on the inside of the circle
   ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,W);const cx=W/2,cy=W/2,rr=S*.86;
@@ -102,9 +122,14 @@ function drawInv(s,mo){
   $('legend').innerHTML='Slice through both poles and the Sun\'s overhead meridian. Ring color: day and night along the slice. Gold arcs: light from the Sun to places in daylight; light travels on circles through the center (rule 2). The Moon is shown in the slice\'s direction only.';
 }
 function draw(){dpr=Math.min(2,devicePixelRatio||1);W=$('fig').clientWidth;cv.width=W*dpr;cv.height=W*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);S=W/2;
-  const t=ms(),s=sub(Astronomy.Body.Sun,t),mo=sub(Astronomy.Body.Moon,t);ctx.clearRect(0,0,W,W);st.m==='flat'?drawFlat(s,mo):drawInv(s,mo);
+  const t=ms(),s=sub(Astronomy.Body.Sun,t),mo=sub(Astronomy.Body.Moon,t);ctx.clearRect(0,0,W,W);st.m==='flat'?drawFlat(s,mo):st.m==='rings'?drawRings(s,mo):drawInv(s,mo);
   const h=Math.floor(st.min/60),m=st.min%60;$('tlbl').textContent=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} UTC`;rules();proofs(s,mo)}
-function rules(){$('rulesCard').innerHTML=st.m==='flat'?`<h2>Flat sheet: the extra rules</h2>
+function rules(){$('rulesCard').innerHTML=st.m==='rings'?`<h2>Concentric rings: the extra rules</h2>
+<p>The app's own flat map: North Pole at the center, a place at latitude φ sits at <b>r = (90° − φ) × 111.195 km</b>. North–south distances are true as drawn.</p>
+<p>1. <b>Rings are short.</b> The ring at radius r is really <b>2πR sin(r ÷ R)</b> long, not 2πr (R = 6,371 km). East–west lengths on the drawing are multiplied by t = sin(r÷R) ÷ (r÷R).</p><div class="math">Equator: r = 10,008 km → drawn 2π × 10,008 = 62,881 km; true 2π × 6,371 × sin(1.571) = 40,030 km; t = 0.64
+34° S: r = 13,786 km → drawn 86,620 km; true 2π × 6,371 × sin(2.164) = 33,200 km; t = 0.38
+60° S: r = 16,680 km → drawn 104,800 km; true 20,000 km; t = 0.19</div>
+<p>2. <b>Light:</b> every local sky and every angle is the globe's (the ring rule fixes distances, not angles).</p><p>3. Sun, Moon and stars sit where the ephemeris puts them, carried by rule 2.</p><p>4. <b>Magnetism:</b> the field at each point is carried over with the map, point by point.</p>`:st.m==='flat'?`<h2>Flat sheet: the extra rules</h2>
 <p>A place at latitude φ sits at sheet radius <b>r = 2R tan((90° − φ) ÷ 2)</b>, R = 6,371 km. North Pole at the center; the South Pole is infinitely far out.</p>
 <p>1. <b>Rulers stretch</b> away from the center: ruler length on the sheet = true length × m(r), with <b>m(r) = 1 + (r ÷ 2R)²</b>.</p><div class="math">Equator: r = 2 × 6,371 × tan 45° = 12,742 km → m = 1 + (12,742 ÷ 12,742)² = 2.0
 London 51.5° N: r = 12,742 × tan 19.25° = 4,449 km → m = 1 + (4,449 ÷ 12,742)² = 1.12</div>
@@ -116,9 +141,9 @@ Moon: 6,371² ÷ 384,400 = 105.6 km on average (about 100–111 km as its distan
 <p>2. <b>Light travels on circles through the center.</b></p><p>3. <b>Rulers off the surface shrink</b> toward the center: a length at distance d′ reads (R ÷ d′)² times longer than it looks; on the surface the factor is 1, so every ground distance is unchanged.</p><p>4. <b>Magnetism</b> needs its own rule: the field at each point is carried over with the map, point by point. (The inversion's standard harmonic rule would not do it: it halves and flips the vertical field, so dip angles would change, e.g. 49.1° → 30.0° at 30° latitude.)</p>`}
 const fmt=n=>Math.round(n).toLocaleString();
 let FIT=null;fetch('data/sunfit.json').then(r=>r.json()).then(j=>{FIT=j;draw()}).catch(()=>{});
-function proofs(s,mo){const f=st.m==='flat',rows=[];
+function proofs(s,mo){const f=st.m==='flat'||st.m==='rings',rows=[];
   // flights
-  const fl=FL.map(([a,b,m])=>{const r=sheetRoute(AP[a],AP[b]),g=gcKm(AP[a],AP[b]),h=m/60;return `${a}–${b}: block ${Math.floor(m/60)} h ${m%60} m\n`+(f?`  sheet route ${fmt(r.sheet*KM_MI)} mi ÷ ruler factor along it = ${fmt(r.trueKm*KM_MI)} mi → ${fmt(r.trueKm*KM_MI/h)} mph`:`  ground distance unchanged by inversion = ${fmt(g*KM_MI)} mi → ${fmt(g*KM_MI/h)} mph`)}).join('\n');
+  const fl=FL.map(([a,b,m])=>{const r=st.m==='rings'?ringRoute(AP[a],AP[b]):sheetRoute(AP[a],AP[b]),g=gcKm(AP[a],AP[b]),h=m/60;return `${a}–${b}: block ${Math.floor(m/60)} h ${m%60} m\n`+(st.m==='rings'?`  drawn route ${fmt(r.sheet*KM_MI)} mi; with true ring lengths ${fmt(r.trueKm*KM_MI)} mi → ${fmt(r.trueKm*KM_MI/h)} mph`:f?`  sheet route ${fmt(r.sheet*KM_MI)} mi ÷ ruler factor along it = ${fmt(r.trueKm*KM_MI)} mi → ${fmt(r.trueKm*KM_MI/h)} mph`:`  ground distance unchanged by inversion = ${fmt(g*KM_MI)} mi → ${fmt(g*KM_MI/h)} mph`)}).join('\n');
   rows.push(['Southern Hemisphere flights (Evidence Test 4)','Airline block times; implied speed must be a jet cruise speed, about 400–650 mph.',fl]);
   const lo=77.85-90+23.44;
   rows.push(['McMurdo midnight sun, Dec 21 (Test 1)','Station log: the Sun does not set.',`Lowest Sun altitude by the light rule = 77.85 − 90 + 23.44 = +${lo.toFixed(2)}° → never sets, 24 h`]);
@@ -127,7 +152,7 @@ function proofs(s,mo){const f=st.m==='flat',rows=[];
   rows.push(['Gauss\'s survey triangle','Angle excess 14.85″ (flat ground gives 0″).',f?'Sight lines run on light circles and angles are preserved, so the three angles are the globe\'s: excess 14.85″':'Ground stays put and light keeps angles: excess 14.85″']);
   rows.push(['Polaris altitude = latitude (Test 3)','Measured altitude tracks latitude in the north.','Rule 2 keeps every sky angle: altitude = latitude']);
   rows.push(['Compass dip at 32 observatories (shapes page)','INTERMAGNET readings, Jun 15, 2023.','By the magnetism rule (field carried point by point), every compass reads as on the sphere: one magnet fits at 7.6° RMS, as on the sphere']);
-  rows.push(['Now: where the Sun is overhead','(live)',`${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}°`+(f?`, sheet radius ${fmt(sR(s.lat)*KM_MI)} mi`:`, Sun ${(R*R/s.dist).toFixed(3)} km from the center`)]);
+  rows.push(['Now: where the Sun is overhead','(live)',`${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}°`+(f?`, ${st.m==='rings'?'ring radius '+fmt(aR(s.lat)*KM_MI):'sheet radius '+fmt(sR(s.lat)*KM_MI)} mi`:`, Sun ${(R*R/s.dist).toFixed(3)} km from the center`)]);
   $('proofs').innerHTML=rows.map(([h,m,a])=>`<div class="pr"><h3>${h} <span class="tag">matches (by construction)</span></h3><div class="b"><div class="note">Measured: ${m}</div><div class="math">${a}</div></div></div>`).join('')}
 // ---- controls
 const dIn=$('dt');const setD=()=>{dIn.value=new Date(st.day).toISOString().slice(0,10);$('tm').value=st.min};setD();
