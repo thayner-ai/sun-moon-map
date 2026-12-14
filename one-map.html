@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>One Map: Everything Measured</title>
+<style>
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--acc:#2f6fd6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}h1{font-size:21px;margin:4px 0}h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 10px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.read{border-left:4px solid #d99a1a;background:#fff8e8}.back{display:inline-block;margin:2px 6px 8px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--ink);cursor:pointer;font-family:inherit}
+#fig{position:relative;width:100%;aspect-ratio:1;background:#0b1220;border-radius:12px;overflow:hidden;touch-action:none}#cv{width:100%;height:100%;display:block}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:14px}.ctl input[type=range]{flex:1;min-width:160px}
+.lay{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:6px 0}.note{color:var(--mute);font-size:13px}
+.math{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#eef1f6;border-radius:6px;padding:6px 8px;white-space:pre-wrap;word-break:break-word;margin:4px 0}
+.key{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.key i{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+</style></head><body><main>
+<a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="shapes.html">Any-shape map</a><a class="back" href="alt-maps.html">Non-globe maps</a><a class="back" href="bestplane.html">Best flat Earth</a>
+<h1>One map: everything measured, in one view</h1>
+<p class="sub">Built 12/13/2026. The 3D shape that 563 places take when placed only by the measured distances between neighbors (fit-3d). Drag to turn it, pinch to zoom, and use the slider to flatten it into the most accurate plane and watch what breaks.</p>
+<div class="card read"><b>Read first.</b> Each line between two places is a measured distance, colored by how far its length on the drawing is from the measurement: green within 2%, yellow 2–5%, red more. In 3D almost every line is green. Flatten it and hundreds of links break, all over the map, because no plane can keep these distances (Gauss); the southern flights then need impossible speeds. The in-between positions of the slider are a straight blend of the two shapes, not fitted surfaces, so they look worse than either end. Coastlines, school sites and observatories aren't in the distance network; they're placed with their published coordinates, carried into the fit's frame (the fit lines up with published geography to 14 km rms). On the flat view they sit at the spot of their nearest fitted place.</div>
+<div id="fig"><canvas id="cv" aria-label="Combined 3D map"></canvas></div>
+<div class="ctl"><span style="min-width:62px">3D</span><input type="range" id="flat" min="0" max="100" value="0" aria-label="Flatten"><span>Flat</span></div>
+<div class="ctl"><button class="back" id="top" style="margin:0">View from above the North Pole</button><button class="back" id="side" style="margin:0">Side view</button></div>
+<div class="lay">
+<label><input type="checkbox" id="lE" checked> Measured links</label><label><input type="checkbox" id="lL" checked> Coastlines</label>
+<label><input type="checkbox" id="lD" checked> Day and night</label><label><input type="checkbox" id="lF" checked> Southern flights</label>
+<label><input type="checkbox" id="lS"> School Sun angles</label><label><input type="checkbox" id="lM"> Magnetic observatories</label>
+</div>
+<div class="ctl"><label>Date <input type="date" id="dt"></label><button id="now" class="back" style="margin:0">Now</button><button id="play" class="back" style="margin:0">▶ Play</button><span id="tlbl" style="min-width:86px">12:00 UTC</span><input type="range" id="tm" min="0" max="1439" value="720"></div>
+<div class="key"><span><i style="background:#2fbf71"></i>within 2%</span><span><i style="background:#f2c14e"></i>2–5%</span><span><i style="background:#e8604c"></i>over 5%</span><span>● yellow place = in daylight</span></div>
+<div class="card"><h2>Right now on the drawing</h2><div id="stat"></div></div>
+<div class="card"><h2>Why 3D, not 2D, 4D or 5D</h2><div id="dims"></div></div>
+<div class="card"><h2>What this is and isn't</h2><p>It is the measured distances drawn in the one shape that fits them, with the live Sun, Moon and other layers on top, and a flat version beside it for comparison. It isn't a new test: the scoring lives on the Evidence and shapes pages. Day and night are shaded from the Sun's position (ephemeris, Tier B), using the 3D shape's own "up" at each place; when flattened, the shading is carried over unchanged, as the non-globe maps' light rule does. Build script: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/onemap/build.py">tools/onemap/build.py</a>.</p></div>
+</main>
+<script src="lib/astronomy.browser.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),D=Math.PI/180,fmt=n=>Math.round(n).toLocaleString();
+let J=null,W=0,dpr=1,yaw=-100*D,pitch=20*D,zoom=1,tFlat=0;
+const st={day:Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),new Date().getUTCDate()),min:new Date().getUTCHours()*60+new Date().getUTCMinutes(),play:false};
+fetch('data/onemap.json').then(r=>r.json()).then(j=>{J=j;prep();draw()});
+let P3,P2,idx;
+function prep(){P3=J.places.map(p=>[p[1],p[2],p[3]]);P2=J.places.map(p=>[p[4],p[5],0]);idx=Object.fromEntries(J.places.map((p,i)=>[p[0],i]));
+  const d=J.dims;$('dims').innerHTML='<div class="math">'+d.map(x=>`${x.dim}D: random starts ${(x.rand_rms*100).toFixed(2)}%`+(x.dim>2?`, best ${(x.rms*100).toFixed(3)}%`:'')).join('\n')+'</div><p>Average error of the measured distances when the places are laid out in each number of dimensions. 3D fits to 0.04%. 4D and 5D, started from the best 3D layout, find nothing better, so the extra dimensions would only add numbers to fit. 2D (flat): from random starts 10.6%; the best plane found misses these 2,449 links by 2.02% rms (4.15% over all 3,534 links up to 1,500 km), against 0.04% in 3D. Its short-link misses are spread over the whole map; its long southern routes come out about twice too long.</p>'}
+function sub(body,ms){const t=new Date(ms),v=Astronomy.GeoVector(body,t,true),e=Astronomy.EquatorFromVector(Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(t),v)),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180}}
+const geoV=(la,lo,r)=>[r*Math.cos(la*D)*Math.cos(lo*D),r*Math.cos(la*D)*Math.sin(lo*D),r*Math.sin(la*D)];
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const pos=i=>lerp(P3[i],P2[i],tFlat);
+function nearest(v){let b=0,bd=1e18;for(let i=0;i<P3.length;i++){const d=(P3[i][0]-v[0])**2+(P3[i][1]-v[1])**2+(P3[i][2]-v[2])**2;if(d<bd){bd=d;b=i}}return b}
+function placeOff(v){const k=nearest(v);return lerp(v,[P2[k][0],P2[k][1],0],tFlat)}
+function proj(v){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const x=v[0]*cy-v[1]*sy,y0=v[0]*sy+v[1]*cy,z=v[2];const y=y0*cp-z*sp,zz=y0*sp+z*cp,s=W/2/((1-tFlat)*7600+tFlat*15500)*zoom;return [W/2+x*s,W/2-zz*s,y]}
+const col=r=>Math.abs(r-1)<=.02?'#2fbf71':Math.abs(r-1)<=.05?'#f2c14e':'#e8604c';
+const ms=()=>st.day+st.min*6e4;
+function draw(){if(!J)return;dpr=Math.min(2,devicePixelRatio||1);W=$('fig').clientWidth;cv.width=W*dpr;cv.height=W*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,W);
+  const s=sub(Astronomy.Body.Sun,ms()),mo=sub(Astronomy.Body.Moon,ms()),sv=geoV(s.lat,s.lon,1);
+  const PP=P3.map((_,i)=>pos(i)),PX=PP.map(proj),back=p=>tFlat<.5&&p[2]>0;
+  // coastlines (3D only; fade out as it flattens)
+  if($('lL').checked&&tFlat<.98){ctx.globalAlpha=1-tFlat;ctx.lineWidth=1;for(const p of J.land){ctx.beginPath();let pen=false;for(let i=0;i<p.length;i+=3){const q=proj([p[i],p[i+1],p[i+2]]);if(back(q)){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.strokeStyle='rgba(176,204,132,.85)';ctx.stroke()}ctx.globalAlpha=1}
+  // measured links
+  let n2=0,n5=0,nn=0;
+  for(const [a,b,km] of J.edges){const A=PP[a],B=PP[b],r=Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])/km;nn++;if(Math.abs(r-1)<=.02)n2++;else if(Math.abs(r-1)<=.05)n5++;
+    if(!$('lE').checked)continue;const pa=PX[a],pb=PX[b];if(back(pa)&&back(pb))continue;ctx.strokeStyle=col(r);ctx.globalAlpha=back(pa)||back(pb)?.25:.8;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke()}
+  ctx.globalAlpha=1;
+  // places, day and night from the 3D shape's own up
+  for(let i=0;i<PX.length;i++){const p=PX[i];if(back(p))continue;const n=P3[i],L=Math.hypot(...n),lit=(n[0]*sv[0]+n[1]*sv[1]+n[2]*sv[2])/L>-0.0145;
+    ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,7);ctx.fillStyle=$('lD').checked?(lit?'#ffd34d':'#3a4f7a'):'#cfd6e4';ctx.fill()}
+  // flights: along the fitted surface in 3D, straight lines on the plane
+  const fl=[];if($('lF').checked)J.flights.forEach(([a,b,mins,geo],fi)=>{const ia=idx[a],ib=idx[b],A3=P3[ia],B3=P3[ib],A2=P2[ia],B2=P2[ib],pts=[];
+    const ra=Math.hypot(...A3),rb=Math.hypot(...B3),ua=A3.map(x=>x/ra),ub=B3.map(x=>x/rb),w=Math.acos(Math.min(1,ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2]));
+    for(let k=0;k<=60;k++){const t=k/60,s1=Math.sin((1-t)*w)/Math.sin(w),s2=Math.sin(t*w)/Math.sin(w),r=ra+(rb-ra)*t,v3=[0,1,2].map(j=>(s1*ua[j]+s2*ub[j])*r),v2=lerp(A2,B2,t);pts.push(lerp(v3,v2,tFlat))}
+    let L=0;for(let k=1;k<pts.length;k++)L+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1],pts[k][2]-pts[k-1][2]);
+    ctx.strokeStyle='#ff9f43';ctx.lineWidth=2.2;ctx.beginPath();let pen=false;for(const v of pts){const q=proj(v);if(back(q)){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke();
+    const mph=L*0.621371/(mins/60);fl.push([a,b,L,geo,mph]);const m=proj(pts[[15,50,30,40,22][fi]]);if(!back(m))label(`${fmt(mph)} mph`,m[0],m[1]-6,'#ffd2a3')});
+  // schools and observatories
+  if($('lS').checked)for(const r of J.schools){const q=proj(placeOff([r[5],r[6],r[7]]));if(back(q))continue;ctx.beginPath();ctx.arc(q[0],q[1],4,0,7);ctx.fillStyle='#7df0c8';ctx.fill()}
+  if($('lM').checked)for(const o of J.obs){const q=proj(placeOff([o[6],o[7],o[8]]));if(back(q))continue;ctx.beginPath();ctx.arc(q[0],q[1],4,0,7);ctx.fillStyle='#7aa7ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}
+  // Sun and Moon overhead points (3D view)
+  if(tFlat<.5)for(const [b,c,t] of [[s,'#f2a516','☀'],[mo,'#d8dde6','☾']]){const q=proj(geoV(b.lat,b.lon,J.R_km*1.02));if(back(q))continue;ctx.beginPath();ctx.arc(q[0],q[1],8,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();label(t+' overhead',q[0]+11,q[1]+4,'#fff','left')}
+  const h=Math.floor(st.min/60),m=st.min%60;$('tlbl').textContent=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} UTC`;
+  $('stat').innerHTML=`<div class="math">Shape: ${Math.round((1-tFlat)*100)}% 3D, ${Math.round(tFlat*100)}% flat
+Measured links within 2%: ${fmt(n2)} of ${fmt(nn)}; 2–5%: ${fmt(n5)}; over 5%: ${fmt(nn-n2-n5)}`+(fl.length?'\n'+fl.map(([a,b,L,g,mph])=>`${a}–${b}: drawn ${fmt(L*0.621371)} mi (from published coordinates ${fmt(g*0.621371)} mi) → ${fmt(mph)} mph`).join('\n'):'')+`</div><p class="note">Speed = drawn length ÷ fastest scheduled block time (either direction). A jet cruises at about 400–650 mph.</p>`}
+function label(t,x,y,c,al){ctx.font='600 12px system-ui,sans-serif';ctx.textAlign=al||'center';ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(5,10,22,.9)';ctx.strokeText(t,x,y);ctx.fillStyle=c;ctx.fillText(t,x,y)}
+// controls
+$('flat').oninput=e=>{tFlat=e.target.value/100;draw()};
+$('top').onclick=()=>{pitch=90*D;draw()};$('side').onclick=()=>{pitch=20*D;draw()};
+['lE','lL','lD','lF','lS','lM'].forEach(k=>$(k).onchange=draw);
+const dIn=$('dt'),setD=()=>{dIn.value=new Date(st.day).toISOString().slice(0,10);$('tm').value=st.min};setD();
+dIn.onchange=()=>{const v=Date.parse(dIn.value+'T00:00:00Z');if(!isNaN(v)){st.day=v;draw()}};$('tm').oninput=e=>{st.min=+e.target.value;draw()};
+$('now').onclick=()=>{const n=new Date();st.day=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());st.min=n.getUTCHours()*60+n.getUTCMinutes();setD();draw()};
+$('play').onclick=()=>{st.play=!st.play;$('play').textContent=st.play?'❚❚ Pause':'▶ Play';if(st.play)tick()};
+function tick(){if(!st.play)return;st.min=(st.min+8)%1440;$('tm').value=st.min;draw();setTimeout(()=>requestAnimationFrame(tick),80)}
+const pts=new Map();
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY])});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId),q=[e.offsetX,e.offsetY];
+  if(pts.size===1){yaw+=(q[0]-p[0])*.01;pitch=Math.max(-90*D,Math.min(90*D,pitch+(q[1]-p[1])*.01))}else{const o=[...pts.values()].find(v=>v!==p),d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(q[0]-o[0],q[1]-o[1]);if(d0>0)zoom=Math.min(8,Math.max(.5,zoom*d1/d0))}
+  pts.set(e.pointerId,q);draw()});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>pts.delete(e.pointerId)));
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(8,Math.max(.5,zoom*(e.deltaY<0?1.12:1/1.12)));draw()},{passive:false});
+addEventListener('resize',draw);
+}
+</script></body></html>
