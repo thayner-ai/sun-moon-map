@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>Long-haul Routes on Aviation Charts</title>
+<style>
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--acc:#2f6fd6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}h1{font-size:21px;margin:4px 0}h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 10px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.read{border-left:4px solid #d99a1a;background:#fff8e8}.back{display:inline-block;margin:2px 6px 8px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;color:var(--ink);background:#fff}
+#fig{position:relative;width:100%;aspect-ratio:1;background:#0b1220;border-radius:12px;overflow:hidden}#cv{width:100%;height:100%;display:block}
+.note{color:var(--mute);font-size:13px}.math{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#eef1f6;border-radius:6px;padding:6px 8px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+select{font:inherit;font-size:15px;width:100%;padding:8px;border-radius:9px;border:1px solid var(--line);background:#fff}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}.key b{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:4px;margin-right:4px}
+.bad{color:#c0392b;font-weight:600}.ok{color:#1e8b4f;font-weight:600}tr.sel td{background:#eef4ff}
+</style></head><body><main>
+<a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="one-map.html">One map</a><a class="back" href="alt-maps.html">Non-globe maps</a>
+<h1>Long-haul routes on the charts pilots use</h1>
+<p class="sub">Built 12/14/2026. 29 of the world's longest scheduled nonstop flights, drawn on the map types used in aviation. Pick a chart, then a route.</p>
+<div class="card read"><b>Read first.</b> Every chart here is a flat drawing calculated from the globe, and each one's scale changes across the sheet. Pilots measure with the scale for that part of the chart. The "single ruler" column below reads every route with the one scale printed for the chart, to show how far that goes wrong. It is a picture of how aviation draws the world, not a separate test of its shape.</div>
+<div class="tabs" id="tabs"></div>
+<div id="fig"><canvas id="cv" aria-label="Aviation chart with routes"></canvas></div>
+<div class="key"><span><b style="border-color:#ff9f43"></b>route flown (shortest path on the globe)</span><span><b style="border-color:#7fb3ff;border-top-style:dashed"></b>straight line on this chart</span></div>
+<p class="note" id="pnote"></p>
+<div class="card"><h2>Route</h2><select id="sel"></select><div id="det" style="margin-top:8px"></div></div>
+<div class="card"><h2>All routes on this chart</h2><p class="note">True: shortest distance between the airports ÷ fastest scheduled block time (gate to gate, so time in the air is shorter and true speeds are a bit higher). Single ruler: the route's length on this chart read with the chart's one printed scale.</p><div class="wrap"><table id="tab"></table></div></div>
+<div class="card"><h2>The charts</h2>
+<p><b>Lambert conformal conic</b>: most mid-latitude aviation charts (US sectionals, en route charts, ICAO 1:1,000,000). True scale on two chosen latitudes (here 30°N and 60°N). <b>Polar stereographic</b>: charts near the poles; true scale at the pole. <b>Mercator</b>: older ocean and plotting charts; a straight line is a constant compass heading (rhumb line), true scale at the equator. <b>Gnomonic</b>: for planning great-circle routes; every straight line is a shortest route, true scale at the center. It can show less than half the world, so it centers on the chosen route.</p>
+<p class="note">Built with d3-geo (sphere model for drawing). Distances: WGS84 geodesic between airport coordinates (airportsdata). Routes and block times: Wikipedia "Longest flights", non-stop top 30, retrieved 12/14/2026 (rows 2, 12, 17, 18, 26 left out: one end of the route could not be read from the source); plus the four southern routes from the Evidence page. Coastlines: Natural Earth 1:110m (world-atlas). Data: <a href="data/aviation-routes.json">aviation-routes.json</a>.</p></div>
+</main>
+<script src="lib/d3-array.min.js"></script><script src="lib/d3-geo.min.js"></script><script src="lib/topojson-client.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),fmt=n=>Math.round(n).toLocaleString(),MI=0.621371;
+const P=[
+ {id:'lcc',name:'Lambert conic',note:'Lambert conformal conic, standard parallels 30°N and 60°N. The south is stretched hard; the far south is cut off.',make:()=>d3.geoConicConformal().parallels([30,60]).rotate([-10,0]).clipExtent(null),ref:[10,30],vis:(lo,la)=>la>=-45},
+ {id:'psn',name:'Polar stereo N',note:'Polar stereographic centered on the North Pole, shown to 30°S.',make:()=>d3.geoStereographic().rotate([0,-90]).clipAngle(120),ref:[0,89.5],vis:(lo,la)=>la>=-30},
+ {id:'pss',name:'Polar stereo S',note:'Polar stereographic centered on the South Pole, shown to 30°N.',make:()=>d3.geoStereographic().rotate([0,90]).clipAngle(120),ref:[0,-89.5],vis:(lo,la)=>la<=30},
+ {id:'mer',name:'Mercator',note:'Mercator, cut at 80°N and 80°S. A straight line here is a constant compass heading, not the shortest route.',make:()=>d3.geoMercator(),ref:[0,0],vis:(lo,la)=>Math.abs(la)<=80},
+ {id:'gno',name:'Gnomonic',note:'Gnomonic, centered on the chosen route. Every straight line is a shortest route on the globe, so the route and the straight line coincide.',make:null,ref:null,vis:()=>true}];
+let L=null,R=[],pi=1,ri=0,W=0;
+Promise.all([fetch('data/land-110m.json').then(r=>r.json()),fetch('data/aviation-routes.json').then(r=>r.json())]).then(([t,j])=>{L=topojson.feature(t,t.objects.land);R=j.routes;
+  $('tabs').innerHTML=P.map((p,i)=>`<button data-i="${i}">${p.name}</button>`).join('');
+  $('tabs').onclick=e=>{const i=e.target.dataset.i;if(i!=null){pi=+i;draw()}};
+  $('sel').innerHTML=R.map((r,i)=>`<option value="${i}">${r.from}–${r.to}${r.flight&&r.flight[0]!=='('?' · '+r.flight:''} · ${fmt(r.km*MI)} mi</option>`).join('');
+  $('sel').onchange=e=>{ri=+e.target.value;draw()};draw()});
+const ll=r=>[[r.from_ll[1],r.from_ll[0]],[r.to_ll[1],r.to_ll[0]]];
+function proj(i){const p=P[i];W=$('fig').clientWidth;const box=[[8,8],[W-8,W-8]];
+  if(p.id==='gno'){const [a,b]=ll(R[ri]),m=d3.geoInterpolate(a,b)(.5);const g=d3.geoGnomonic().rotate([-m[0],-m[1]]).clipAngle(70);g.fitExtent([[W*.12,W*.12],[W*.88,W*.88]],{type:'LineString',coordinates:[a,b]});return [g,m]}
+  const g=p.make();
+  if(p.id==='mer')g.fitExtent(box,{type:'MultiPoint',coordinates:[[-180,-80],[180,80]]}).clipExtent(box);
+  else if(p.id==='lcc')g.fitExtent(box,{type:'MultiPoint',coordinates:[[-130,-40],[150,-40],[-100,62],[120,62]]}).clipExtent(box);
+  else g.fitExtent(box,{type:'Sphere'});
+  return [g,p.ref]}
+// pixels per km at the chart's reference point (where its printed scale is true)
+function pxPerKm(g,ref){const d=0.05,a=g([ref[0],ref[1]-d/2]),b=g([ref[0],ref[1]+d/2]);return Math.hypot(a[0]-b[0],a[1]-b[1])/(d*111.195)}
+// length of the flown route on the chart; null if any part leaves the area the chart shows.
+// A jump across the date line (cylindrical charts) is a cut, not distance, so it is skipped.
+function pathLen(g,r,vis){const [a,b]=ll(r),it=d3.geoInterpolate(a,b);let s=0,prev=null;
+  for(let k=0;k<=400;k++){const c=it(k/400);if(!vis(c[0],c[1]))return null;const q=g(c);if(!q||!isFinite(q[0]))return null;
+    if(prev){const d=Math.hypot(q[0]-prev[0],q[1]-prev[1]);if(d<W*.5)s+=d}prev=q}return s}
+function rulerKm(i,r){const keep=ri;if(P[i].id==='gno')ri=R.indexOf(r);const [g,ref]=proj(i);ri=keep;const L2=pathLen(g,r,P[i].vis);return L2==null?null:L2/pxPerKm(g,ref)}
+function draw(){if(!L)return;[...$('tabs').children].forEach((b,i)=>b.classList.toggle('on',i===pi));$('sel').value=ri;
+  const dpr=Math.min(2,devicePixelRatio||1),[g]=proj(pi);cv.width=W*dpr;cv.height=W*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const path=d3.geoPath(g,ctx);ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,W);
+  ctx.beginPath();path({type:'Sphere'});ctx.fillStyle='#10233f';ctx.fill();
+  ctx.beginPath();path(d3.geoGraticule10());ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=.7;ctx.stroke();
+  ctx.beginPath();path(L);ctx.fillStyle='#3e6a3c';ctx.fill();ctx.strokeStyle='#a9cf8f';ctx.lineWidth=.6;ctx.stroke();
+  R.forEach((r,i)=>{if(i===ri)return;ctx.beginPath();path({type:'LineString',coordinates:ll(r)});ctx.strokeStyle='rgba(255,159,67,.35)';ctx.lineWidth=1.2;ctx.stroke()});
+  const r=R[ri],[a,b]=ll(r);ctx.beginPath();path({type:'LineString',coordinates:[a,b]});ctx.strokeStyle='#ff9f43';ctx.lineWidth=3.2;ctx.stroke();
+  const A=g(a),B=g(b);if(A&&B&&isFinite(A[0])&&isFinite(B[0])){ctx.setLineDash([7,6]);ctx.strokeStyle='#7fb3ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke();ctx.setLineDash([]);
+    for(const [q,t] of [[A,r.from],[B,r.to]]){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q[0],q[1],4,0,7);ctx.fill();ctx.font='600 13px system-ui';ctx.fillText(t,q[0]+6,q[1]-6)}}
+  $('pnote').textContent=P[pi].note;
+  const h=r.block_min/60,tm=r.km*MI/h;
+  const rows=P.map((p,i)=>{const k=rulerKm(i,r);return `<tr${i===pi?' class="sel"':''}><td>${p.name}</td><td>${k==null?'off chart':fmt(k*MI)+' mi'}</td><td>${k==null?'–':speed(k*MI/h)}</td></tr>`}).join('');
+  $('det').innerHTML=`<div class="math">${r.names[0]} → ${r.names[1]}
+shortest distance ${fmt(r.km)} km = ${fmt(r.km*MI)} mi
+block time ${Math.floor(r.block_min/60)}:${String(r.block_min%60).padStart(2,'0')} → ${fmt(r.km*MI)} ÷ ${h.toFixed(2)} h = ${fmt(tm)} mph</div>
+<table><tr><th>Chart</th><th>Single-ruler length</th><th>Implied speed</th></tr>${rows}</table>`;
+  $('tab').innerHTML='<tr><th>Route</th><th>True mph</th><th>Single ruler on '+P[pi].name+'</th></tr>'+R.map((x,i)=>{const k=rulerKm(pi,x),hh=x.block_min/60;
+    return `<tr${i===ri?' class="sel"':''}><td>${x.from}–${x.to}</td><td>${fmt(x.km*MI/hh)}</td><td>${k==null?'off chart':speed(k*MI/hh)}</td></tr>`}).join('');
+  ;[...$('tab').querySelectorAll('tr')].slice(1).forEach((tr,i)=>tr.onclick=()=>{ri=i;draw()})}
+const speed=v=>`<span class="${v>650||v<400?'bad':'ok'}">${fmt(v)} mph</span>`;
+addEventListener('resize',draw);
+}
+</script></body></html>

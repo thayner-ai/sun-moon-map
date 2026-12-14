@@ -1,0 +1,614 @@
+{
+ "note": "Rows 2, 12, 17, 18, 26 of the Wikipedia table left out: one end of the route could not be read from the source in this session. Distances: WGS84 geodesic between airport coordinates (airportsdata).",
+ "routes": [
+  {
+   "rank": 1,
+   "from": "JFK",
+   "to": "SIN",
+   "flight": "SQ 23",
+   "block_min": 1135,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    40.639928,
+    -73.778692
+   ],
+   "to_ll": [
+    1.35019,
+    103.994
+   ],
+   "km": 15348.6,
+   "names": [
+    "John F Kennedy International Airport",
+    "Singapore Changi International Airport"
+   ]
+  },
+  {
+   "rank": 3,
+   "from": "AKL",
+   "to": "DOH",
+   "flight": "QR 921",
+   "block_min": 1030,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -37.0081,
+    174.79201
+   ],
+   "to_ll": [
+    25.26059,
+    51.61377
+   ],
+   "km": 14533.8,
+   "names": [
+    "Auckland International Airport",
+    "Hamad International Airport"
+   ]
+  },
+  {
+   "rank": 4,
+   "from": "PER",
+   "to": "LHR",
+   "flight": "QF 9",
+   "block_min": 1050,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -31.9403,
+    115.967
+   ],
+   "to_ll": [
+    51.4706,
+    -0.46194
+   ],
+   "km": 14499.2,
+   "names": [
+    "Perth International Airport",
+    "London Heathrow Airport"
+   ]
+  },
+  {
+   "rank": 5,
+   "from": "DFW",
+   "to": "MEL",
+   "flight": "QF 22",
+   "block_min": 1060,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    32.897233,
+    -97.037695
+   ],
+   "to_ll": [
+    -37.6733,
+    144.843
+   ],
+   "km": 14471.7,
+   "names": [
+    "Dallas-Fort Worth International Airport",
+    "Melbourne International Airport"
+   ]
+  },
+  {
+   "rank": 6,
+   "from": "PER",
+   "to": "CDG",
+   "flight": "QF 33",
+   "block_min": 1030,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -31.9403,
+    115.967
+   ],
+   "to_ll": [
+    49.0128,
+    2.55
+   ],
+   "km": 14263.7,
+   "names": [
+    "Perth International Airport",
+    "Charles de Gaulle International Airport"
+   ]
+  },
+  {
+   "rank": 7,
+   "from": "JFK",
+   "to": "AKL",
+   "flight": "QF 4 / NZ 1",
+   "block_min": 1070,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    40.639928,
+    -73.778692
+   ],
+   "to_ll": [
+    -37.0081,
+    174.79201
+   ],
+   "km": 14206.9,
+   "names": [
+    "John F Kennedy International Airport",
+    "Auckland International Airport"
+   ]
+  },
+  {
+   "rank": 8,
+   "from": "AKL",
+   "to": "DXB",
+   "flight": "EK 449",
+   "block_min": 1045,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -37.0081,
+    174.79201
+   ],
+   "to_ll": [
+    25.2528,
+    55.3644
+   ],
+   "km": 14200.4,
+   "names": [
+    "Auckland International Airport",
+    "Dubai International Airport"
+   ]
+  },
+  {
+   "rank": 9,
+   "from": "SZX",
+   "to": "MEX",
+   "flight": "CZ 8031",
+   "block_min": 895,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    22.6393,
+    113.811
+   ],
+   "to_ll": [
+    19.4363,
+    -99.0721
+   ],
+   "km": 14146.7,
+   "names": [
+    "Shenzhen Bao'an International Airport",
+    "Licenciado Benito Juarez International Airport"
+   ]
+  },
+  {
+   "rank": 10,
+   "from": "LAX",
+   "to": "SIN",
+   "flight": "SQ 37, SQ 35",
+   "block_min": 1070,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    33.942496,
+    -118.408049
+   ],
+   "to_ll": [
+    1.35019,
+    103.994
+   ],
+   "km": 14113.7,
+   "names": [
+    "Los Angeles International Airport",
+    "Singapore Changi International Airport"
+   ]
+  },
+  {
+   "rank": 11,
+   "from": "IAH",
+   "to": "SYD",
+   "flight": "UA 101",
+   "block_min": 1050,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    29.984435,
+    -95.341442
+   ],
+   "to_ll": [
+    -33.9461,
+    151.177
+   ],
+   "km": 13833.6,
+   "names": [
+    "George Bush Intcntl/Houston Airport",
+    "Sydney Kingsford Smith International Airport"
+   ]
+  },
+  {
+   "rank": 13,
+   "from": "JFK",
+   "to": "MNL",
+   "flight": "PR 127",
+   "block_min": 1000,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    40.639928,
+    -73.778692
+   ],
+   "to_ll": [
+    14.5086,
+    121.02
+   ],
+   "km": 13711.8,
+   "names": [
+    "John F Kennedy International Airport",
+    "Ninoy Aquino International Airport"
+   ]
+  },
+  {
+   "rank": 14,
+   "from": "SFO",
+   "to": "SIN",
+   "flight": "UA 1, UA 29",
+   "block_min": 1030,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    37.618806,
+    -122.375417
+   ],
+   "to_ll": [
+    1.35019,
+    103.994
+   ],
+   "km": 13593.0,
+   "names": [
+    "San Francisco International Airport",
+    "Singapore Changi International Airport"
+   ]
+  },
+  {
+   "rank": 15,
+   "from": "JNB",
+   "to": "ATL",
+   "flight": "DL 201",
+   "block_min": 1010,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -26.13367,
+    28.24233
+   ],
+   "to_ll": [
+    33.6367,
+    -84.427864
+   ],
+   "km": 13581.2,
+   "names": [
+    "O. R. Tambo International Airport",
+    "Hartsfield/Jackson Atlanta International Airport"
+   ]
+  },
+  {
+   "rank": 16,
+   "from": "DXB",
+   "to": "LAX",
+   "flight": "EK 215",
+   "block_min": 980,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    25.2528,
+    55.3644
+   ],
+   "to_ll": [
+    33.942496,
+    -118.408049
+   ],
+   "km": 13419.9,
+   "names": [
+    "Dubai International Airport",
+    "Los Angeles International Airport"
+   ]
+  },
+  {
+   "rank": 19,
+   "from": "DFW",
+   "to": "BNE",
+   "flight": "AA 7",
+   "block_min": 1035,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    32.897233,
+    -97.037695
+   ],
+   "to_ll": [
+    -27.3842,
+    153.117
+   ],
+   "km": 13363.2,
+   "names": [
+    "Dallas-Fort Worth International Airport",
+    "Brisbane International Airport"
+   ]
+  },
+  {
+   "rank": 20,
+   "from": "PER",
+   "to": "FCO",
+   "flight": "QF 5",
+   "block_min": 1000,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -31.9403,
+    115.967
+   ],
+   "to_ll": [
+    41.8045,
+    12.2508
+   ],
+   "km": 13354.1,
+   "names": [
+    "Perth International Airport",
+    "Leonardo Da Vinci (Fiumicino) International Airport"
+   ]
+  },
+  {
+   "rank": 21,
+   "from": "YYZ",
+   "to": "MNL",
+   "flight": "PR 119",
+   "block_min": 975,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    43.6772,
+    -79.6306
+   ],
+   "to_ll": [
+    14.5086,
+    121.02
+   ],
+   "km": 13229.6,
+   "names": [
+    "Toronto Pearson International Airport",
+    "Ninoy Aquino International Airport"
+   ]
+  },
+  {
+   "rank": 22,
+   "from": "DXB",
+   "to": "IAH",
+   "flight": "EK 211",
+   "block_min": 980,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    25.2528,
+    55.3644
+   ],
+   "to_ll": [
+    29.984435,
+    -95.341442
+   ],
+   "km": 13144.5,
+   "names": [
+    "Dubai International Airport",
+    "George Bush Intcntl/Houston Airport"
+   ]
+  },
+  {
+   "rank": 23,
+   "from": "CPT",
+   "to": "ATL",
+   "flight": "DL 211",
+   "block_min": 980,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    -33.9648,
+    18.6017
+   ],
+   "to_ll": [
+    33.6367,
+    -84.427864
+   ],
+   "km": 13083.3,
+   "names": [
+    "Cape Town International Airport",
+    "Hartsfield/Jackson Atlanta International Airport"
+   ]
+  },
+  {
+   "rank": 24,
+   "from": "DFW",
+   "to": "HKG",
+   "flight": "CX 875",
+   "block_min": 1035,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    32.897233,
+    -97.037695
+   ],
+   "to_ll": [
+    22.3089,
+    113.915
+   ],
+   "km": 13072.2,
+   "names": [
+    "Dallas-Fort Worth International Airport",
+    "Chek Lap Kok International Airport"
+   ]
+  },
+  {
+   "rank": 25,
+   "from": "DXB",
+   "to": "SFO",
+   "flight": "EK 225",
+   "block_min": 1015,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    25.2528,
+    55.3644
+   ],
+   "to_ll": [
+    37.618806,
+    -122.375417
+   ],
+   "km": 13040.7,
+   "names": [
+    "Dubai International Airport",
+    "San Francisco International Airport"
+   ]
+  },
+  {
+   "rank": 27,
+   "from": "JFK",
+   "to": "HKG",
+   "flight": "CX 831/841/843",
+   "block_min": 970,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    40.639928,
+    -73.778692
+   ],
+   "to_ll": [
+    22.3089,
+    113.915
+   ],
+   "km": 12990.3,
+   "names": [
+    "John F Kennedy International Airport",
+    "Chek Lap Kok International Airport"
+   ]
+  },
+  {
+   "rank": 28,
+   "from": "SFO",
+   "to": "ADL",
+   "flight": "UA 207",
+   "block_min": 955,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    37.618806,
+    -122.375417
+   ],
+   "to_ll": [
+    -34.945,
+    138.53101
+   ],
+   "km": 12987.7,
+   "names": [
+    "San Francisco International Airport",
+    "Adelaide International Airport"
+   ]
+  },
+  {
+   "rank": 29,
+   "from": "SEA",
+   "to": "SIN",
+   "flight": "SQ 27",
+   "block_min": 1020,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    47.449889,
+    -122.311778
+   ],
+   "to_ll": [
+    1.35019,
+    103.994
+   ],
+   "km": 12988.2,
+   "names": [
+    "Seattle-Tacoma International Airport",
+    "Singapore Changi International Airport"
+   ]
+  },
+  {
+   "rank": 30,
+   "from": "DOH",
+   "to": "IAH",
+   "flight": "QR 713",
+   "block_min": 955,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14)",
+   "from_ll": [
+    25.26059,
+    51.61377
+   ],
+   "to_ll": [
+    29.984435,
+    -95.341442
+   ],
+   "km": 12953.8,
+   "names": [
+    "Hamad International Airport",
+    "George Bush Intcntl/Houston Airport"
+   ]
+  },
+  {
+   "rank": null,
+   "from": "SYD",
+   "to": "SCL",
+   "flight": "(fastest scheduled block time, as on the Evidence page)",
+   "block_min": 770,
+   "src": "data/onemap.json flights",
+   "from_ll": [
+    -33.9461,
+    151.177
+   ],
+   "to_ll": [
+    -33.393,
+    -70.7858
+   ],
+   "km": 11362.6,
+   "names": [
+    "Sydney Kingsford Smith International Airport",
+    "Comodoro Arturo Merino Benitez International Airport"
+   ]
+  },
+  {
+   "rank": null,
+   "from": "JNB",
+   "to": "PER",
+   "flight": "(fastest scheduled block time, as on the Evidence page)",
+   "block_min": 580,
+   "src": "data/onemap.json flights",
+   "from_ll": [
+    -26.13367,
+    28.24233
+   ],
+   "to_ll": [
+    -31.9403,
+    115.967
+   ],
+   "km": 8325.6,
+   "names": [
+    "O. R. Tambo International Airport",
+    "Perth International Airport"
+   ]
+  },
+  {
+   "rank": null,
+   "from": "AKL",
+   "to": "EZE",
+   "flight": "(fastest scheduled block time, as on the Evidence page)",
+   "block_min": 720,
+   "src": "data/onemap.json flights",
+   "from_ll": [
+    -37.0081,
+    174.79201
+   ],
+   "to_ll": [
+    -34.8222,
+    -58.5358
+   ],
+   "km": 10334.4,
+   "names": [
+    "Auckland International Airport",
+    "Ministro Pistarini International Airport"
+   ]
+  },
+  {
+   "rank": null,
+   "from": "SYD",
+   "to": "JNB",
+   "flight": "(fastest scheduled block time, as on the Evidence page)",
+   "block_min": 715,
+   "src": "data/onemap.json flights",
+   "from_ll": [
+    -33.9461,
+    151.177
+   ],
+   "to_ll": [
+    -26.13367,
+    28.24233
+   ],
+   "km": 11044.4,
+   "names": [
+    "Sydney Kingsford Smith International Airport",
+    "O. R. Tambo International Airport"
+   ]
+  }
+ ]
+}
