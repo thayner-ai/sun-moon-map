@@ -1,5 +1,5 @@
 {
- "note": "Rows 2, 12, 17, 18, 26 of the Wikipedia table left out: one end of the route could not be read from the source in this session. Distances: WGS84 geodesic between airport coordinates (airportsdata).",
+ "note": "Rows 1-30 of Wikipedia's non-stop top-30 table (scheduled block time for the direction listed), plus the four southern routes from the Evidence page (fastest scheduled block time). Distances: WGS84 geodesic between airport coordinates (airportsdata). Wikipedia's row 15 distance (13,983 km) disagrees with the coordinates (13,581 km); the computed value is used.",
  "routes": [
   {
    "rank": 1,
@@ -19,6 +19,27 @@
    "km": 15348.6,
    "names": [
     "John F Kennedy International Airport",
+    "Singapore Changi International Airport"
+   ]
+  },
+  {
+   "rank": 2,
+   "from": "EWR",
+   "to": "SIN",
+   "flight": "SQ 21",
+   "block_min": 1150,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14); origin shared with the row above",
+   "from_ll": [
+    40.692481,
+    -74.168688
+   ],
+   "to_ll": [
+    1.35019,
+    103.994
+   ],
+   "km": 15344.5,
+   "names": [
+    "Newark Liberty International Airport",
     "Singapore Changi International Airport"
    ]
   },
@@ -212,6 +233,27 @@
    ]
   },
   {
+   "rank": 12,
+   "from": "DFW",
+   "to": "SYD",
+   "flight": "QF 8",
+   "block_min": 1020,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14); origin shared with the row above",
+   "from_ll": [
+    32.897233,
+    -97.037695
+   ],
+   "to_ll": [
+    -33.9461,
+    151.177
+   ],
+   "km": 13804.4,
+   "names": [
+    "Dallas-Fort Worth International Airport",
+    "Sydney Kingsford Smith International Airport"
+   ]
+  },
+  {
    "rank": 13,
    "from": "JFK",
    "to": "MNL",
@@ -292,6 +334,48 @@
    "km": 13419.9,
    "names": [
     "Dubai International Airport",
+    "Los Angeles International Airport"
+   ]
+  },
+  {
+   "rank": 17,
+   "from": "JED",
+   "to": "LAX",
+   "flight": "SV 41",
+   "block_min": 970,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14); origin shared with the row above",
+   "from_ll": [
+    21.6796,
+    39.1565
+   ],
+   "to_ll": [
+    33.942496,
+    -118.408049
+   ],
+   "km": 13408.7,
+   "names": [
+    "King Abdulaziz International Airport",
+    "Los Angeles International Airport"
+   ]
+  },
+  {
+   "rank": 18,
+   "from": "DOH",
+   "to": "LAX",
+   "flight": "QR 739",
+   "block_min": 960,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14); origin shared with the row above",
+   "from_ll": [
+    25.26059,
+    51.61377
+   ],
+   "to_ll": [
+    33.942496,
+    -118.408049
+   ],
+   "km": 13368.0,
+   "names": [
+    "Hamad International Airport",
     "Los Angeles International Airport"
    ]
   },
@@ -439,6 +523,27 @@
    "km": 13040.7,
    "names": [
     "Dubai International Airport",
+    "San Francisco International Airport"
+   ]
+  },
+  {
+   "rank": 26,
+   "from": "DOH",
+   "to": "SFO",
+   "flight": "QR 737",
+   "block_min": 930,
+   "src": "Wikipedia, \"Longest flights\", non-stop top 30 (retrieved 2026-12-14); origin shared with the row above",
+   "from_ll": [
+    25.26059,
+    51.61377
+   ],
+   "to_ll": [
+    37.618806,
+    -122.375417
+   ],
+   "km": 13015.7,
+   "names": [
+    "Hamad International Airport",
     "San Francisco International Airport"
    ]
   },
