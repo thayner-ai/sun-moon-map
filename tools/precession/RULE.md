@@ -24,3 +24,8 @@ The file's _RA.icrs/_DE.icrs columns are not Hipparcos positions: they are Vizie
 - The one-turn rate 49.1"/yr includes Ulugh Beg's -10' zero point; the theory value is 50.2"/yr.
 - The ecliptic's own motion adds at most about 1.3' to the latitude-band pattern; the pattern is in the catalog, mainly a southern-band effect, and partly follows the stars' longitudes. Exploratory.
 - The globe's precession rate is physically explained (the Sun and Moon pulling on Earth's equatorial bulge), but the bulge value is calibrated from the observed precession, so the rate is not an independent prediction.
+
+## Second epoch: Tycho Brahe (rule added 12/13/2026, before any Tycho run)
+Data: data/catalogs/tycho-brahe-1601-vizier.tsv, Verbunt & van Gent 2010, A&A 516, A28 (VizieR J/A+A/516/A28, table Tycho-Brahe: the emended Kepler 1627 edition; equinox 1601 per the file header), exported from the Harvard mirror 2026-12-14. Only the first table (Tycho-Brahe) is used, not the 'variant' table.
+Stars used: identification flag I = 1, Elon and Elat present, HIP present in the Hipparcos file (I/311/hip2). Hipparcos positions propagated to 1601.0 with each star's proper motion; everything else exactly as for Ulugh Beg (same three models, same scoring, VizieR-computed _RA/_DE columns not used).
+Steadiness check: the one-turn shift for 1601 -> J2000 (399 years) and for 1437 -> J2000 (563 years). A steady drift gives the same rate per year from both, after each catalog's own zero point is allowed for by comparing each with the globe theory's predicted shift. Report both rates, both theory residuals, and the shift between the two catalogs on their common stars (HIP matches, both I = 1).
