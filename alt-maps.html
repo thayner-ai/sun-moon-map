@@ -32,7 +32,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px
 <div class="card" id="rulesCard"></div>
 <div class="card"><h2>Every proof, through each map's rules</h2><p class="note">Measured value, then each map's own arithmetic. Live rows use the date and time above where they depend on it.</p><div id="proofs"></div></div>
 <div class="card"><h2>What this shows, and what it doesn't</h2>
-<p>Shown: a flat map and an inside-out map can both reproduce every measurement on this site, if rulers and light follow the rules listed. Not shown: that either map is how the world is. Each one adds rules the globe doesn't need (the flat sheet: a ruler law and a light law; the inside-out world: moved objects, a light law and a ruler law), and each makes no prediction the globe doesn't already make. In the scoring used elsewhere on this site, equal fits with more rules lose to the simpler model. The South Pole is at infinite distance on the flat sheet, so Antarctica is drawn only to 60° S.</p></div>
+<p>Shown: a flat map and an inside-out map can both reproduce every measurement on this site, if rulers and light follow the rules listed. Not shown: that either map is how the world is. Each one adds rules the globe doesn't need (each needs four: rulers, light, moved Sun and Moon, and magnetism), and each makes no prediction the globe doesn't already make. In the scoring used elsewhere on this site, equal fits with more rules lose to the simpler model. The South Pole is at infinite distance on the flat sheet, so Antarctica is drawn only to 60° S.</p></div>
 </main>
 <script src="lib/astronomy.browser.min.js"></script>
 <script>
@@ -43,7 +43,7 @@ const st={m:'flat',day:Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMon
 const AP={SYD:[-33.9461,151.1772],SCL:[-33.393,-70.7858],JNB:[-26.1392,28.246],PER:[-31.9403,115.9669],AKL:[-37.0082,174.785],EZE:[-34.8222,-58.5358],LHR:[51.47,-0.4543]};
 const FL=[['SYD','SCL',770],['JNB','PER',580],['AKL','EZE',720],['JNB','SYD',715],['LHR','PER',1005]];
 const OBS=new Astronomy.Observer(0,0,0);
-function sub(body,ms){const t=new Date(ms),e=Astronomy.Equator(body,t,OBS,true,true),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180,dist:e.dist*AU}}
+function sub(body,ms){const t=new Date(ms),v=Astronomy.GeoVector(body,t,true),e=Astronomy.EquatorFromVector(v),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180,dist:e.dist*AU}}
 const altG=(la,lo,s)=>Math.asin(Math.sin(la*D)*Math.sin(s.lat*D)+Math.cos(la*D)*Math.cos(s.lat*D)*Math.cos((lo-s.lon)*D))/D;
 const gcKm=(a,b)=>R*Math.acos(Math.min(1,Math.sin(a[0]*D)*Math.sin(b[0]*D)+Math.cos(a[0]*D)*Math.cos(b[0]*D)*Math.cos((a[1]-b[1])*D)));
 // ---- flat sheet (stereographic, north center): r = 2R tan((90-lat)/2); ruler factor m(r) = 1 + (r/2R)^2
@@ -95,9 +95,9 @@ function drawInv(s,mo){
     const a0=Math.atan2(ay-uy,ax-ux),a1=Math.atan2(by-uy,bx-ux);let da=((a1-a0+3*Math.PI)%(2*Math.PI))-Math.PI;
     ctx.strokeStyle='rgba(255,214,120,.55)';ctx.lineWidth=1.2;ctx.beginPath();for(let k=0;k<=60;k++){const t=a0+da*k/60,x=ux+rc*Math.cos(t),y=uy+rc*Math.sin(t);const X=cx+x/R*rr,Y=cy+y/R*rr;k?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke()}
   ctx.fillStyle='#f2a516';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();
-  label(`☀ Sun ${sunR.toFixed(3)} km from center`,cx,cy-14,'#ffd27a','center');
+  label(`☀ Sun ${sunR.toFixed(3)} km from center (drawn enlarged)`,cx,cy-rr*0.38,'#ffd27a','center');
   const mv=sp(mo),mx=cx+mv[0]*moonR/R*rr*20,my=cy+mv[1]*moonR/R*rr*20;ctx.fillStyle='#d8dde6';ctx.beginPath();ctx.arc(mx,my,5,0,7);ctx.fill();
-  label(`☾ Moon ${moonR.toFixed(1)} km (offset 20× larger)`,cx,cy+28,'#e3e8f0','center');
+  label(`☾ Moon ${moonR.toFixed(1)} km from center (offset drawn 20× larger)`,cx,cy-rr*0.38+18,'#e3e8f0','center');
   label('N',cx,cy-rr-12,'#fff','center');label('S',cx,cy+rr+20,'#fff','center');label('We live on the inside of this shell',cx,cy-rr*0.55,'#cfd6e4','center');
   $('legend').innerHTML='Slice through both poles and the Sun\'s overhead meridian. Ring color: day and night along the slice. Gold arcs: light from the Sun to places in daylight; light travels on circles through the center (rule 2). The Moon is shown in the slice\'s direction only.';
 }
@@ -108,27 +108,27 @@ function rules(){$('rulesCard').innerHTML=st.m==='flat'?`<h2>Flat sheet: the ext
 <p>A place at latitude φ sits at sheet radius <b>r = 2R tan((90° − φ) ÷ 2)</b>, R = 6,371 km. North Pole at the center; the South Pole is infinitely far out.</p>
 <p>1. <b>Rulers stretch</b> away from the center: ruler length on the sheet = true length × m(r), with <b>m(r) = 1 + (r ÷ 2R)²</b>.</p><div class="math">Equator: r = 2 × 6,371 × tan 45° = 12,742 km → m = 1 + (12,742 ÷ 12,742)² = 2.0
 London 51.5° N: r = 12,742 × tan 19.25° = 4,449 km → m = 1 + (4,449 ÷ 12,742)² = 1.12</div>
-<p>2. <b>Light travels on circles</b> on the sheet, so every local sky and every angle is exactly the globe's.</p><p>3. Sun, Moon and stars move as the ephemeris gives, carried onto the sheet by rule 2.</p>`
+<p>2. <b>Light travels on circles</b> on the sheet, so every local sky and every angle is exactly the globe's.</p><p>3. <b>Sun and Moon are moved.</b> In 3D the sheet is the globe turned inside out about the South Pole (radius 2R), so the Sun sits about (2 × 6,371)² ÷ 149.6 million = <b>1.09 km</b> from the South Pole point and the Moon about 420 km (it varies); their light reaches us along rule 2's circles.</p><p>4. <b>Magnetism:</b> the field at each point is carried over with the map, point by point.</p>`
 :`<h2>Inside-out world: the extra rules</h2>
 <p>Every point at distance d from the center moves to <b>R² ÷ d</b> (R = 6,371 km). The surface stays put; we live on its inside.</p>
 <p>1. <b>Sun and Moon sit near the center.</b></p><div class="math">Sun: 6,371² ÷ 149,597,871 = 0.271 km from the center
-Moon: 6,371² ÷ 384,400 = 105.6 km</div>
-<p>2. <b>Light travels on circles through the center.</b></p><p>3. <b>Rulers off the surface shrink</b> toward the center: a length at distance d′ reads (R ÷ d′)² times longer than it looks; on the surface the factor is 1, so every ground distance is unchanged.</p><p>4. <b>Magnetism</b> follows the same rule (the field's potential is carried by the inversion's harmonic rule), so every surface reading is unchanged.</p>`}
+Moon: 6,371² ÷ 384,400 = 105.6 km on average (about 100–111 km as its distance varies)</div>
+<p>2. <b>Light travels on circles through the center.</b></p><p>3. <b>Rulers off the surface shrink</b> toward the center: a length at distance d′ reads (R ÷ d′)² times longer than it looks; on the surface the factor is 1, so every ground distance is unchanged.</p><p>4. <b>Magnetism</b> needs its own rule: the field at each point is carried over with the map, point by point. (The inversion's standard harmonic rule would not do it: it halves and flips the vertical field, so dip angles would change, e.g. 49.1° → 30.0° at 30° latitude.)</p>`}
 const fmt=n=>Math.round(n).toLocaleString();
 let FIT=null;fetch('data/sunfit.json').then(r=>r.json()).then(j=>{FIT=j;draw()}).catch(()=>{});
 function proofs(s,mo){const f=st.m==='flat',rows=[];
   // flights
   const fl=FL.map(([a,b,m])=>{const r=sheetRoute(AP[a],AP[b]),g=gcKm(AP[a],AP[b]),h=m/60;return `${a}–${b}: block ${Math.floor(m/60)} h ${m%60} m\n`+(f?`  sheet route ${fmt(r.sheet*KM_MI)} mi ÷ ruler factor along it = ${fmt(r.trueKm*KM_MI)} mi → ${fmt(r.trueKm*KM_MI/h)} mph`:`  ground distance unchanged by inversion = ${fmt(g*KM_MI)} mi → ${fmt(g*KM_MI/h)} mph`)}).join('\n');
   rows.push(['Southern Hemisphere flights (Evidence Test 4)','Airline block times; implied speed must be a jet cruise speed, about 400–650 mph.',fl]);
-  const mm=sub(Astronomy.Body.Sun,Date.UTC(2025,11,21,12)),lo=77.85-90+23.44;
-  rows.push(['McMurdo midnight sun, Dec 21 (Test 1)','Station log: the Sun does not set.',`Lowest Sun altitude by rule ${f?'2':'2'} = 77.85 − 90 + 23.44 = +${lo.toFixed(2)}° → never sets, 24 h`]);
+  const lo=77.85-90+23.44;
+  rows.push(['McMurdo midnight sun, Dec 21 (Test 1)','Station log: the Sun does not set.',`Lowest Sun altitude by the light rule = 77.85 − 90 + 23.44 = +${lo.toFixed(2)}° → never sets, 24 h`]);
   rows.push(['Noon Sun angles at 15 schools (Test 13)','22 stick-and-shadow readings.',FIT?`Light rule gives the globe's angle at every school: average miss ${FIT.all.globe.rms_deg.toFixed(2)}°, same as the globe`:'loading…']);
-  rows.push(['Sun the same size at sunset (Test 10)','Ostia sunset diameter 1.011× the expected.',f?'Angles are preserved by rule 2, so the Sun\'s width in the sky is the globe\'s at every hour: ratio 1.00':'Sun\'s image is about 696,000 × (6,371 ÷ 149.6 million)² ≈ 1.3 m across at 0.271 km, and its light arrives on circles that keep angles: width in the sky = the globe\'s, ratio 1.00']);
+  rows.push(['Sun the same size at sunset (Test 10)','Ostia sunset diameter: measured ÷ globe = 1.011.',f?'Angles are preserved by the light rule, so the Sun\'s width in the sky is the globe\'s at every hour: measured ÷ model = 1.011, same as the globe':'Sun\'s image: radius 696,000 × (6,371 ÷ 149.6 million)² ≈ 1.26 m, so about 2.5 m across at 0.27 km; its light keeps angles, so its width in the sky is the globe\'s: measured ÷ model = 1.011, same as the globe']);
   rows.push(['Gauss\'s survey triangle','Angle excess 14.85″ (flat ground gives 0″).',f?'Sight lines run on light circles and angles are preserved, so the three angles are the globe\'s: excess 14.85″':'Ground stays put and light keeps angles: excess 14.85″']);
   rows.push(['Polaris altitude = latitude (Test 3)','Measured altitude tracks latitude in the north.','Rule 2 keeps every sky angle: altitude = latitude']);
-  rows.push(['Compass dip at 32 observatories (shapes page)','INTERMAGNET readings, Jun 15, 2023.',f?'Field carried with the map (same rule as light): one magnet fits as on the sphere, 7.6° RMS':'Magnetic potential carried by the inversion\'s harmonic rule: surface readings unchanged, 7.6° RMS as on the sphere']);
+  rows.push(['Compass dip at 32 observatories (shapes page)','INTERMAGNET readings, Jun 15, 2023.','By the magnetism rule (field carried point by point), every compass reads as on the sphere: one magnet fits at 7.6° RMS, as on the sphere']);
   rows.push(['Now: where the Sun is overhead','(live)',`${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}°`+(f?`, sheet radius ${fmt(sR(s.lat)*KM_MI)} mi`:`, Sun ${(R*R/s.dist).toFixed(3)} km from the center`)]);
-  $('proofs').innerHTML=rows.map(([h,m,a])=>`<div class="pr"><h3>${h} <span class="tag">matches</span></h3><div class="b"><div class="note">Measured: ${m}</div><div class="math">${a}</div></div></div>`).join('')}
+  $('proofs').innerHTML=rows.map(([h,m,a])=>`<div class="pr"><h3>${h} <span class="tag">matches (by construction)</span></h3><div class="b"><div class="note">Measured: ${m}</div><div class="math">${a}</div></div></div>`).join('')}
 // ---- controls
 const dIn=$('dt');const setD=()=>{dIn.value=new Date(st.day).toISOString().slice(0,10);$('tm').value=st.min};setD();
 dIn.onchange=()=>{const v=Date.parse(dIn.value+'T00:00:00Z');if(!isNaN(v)){st.day=v;draw()}};$('tm').oninput=e=>{st.min=+e.target.value;draw()};
