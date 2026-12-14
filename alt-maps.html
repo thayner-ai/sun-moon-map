@@ -43,7 +43,7 @@ const st={m:'flat',day:Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMon
 const AP={SYD:[-33.9461,151.1772],SCL:[-33.393,-70.7858],JNB:[-26.1392,28.246],PER:[-31.9403,115.9669],AKL:[-37.0082,174.785],EZE:[-34.8222,-58.5358],LHR:[51.47,-0.4543]};
 const FL=[['SYD','SCL',770],['JNB','PER',580],['AKL','EZE',720],['JNB','SYD',715],['LHR','PER',1005]];
 const OBS=new Astronomy.Observer(0,0,0);
-function sub(body,ms){const t=new Date(ms),v=Astronomy.GeoVector(body,t,true),e=Astronomy.EquatorFromVector(v),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180,dist:e.dist*AU}}
+function sub(body,ms){const t=new Date(ms),v=Astronomy.GeoVector(body,t,true),e=Astronomy.EquatorFromVector(Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(t),v)),g=Astronomy.SiderealTime(t)*15;return {lat:e.dec,lon:((e.ra*15-g)%360+540)%360-180,dist:e.dist*AU}}
 const altG=(la,lo,s)=>Math.asin(Math.sin(la*D)*Math.sin(s.lat*D)+Math.cos(la*D)*Math.cos(s.lat*D)*Math.cos((lo-s.lon)*D))/D;
 const gcKm=(a,b)=>R*Math.acos(Math.min(1,Math.sin(a[0]*D)*Math.sin(b[0]*D)+Math.cos(a[0]*D)*Math.cos(b[0]*D)*Math.cos((a[1]-b[1])*D)));
 // ---- flat sheet (stereographic, north center): r = 2R tan((90-lat)/2); ruler factor m(r) = 1 + (r/2R)^2
