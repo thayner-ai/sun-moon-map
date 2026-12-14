@@ -10,7 +10,7 @@ def score(res,k):
     n=len(res); rss=float((np.degrees(res)**2).sum()); return {'k':k,'rms_deg':math.sqrt(rss/n),'worst_deg':float(np.degrees(abs(res)).max()),'bic':n*math.log(rss/n)+k*math.log(n)}
 PG=np.linspace(-40000,40000,8001)
 def dome_pred(p,rho,di,nd):
-    H=math.exp(p[0]); f=math.exp(p[1]); rd=p[3:3+nd]
+    H=math.exp(min(p[0],30.0)); f=math.exp(min(p[1],30.0)); rd=p[3:3+nd]
     zd=lambda x:H-x**2/(4*f)
     zs=zd(rd)-math.exp(p[2])          # source below the dome
     out=np.empty(len(rho))
@@ -45,7 +45,7 @@ def fit_dome(rho,z,di,nd,rng):
     return best,r(best.x)
 def fit_lens(rho,z,di,nd,nb):
     def r(p):
-        rd=p[:nd]; h=math.exp(p[nd]); a=p[nd+1:]
+        rd=p[:nd]; h=math.exp(min(p[nd],30.0)); a=p[nd+1:]
         zg=np.arctan2(rd[di]-rho,h); terms=[zg,zg*abs(zg),zg**3][:nb]
         return zg+sum(ai*t for ai,t in zip(a,terms))-z
     best=None
@@ -60,7 +60,7 @@ for label,rows in [('all',D),('clean',[r for r in D if not((r['place']=='Meier' 
     rho,z,di,nd=prep(rows); res={}
     o,rr=fit_dome(rho,z,di,nd,rng); s=score(rr,3+nd); s.update(H_km=math.exp(o.x[0]),f_km=math.exp(o.x[1]),source_below_dome_km=math.exp(o.x[2]),source_radius_km=[round(float(x)) for x in o.x[3:]]); res['dome_mirror']=s
     for nb in (1,2,3):
-        o,rr=fit_lens(rho,z,di,nd,nb); s=score(rr,nd+1+nb); s.update(h_km=math.exp(o.x[nd]),bend=[round(float(x),4) for x in o.x[nd+1:]]); res[f'lens_{nb}']=s
+        o,rr=fit_lens(rho,z,di,nd,nb); s=score(rr,nd+1+nb); s.update(h_km=math.exp(min(o.x[nd],30.0)),bend=[round(float(x),4) for x in o.x[nd+1:]]); res[f'lens_{nb}']=s
     fl=BASE[label]['flat']; h=fl['sun_height_km']/1.609344
     ratio=math.sqrt(4047**2+h**2)/math.sqrt(8852**2+h**2)
     res['projected_image']={'k':5,'rms_deg':fl['rms_deg'],'bic':fl['bic'],'image_height_mi':h,'ostia_sunset_to_noon_size_ratio':ratio,'measured_ratio':1.011}
