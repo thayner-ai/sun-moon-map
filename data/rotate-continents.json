@@ -1,0 +1,91 @@
+{
+ "counts": {
+  "N America": 100,
+  "S America": 61,
+  "Europe-Asia": 220,
+  "Africa": 97,
+  "Oceania": 67,
+  "Antarctica": 18
+ },
+ "angles_deg": {
+  "N America": 0.0,
+  "S America": -59.8,
+  "Africa": 5.0,
+  "Oceania": -0.6,
+  "Antarctica": 294.5
+ },
+ "no_turn": {
+  "label": "no turning",
+  "south_n": 747,
+  "south_within2": 44,
+  "south_rms_pct": 238.88821395372224,
+  "all_within2": 509,
+  "all_rms_pct": 132.70861461887213
+ },
+ "flights_mph_noturn_turned": [
+  [
+   "YSSY",
+   "SCEL",
+   770,
+   1243,
+   846
+  ],
+  [
+   "FAOR",
+   "YPPH",
+   580,
+   1180,
+   1118
+  ],
+  [
+   "NZAA",
+   "SAEZ",
+   720,
+   1296,
+   806
+  ],
+  [
+   "YSSY",
+   "FAOR",
+   715,
+   1223,
+   1189
+  ]
+ ],
+ "compare": {
+  "classic_no_turn": {
+   "south_within2": 44,
+   "south_median_pct": 59.9,
+   "south_rms_pct": 238.9,
+   "south_same_continent_median_pct": 61.4,
+   "south_cross_ocean_median_pct": 51.6,
+   "all_within2": 509
+  },
+  "classic_turned": {
+   "south_within2": 42,
+   "south_median_pct": 59.0,
+   "south_rms_pct": 238.3,
+   "south_same_continent_median_pct": 61.4,
+   "south_cross_ocean_median_pct": 22.8,
+   "all_within2": 494
+  },
+  "best_flat_plane": {
+   "south_within2": 657,
+   "south_median_pct": 0.4,
+   "south_rms_pct": 2.3,
+   "south_same_continent_median_pct": 0.4,
+   "south_cross_ocean_median_pct": 0.5,
+   "all_within2": 2082
+  },
+  "globe": {
+   "south_within2": 747,
+   "south_median_pct": 0.1,
+   "south_rms_pct": 0.1,
+   "south_same_continent_median_pct": 0.1,
+   "south_cross_ocean_median_pct": 0.1,
+   "all_within2": 2448
+  },
+  "n_south": 747,
+  "n_south_same_continent": 691
+ }
+}
