@@ -87,6 +87,29 @@ table.ft th{color:var(--mute);font-weight:600}
   <a class="back" href="fit-3d.html">3D map from measurements →</a> <a class="back" href="shapes.html">Any-shape map: five shapes on the same data →</a>
 </section>
 
+<details class="card" style="padding:0" id="optics">
+  <summary><div class="t"><span class="n">◎</span><h2>What if the Sun is a reflection or a focal point? (not scored)</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+  <p>Three versions of the idea, each fitted to the same 22 measured noon angles as Test 13, with every fitted number counted (rules committed before each run; <a href="https://github.com/thayner-ai/sun-moon-map/tree/main/tools/sunfit">tools/sunfit</a>). Reviewed separately: pass with notes.</p>
+  <div class="wrap"><table class="ft"><tr><th>Model</th><th>Fitted numbers</th><th>Average miss</th><th>BIC (lower wins)</th></tr>
+  <tr><td>Globe (Test 13)</td><td>4</td><td>0.64°</td><td>−7.2</td></tr>
+  <tr><td>Atmospheric lens (bending by angle), its best form</td><td>5</td><td>0.57°</td><td>−9.6</td></tr>
+  <tr><td>Dome mirror reflecting a source</td><td>7</td><td>1.34°</td><td>34.6</td></tr>
+  <tr><td>Projected image (seen where it sits, so the same as a local Sun on angles)</td><td>5</td><td>1.42°</td><td>30.8</td></tr></table></div>
+  <p><b>Atmospheric lens: ties the globe at noon, and why.</b> Its best fit pushes the source very high and the bending very strong, until the seen angle is simply proportional to the distance from the Sun's circle: 0.987° per degree of latitude. That is the globe's own noon rule (angle = latitude − Sun's tilt) with a free scale, so noon angles cannot tell the two apart. (First reported as 6 numbers; in this limit it has 5.)</p>
+  <p><b>But a lens fails day and night.</b> If the bending depends only on the angle, the Sun sets at one fixed ground distance D from it, whatever the strength or height.</p>
+  <div class="math">McMurdo midnight sun, Dec 21 (resident log): D ≥ 18,664 + 12,614 = 31,278 km
+Vostok ≥ 22.9 h of December sunshine: D ≥ 31,268 km
+Ostia sunset Feb 2, 2011 (Sigismondi): D &lt; 5,367 + 11,873 = 17,240 km
+Ostia sunset Aug 11, 2009: D &lt; 13,700 km
+→ no single D fits all four</div>
+  <p>Assumed: the lens is the same everywhere and on every date. A lens that changes with the date could fit these four records; ruling that out needs a measured northern sunset on Dec 21 (Ostia then needs D &lt; 17,981 km). A lens that changes from place to place can't be ruled out with this data. Sun circles are placed with the ephemeris tilt (Tier B), as the app's flat map does.</p>
+  <p><b>Dome mirror:</b> the best one (about 5,500 mi up, curving down toward the edge) misses by 1.34° on average, about the same as a plain local Sun. A reviewer's harder search found nothing better.</p>
+  <p><b>Projected image:</b> at its best height (about 3,490 mi) it would look 0.56× its noon size at Ostia's sunset. Measured sunsets don't show that shrink (Test 10). A lens would also stretch the Sun unevenly: about 1.2× taller than wide at noon and 1.6× at sunset in the reviewer's check, not round.</p>
+  <p class="note">Not shown: lenses that change with date or place, bending that depends on direction, a size test that doesn't use the globe (Test 10's measured diameter uses the globe's sinking rate; the raw 190 s sunset duration is the direct measurement), and anything about the Moon.</p>
+  </div>
+</details>
+
 <details class="card" style="padding:0">
   <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
   <div class="body">

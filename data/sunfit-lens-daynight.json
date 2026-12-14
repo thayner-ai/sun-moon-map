@@ -1,0 +1,46 @@
+{
+ "rule": "tools/sunfit/RULE_LENS_DAYNIGHT.md",
+ "constraints": {
+  "McMurdo_24h_Dec21": {
+   "need": "D >=",
+   "km": 31277.930354999997
+  },
+  "Vostok_22.9h_Dec": {
+   "need": "D >=",
+   "km": 31268.099125130655
+  },
+  "Ostia_sunset_2011-02-02": {
+   "need": "D <",
+   "km": 17239.6728
+  },
+  "Ostia_sunset_2009-08-11": {
+   "need": "D <",
+   "km": 13699.891169999999
+  }
+ },
+ "D_lower_km": 31277.930354999997,
+ "D_upper_km": 13699.891169999999,
+ "one_D_satisfies_all": false,
+ "size": {
+  "all": {
+   "h_km": 625317.935488677,
+   "bend": 95.8997,
+   "z_set_deg": 0.9287954451871369,
+   "D_km": 10137.628537546072,
+   "noon_horiz_km": 6506.019450000001,
+   "size_ratio": 0.9999227286500266,
+   "measured": 1.011,
+   "within_3pct": true
+  },
+  "clean": {
+   "h_km": 21519.744996636342,
+   "bend": 2.3936,
+   "z_set_deg": 26.52050919377652,
+   "D_km": 10738.968692560755,
+   "noon_horiz_km": 6506.019450000001,
+   "size_ratio": 0.9347727546791978,
+   "measured": 1.011,
+   "within_3pct": false
+  }
+ }
+}
