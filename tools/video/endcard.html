@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#05080f}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas><script>
+const W=1080,H=1920,ctx=document.getElementById('c').getContext('2d');const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x),seg=(t,a,b)=>ease((t-a)/(b-a));
+function text(t,x,y,s,c,w){ctx.font=`${w||600} ${s}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;ctx.textAlign='center';ctx.fillStyle=c;ctx.fillText(t,x,y)}
+function frame(t){ctx.fillStyle='#05080f';ctx.fillRect(0,0,W,H);let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<260;i++){const x=r()*W,y=r()*H,b=r();ctx.fillStyle=`rgba(255,255,255,${.12+.45*b*b})`;ctx.fillRect(x,y,1.6,1.6)}
+ const a=seg(t,0,.8)*(1-seg(t,7.2,8));ctx.globalAlpha=a;
+ text('Every test that separates',W/2,700,66,'#fff',700);text('the maps lands on one curve',W/2,785,66,'#fff',700);
+ ctx.globalAlpha=a*seg(t,1,2);text('radius ≈ 6,370 km',W/2,940,84,'#ffe08a',800);
+ ctx.globalAlpha=a*seg(t,2.2,3.2);text('Ties are shown as ties:',W/2,1110,42,'#cfd6e4',500);text('precession, the lens at noon',W/2,1170,42,'#cfd6e4',500);
+ ctx.globalAlpha=a*seg(t,3.4,4.4);text('sun-moon-map.vercel.app',W/2,1360,40,'#9fe3bd',600);ctx.globalAlpha=1}
+window.ready=Promise.resolve();window.frame=frame;</script></body></html>

@@ -1,11 +1,12 @@
 # Original ambient score for the 60 s video, synthesized from scratch (no samples).
-# python3 score.py out.wav
+# python3 score.py out.wav [duration] [chord change times, comma-separated]
 import sys, numpy as np, wave
-SR=48000; T=60.0; n=int(SR*T); t=np.arange(n)/SR
+SR=48000; T=float(sys.argv[2]) if len(sys.argv)>2 else 60.0; n=int(SR*T); t=np.arange(n)/SR
 def hz(m): return 440*2**((m-69)/12)
 # one chord per scene (MIDI notes), scene start times match anim.html
-scenes=[(0,[45,52,57,60,64]),(8,[41,48,53,57,64]),(18,[43,50,55,59,62]),
-        (30,[40,47,52,55,59]),(44,[41,48,57,60,65]),(54,[45,52,57,61,64])]
+CH=[[45,52,57,60,64],[41,48,53,57,64],[43,50,55,59,62],[40,47,52,55,59],[41,48,57,60,65],[45,52,57,61,64]]
+TIMES=[float(x) for x in sys.argv[3].split(',')] if len(sys.argv)>3 else [0,8,18,30,44,54]
+scenes=[(tt,CH[i%len(CH)]) for i,tt in enumerate(TIMES)]
 out=np.zeros(n)
 for i,(s,notes) in enumerate(scenes):
     e=scenes[i+1][0] if i+1<len(scenes) else T

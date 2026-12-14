@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#05080f}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Scorecards for the full reel: every test from the site, numbers as published (see evidence.html, shapes.html, alt-maps.html)
+const W=1080,H=1920,ctx=document.getElementById('c').getContext('2d');
+const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x),seg=(t,a,b)=>ease((t-a)/(b-a));
+function text(t,x,y,size,col,al,wt){ctx.font=`${wt||600} ${size}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;ctx.textAlign=al||'center';ctx.fillStyle=col;ctx.fillText(t,x,y)}
+function wrap(t,x,y,size,col,wt,maxw,lh){ctx.font=`${wt||500} ${size}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;const w=t.split(' ');let line='',yy=y;for(const s of w){const tt=line?line+' '+s:s;if(ctx.measureText(tt).width>maxw&&line){text(line,x,yy,size,col,'center',wt);line=s;yy+=lh}else line=tt}text(line,x,yy,size,col,'center',wt)}
+function stars(){ctx.fillStyle='#05080f';ctx.fillRect(0,0,W,H);let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<260;i++){const x=r()*W,y=r()*H,b=r();ctx.fillStyle=`rgba(255,255,255,${.12+.45*b*b})`;ctx.fillRect(x,y,b>.9?2.4:1.4,b>.9?2.4:1.4)}}
+const G='#2fbf71',R='#e8604c',Y='#f2c14e',Gr='#8792a6';
+// bars: [label, value, shown text, color]; 'max' sets the full-width value
+const CARDS=[
+ {t:'Measured distances',s:'2,449 links between 563 places',b:[['Globe',2448,'2,448 within 2%',G],['Best flat map',2082,'2,082 within 2%',R]],max:2449,f:'Same links, same rule: within 2% of the measured distance.'},
+ {t:'Southern flights',s:'Fastest scheduled block times',b:[['Globe',576,'534–576 mph',G],['Flat map',1314,'942–1,314 mph',R],['Jet cruise',650,'400–650 mph',Gr]],max:1400,f:'Sydney–Santiago, Johannesburg–Perth, Auckland–Buenos Aires, Sydney–Johannesburg.'},
+ {t:'Noon Sun angles',s:'22 school readings, 2023–2024',b:[['Globe',0.64,'0.64° error',G],['Flat map',1.42,'1.42° error',R],['Dome mirror Sun',1.34,'1.34° error',R]],max:1.6,f:'RMS error between measured and predicted Sun height.'},
+ {t:'Sun as a lens',s:'Ties the globe at noon, then fails at night',b:[['Distance noon needs',31278,'≥ 31,278 km',Y],['Distance day/night needs',13700,'< 13,700 km',Y]],max:34000,f:'No single lens distance satisfies both. The lens fails.'},
+ {t:'Stars drift (precession)',s:'Tycho Brahe 1601 → today',b:[['Measured',50.16,'50.16″ per year',G],['Globe theory',50.19,'50.19″ per year',G],['Turning dome, 1 rule',50.16,'fits the same',G]],max:52,f:'A tie: both explain it with one number. It does not separate the shapes.'},
+ {t:'Compass direction',s:'32 observatories, north from Polaris',b:[['Globe',8.9,'8.9° error',G],['Guess "true north"',14.4,'14.4° error',Gr]],max:16,f:'One magnet gets the direction roughly right, not precisely.'},
+ {t:'Compass dip, unseen stations',s:'Each observatory predicted without its own reading',b:[['Globe',8.4,'8.4°',G],['Torus',19.0,'19.0°',Y],['Bowl',22.7,'22.7°',Y],['Flat plane',42.3,'42.3°',R]],max:45,f:'One fitted magnet per map. Two-magnet fits did not settle, so they rank nothing.'},
+ {t:'The south alone',s:'196 places, no northern data at all',b:[['Curved cap',0.028,'0.028% error',G],['Best flat layout',1.06,'1.06% error',R]],max:1.2,f:'Free to bend, the south curls into a cap: radius ≈ 6,400 km.'},
+ {t:'Sky inside',s:'Dome over flat Earth vs inside-out world',b:[['Inside-out world',1,'passes',G],['Dome over flat',0.2,'misses distances, flights, Sun',R]],max:1,f:'The inside-out world passes only by keeping the globe’s curve.'},
+];
+const T0=1.5,CD=6.5; // title 0–1.5 s, then 9 cards × 6.5 s = 60 s
+function frame(t){stars();
+  if(t<T0+0.4){const a=seg(t,0,.5)*(1-seg(t,T0-.2,T0+.3));ctx.globalAlpha=a;text('Every test, one scorecard',W/2,900,66,'#fff','center',700);text('same data · same rules for every map',W/2,990,40,'#cfd6e4','center',500);ctx.globalAlpha=1}
+  const k=Math.floor((t-T0)/CD);if(k<0||k>=CARDS.length)return;const c=CARDS[k],u=t-T0-k*CD,a=seg(u,0,.5)*(1-seg(u,CD-.45,CD));
+  ctx.globalAlpha=a;
+  text(`${k+1} / ${CARDS.length}`,W/2,420,34,'#8fa0bd','center',600);
+  text(c.t,W/2,520,70,'#fff','center',700);wrap(c.s,W/2,600,40,'#cfd6e4',500,900,52);
+  c.b.forEach((b,i)=>{const y=780+i*190,g=seg(u,.5+i*.35,1.6+i*.35),w=820*Math.min(1,b[1]/c.max)*g;
+    text(b[0],130,y,40,'#e8edf5','left',600);
+    ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(130,y+22,820,46);ctx.fillStyle=b[3];ctx.fillRect(130,y+22,Math.max(4,w),46);
+    ctx.globalAlpha=a*seg(u,1.3+i*.35,1.8+i*.35);text(b[2],130,y+118,40,b[3],'left',700);ctx.globalAlpha=a});
+  ctx.globalAlpha=a*seg(u,2.4,3.2);wrap(c.f,W/2,780+c.b.length*190+60,38,'#cfd6e4',500,880,52);ctx.globalAlpha=1;
+}
+window.ready=Promise.resolve();window.frame=frame;
+</script></body></html>
