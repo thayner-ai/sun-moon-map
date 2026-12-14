@@ -24,10 +24,10 @@ for p in land:
     if len(q)<4: continue
     L3.append([c for la_lo in q for c in put(la_lo[1],la_lo[0])])
 out={'R_km':R,'rotation_rms_km':float(np.sqrt((res**2).mean())),
- 'places':[[c,int(Xg[i,0]),int(Xg[i,1]),int(Xg[i,2]),int(P2[i,0]),int(P2[i,1]),geo[c][0],geo[c][1]] for i,c in enumerate(codes)],
+ 'places':[[c,round(float(Xg[i,0]),1),round(float(Xg[i,1]),1),round(float(Xg[i,2]),1),round(float(P2[i,0]),1),round(float(P2[i,1]),1),geo[c][0],geo[c][1]] for i,c in enumerate(codes)],
  'edges':[[int(a),int(b),round(float(k),1)] for (a,b),k in zip(E,ek)],
  'land':L3,
- 'flights':[[f['a'],f['b'],f['out'],round(f['geo'],1)] for f in F['flights']],
+ 'flights':[[f['a'],f['b'],min(f['out'],f['back']),round(f['geo'],1)] for f in F['flights']],
  'schools':[[r['place'],r['date'],r['lat'],r['lon_used'],r['sun_altitude_deg']]+put(r['lat'],r['lon_used']) for r in A['rows']],
  'obs':[[o['c'],o['n'],round(o['la'],3),round(((o['lo']+180)%360)-180,3),round(o['I'],1),round(o['D'],1)]+put(o['la'],((o['lo']+180)%360)-180) for o in S['magnet']['obs']],
  'dims':S['dims'],'atlas':{k:S['atlas'][k] for k in ('gap_total_deg','gap_n','patch_n','patch_rms_median')}}
