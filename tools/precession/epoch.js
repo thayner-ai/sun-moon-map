@@ -17,12 +17,11 @@ function run(rows,epoch,skip){const T=A.MakeTime((epoch-2000)*365.25),R=A.Rotati
     st.push({hip:o.HIP,el,dl:wrap(Math.atan2(ye,x)/D-el)*60,db:(Math.asin(ze)/D-eb)*60,rl:wrap(s.lon-el)*60,rb:(s.lat-eb)*60})}
   const DL=st.map(s=>s.dl),RL=st.map(s=>s.rl),yrs=2000-epoch;
   return {stars:st,summary:{epoch,n:st.length,shift_arcmin:med(DL),rate_arcsec_per_yr:med(DL)*60/yrs,spread_dl_arcmin:rs(DL),spread_db_arcmin:rs(st.map(s=>s.db)),
-    theory_shift_arcmin:med(DL)-med(RL),theory_rate_arcsec_per_yr:(med(DL)-med(RL))*60/yrs,catalog_zero_point_arcmin:med(RL),theory_spread_dl_arcmin:rs(RL),
-    rate_after_zero_point_arcsec_per_yr:(med(DL)-med(RL))*60/yrs}}}
+    theory_shift_arcmin:med(DL)-med(RL),theory_rate_arcsec_per_yr:(med(DL)-med(RL))*60/yrs,catalog_zero_point_arcmin:med(RL),theory_spread_dl_arcmin:rs(RL)}}}
 const ub=run(table('ulughbeg-1437-vizier.tsv'),1437,o=>o.n_U==='c'),ty=run(table('tycho-brahe-1601-vizier.tsv'),1601,()=>false);
 const m=new Map(ty.stars.map(s=>[s.hip,s])),common=ub.stars.filter(s=>m.has(s.hip)).map(s=>{const t=m.get(s.hip);return {d:wrap(t.el-s.el)*60,dz:wrap(t.el-s.el)*60-(t.rl-s.rl)*0}});
 const cs=common.map(c=>c.d);
 const out={rule:'tools/precession/RULE.md',ulugh_beg_1437:ub.summary,tycho_1601:ty.summary,
   common_stars:{n:cs.length,median_tycho_minus_ub_longitude_arcmin:med(cs),spread_arcmin:rs(cs),rate_arcsec_per_yr:med(cs)*60/164,
-    rate_after_both_zero_points_arcsec_per_yr:(med(cs)+ub.summary.catalog_zero_point_arcmin-ty.summary.catalog_zero_point_arcmin)*60/164}};
+    note_zero_point:'catalog_zero_point = median(theory - catalog); a catalog that reads too large has a negative zero point',rate_after_both_zero_points_arcsec_per_yr:(med(cs)-ub.summary.catalog_zero_point_arcmin+ty.summary.catalog_zero_point_arcmin)*60/164}};
 fs.writeFileSync(process.argv[2],JSON.stringify(out,null,1));console.log(JSON.stringify(out,null,1));
