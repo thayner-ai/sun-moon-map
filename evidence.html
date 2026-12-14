@@ -172,6 +172,28 @@ airport to airport (published coordinates): about 3,280 km</div>
   </div>
 </details>
 
+<details class="card" style="padding:0" id="arcs">
+  <summary><div class="t"><span class="n">◐</span><h2>Round or squashed? Historical meridian arcs</h2><span class="arr">›</span></div></summary>
+  <div class="body">
+  <p>Surveyors measured how long one degree of latitude is on the ground: a measured baseline, a chain of triangles, and star sightings at each end. If Earth were a perfect ball, every degree would be the same length. Eight arcs: Peru (1735–44), four sections of the French survey Dunkirk–Barcelona (1792–98), and three Lapland surveys (1736, 1801–03, 1845–52). Rule written before the fit: <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/arcs/RULE.md">RULE.md</a>.</p>
+  <div class="math">degree length = arc length ÷ amplitude
+Peru: 88,448.70 double toises × 2 × 1.949036 m ÷ 3.11697° = 110,614 m
+Lapland (Svanberg): 92,778 toises × 1.949036 m ÷ 1.62210° = 111,477 m</div>
+  <div class="wrap"><table class="ft"><tr><th>Arc</th><th>Mean latitude</th><th>One degree</th></tr>
+  <tr><td>Peru</td><td>1.5°S</td><td>110.61 km</td></tr>
+  <tr><td>Carcassonne–Barcelona</td><td>42.3°N</td><td>110.99 km</td></tr>
+  <tr><td>Evaux–Carcassonne</td><td>44.7°N</td><td>111.05 km</td></tr>
+  <tr><td>Paris–Evaux</td><td>47.5°N</td><td>111.22 km</td></tr>
+  <tr><td>Dunkirk–Paris</td><td>49.9°N</td><td>111.24 km</td></tr>
+  <tr><td>Lapland (Svanberg)</td><td>66.3°N</td><td>111.48 km</td></tr>
+  <tr><td>Lapland (Selander)</td><td>67.3°N</td><td>111.47 km</td></tr>
+  <tr><td>Lapland (Maupertuis)</td><td>66.3°N</td><td>111.95 km</td></tr></table></div>
+  <p><b>What it shows.</b> A degree grows toward the pole. A squashed (oblate) globe fits clearly better than a sphere in every run (BIC gap 12–23; small-sample F-test p ≤ 0.002). Without Maupertuis's arc, later found too long, the flattening is about 1/320 (95% roughly 0.0028–0.0038; approximate, few distinct latitudes), consistent with the modern WGS84 value of 1/298. A pole-stretched "lemon" Earth is ruled out. With all 8 arcs the fit gives 1/263, pulled by Maupertuis.</p>
+  <p><b>What it can't show.</b> The classic flat map, with evenly spaced latitude rings, predicts a constant degree length just like a sphere, so this separates round from squashed, not flat from round. Why not use the 2,449 links: they come from published coordinates on WGS84, which is already a squashed globe, so they would only hand back its 1/298.</p>
+  <p class="note">Sources: Morimune 2009 (Kyoto Economic Review 78(2), App. 3) for Peru and the French sections; Kaptug 2008 (FIG Working Week, HS04) for Lapland; Mana et al., arXiv physics/0412078 for Peru's mean latitude. Reviewed by a separate agent: all values match their sources, results reproduce; labeling fixes applied. Data: <a href="data/meridian-arcs.json">meridian-arcs.json</a>, fit: <a href="data/meridian-arcs-fit.json">meridian-arcs-fit.json</a>.</p>
+  </div>
+</details>
+
 <details class="card" style="padding:0">
   <summary><div class="t"><span class="n">?</span><h2>How scoring works</h2><span class="arr">›</span></div></summary>
   <div class="body">

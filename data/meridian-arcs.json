@@ -1,0 +1,111 @@
+{
+ "note": "Historical meridian arc measurements: ground length by triangulation from measured baselines, amplitude by star observations at each end (astronomical latitude). 1 toise = 1.949036 m; double toise = 2 toises.",
+ "arcs": [
+  {
+   "id": "peru",
+   "name": "Peru (Bouguer, La Condamine), 1735-44",
+   "length": 88448.7,
+   "unit": "double toise",
+   "amp_deg": 3.11697,
+   "mean_lat": -1.5167,
+   "src": "Morimune 2009, Kyoto Econ. Rev. 78(2), App. 3; mean latitude 1 deg 31 min S from Mana & co., arXiv physics/0412078"
+  },
+  {
+   "id": "dun-pan",
+   "name": "Dunkirk-Pantheon (Delambre, Mechain), 1792-98",
+   "length": 62472.59,
+   "unit": "double toise",
+   "amp_deg": 2.1891,
+   "mean_lat": 49.9417,
+   "src": "Morimune 2009, App. 3"
+  },
+  {
+   "id": "pan-eva",
+   "name": "Pantheon-Evaux",
+   "length": 76145.74,
+   "unit": "double toise",
+   "amp_deg": 2.66868,
+   "mean_lat": 47.51281,
+   "src": "Morimune 2009, App. 3"
+  },
+  {
+   "id": "eva-car",
+   "name": "Evaux-Carcassonne",
+   "length": 84424.55,
+   "unit": "double toise",
+   "amp_deg": 2.96336,
+   "mean_lat": 44.69679,
+   "src": "Morimune 2009, App. 3"
+  },
+  {
+   "id": "car-mon",
+   "name": "Carcassonne-Montjouy (Barcelona)",
+   "length": 52749.48,
+   "unit": "double toise",
+   "amp_deg": 1.85266,
+   "mean_lat": 42.28878,
+   "src": "Morimune 2009, App. 3"
+  },
+  {
+   "id": "maupertuis",
+   "name": "Lapland (Maupertuis), 1736-37",
+   "length": 54945.95,
+   "unit": "toise",
+   "amp_dms": [
+    0,
+    57,
+    23.8
+   ],
+   "mean_lat_dms": [
+    66,
+    19,
+    35
+   ],
+   "src": "Kaptug 2008 (FIG, HS04 2764), Kaptug's reduced values (sections 2.2, 3.3): +3.38 toise convergence correction and amplitude reduced from 0 57 28.67; Maupertuis published 55,023 toises over 0 57 28.67, the same 57,437-57,438 toises per degree"
+  },
+  {
+   "id": "svanberg",
+   "name": "Lapland remeasured (Svanberg), 1801-03",
+   "length": 92778,
+   "unit": "toise",
+   "amp_dms": [
+    1,
+    37,
+    19.57
+   ],
+   "mean_lat_dms": [
+    66,
+    20,
+    10
+   ],
+   "src": "Kaptug 2008"
+  },
+  {
+   "id": "selander",
+   "name": "Lapland, Tornea north (Selander; Struve's value), 1845-52",
+   "length": 163221.904,
+   "unit": "toise",
+   "amp_dms": [
+    2,
+    51,
+    13.83
+   ],
+   "mean_lat_dms": [
+    67,
+    15,
+    21
+   ],
+   "src": "Kaptug 2008"
+  }
+ ],
+ "not_used": [
+  {
+   "name": "Struve arc total, 2,821.853 km",
+   "why": "no usable astronomical latitude span found in this session's sources"
+  },
+  {
+   "name": "Picard 1670, England (Roy, Kater), India (Lambton, Everest)",
+   "why": "no source found in this session giving both length and astronomical amplitude with the mean latitude"
+  }
+ ]
+}
