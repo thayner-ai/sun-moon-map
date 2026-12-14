@@ -18,3 +18,15 @@ Sensitivity (decided now): rerun without Maupertuis (his arc was later found too
 three Lapland surveys' best (Svanberg) to avoid counting one region three times.
 Comparison only, not fitted: WGS84 f = 1/298.257.
 Second-eyes review required before the site.
+
+## Review (2026-12-14, separate agent): PASS with labeling fixes (applied)
+- All 8 arcs match their sources; Delambre sections chain through the town latitudes; units correct;
+  results reproduce byte for byte.
+- Fixed: Maupertuis values are Kaptug's reduced ones (same degree length as published); Struve exclusion
+  reason softened to "no usable astronomical span found".
+- Lead value is the robust runs' 1/f about 1/320 (main run's 1/263 is pulled by Maupertuis, residual 3x the others).
+- Intervals are approximate (about three latitude clusters). Bootstrap vs parametric 95% for f:
+  8 arcs [0.00300, 0.00645] vs [0.00208, 0.00551]; 7 arcs [0.00284, 0.00378] vs [0.00253, 0.00374];
+  6 arcs [0.00269, 0.00656] vs [0.00232, 0.00399]. WGS84 0.003353 inside all.
+- Small-sample check: F-test p = 0.0017, 4.4e-5, 4.7e-4. Prolate excluded: e2 > 0 in every run and bootstrap draw.
+- Delambre sections share endpoints (correlated errors, not modeled); Lapland overlap handled by the 6-arc run.
