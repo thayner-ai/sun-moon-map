@@ -21,6 +21,21 @@ function text(t,x,y,size,col,al,wt){ctx.font=`${wt||600} ${size}px system-ui,-ap
 function caption(lines,a){if(a<=0)return;ctx.globalAlpha=a;lines.forEach((l,i)=>text(l[0],W/2,250+i*78,l[1]||60,l[2]||'#fff','center',l[3]));ctx.globalAlpha=1}
 function foot(lines,a){if(a<=0)return;ctx.globalAlpha=a;lines.forEach((l,i)=>text(l,W/2,1620+i*62,44,'#cfd6e4','center',500));ctx.globalAlpha=1}
 function stars(){ctx.fillStyle='#05080f';ctx.fillRect(0,0,W,H);let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<260;i++){const x=rnd()*W,y=rnd()*H,b=rnd();ctx.fillStyle=`rgba(255,255,255,${.15+.5*b*b})`;ctx.fillRect(x,y,b>.9?2.4:1.4,b>.9?2.4:1.4)}}
+const GW=540,GH=960,NC=document.createElement('canvas');NC.width=GW;NC.height=GH;const nctx=NC.getContext('2d'),NI=nctx.createImageData(GW,GH);
+let LM=null;const LMW=2048,LMH=1024;
+function buildLandMask(){const c=document.createElement('canvas');c.width=LMW;c.height=LMH;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,LMW,LMH);g.fillStyle='#fff';
+  for(const p of J.land){const P=[];let prev=null;for(let i=0;i<p.length;i+=3){const r=Math.hypot(p[i],p[i+1],p[i+2]),la=Math.asin(p[i+2]/r)/D;let lo=Math.atan2(p[i+1],p[i])/D;if(prev!==null){while(lo-prev>180)lo-=360;while(lo-prev<-180)lo+=360}prev=lo;P.push([lo,la])}
+    for(const sh of [-360,0,360]){g.beginPath();P.forEach(([lo,la],k)=>{const x=(lo+sh+180)/360*LMW,y=(90-la)/180*LMH;k?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fill()}}
+  g.fillRect(0,LMH*(1-6/180),LMW,LMH*6/180);const d=g.getImageData(0,0,LMW,LMH).data;LM=new Uint8Array(LMW*LMH);for(let k=0;k<LM.length;k++)LM[k]=d[k*4]}
+function globe(a,nA,sv){if(!LM)buildLandMask();const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),d=NI.data,f=W/GW,Rk=6370;
+  for(let py=0;py<GH;py++)for(let px=0;px<GW;px++){const o=(py*GW+px)*4;const x=(px*f+f/2-W/2)/cam.scale,zz=(cam.cy-(py*f+f/2))/cam.scale,h=Rk*Rk-x*x-zz*zz;
+    if(h<=0){d[o+3]=0;continue}const y=-Math.sqrt(h),y0=y*cp+zz*sp,z=-y*sp+zz*cp,vx=x*cy+y0*sy,vy=-x*sy+y0*cy;
+    const la=Math.asin(Math.max(-1,Math.min(1,z/Rk)))/D,lo=Math.atan2(vy,vx)/D;const m=LM[Math.min(LMH-1,Math.floor((90-la)/180*LMH))*LMW+Math.min(LMW-1,Math.floor((lo+180)/360*LMW))]/255;
+    const lim=Math.sqrt(h)/Rk,sh=.55+.45*lim;  // darker toward the rim
+    let r=(10+(79-10)*m)*sh,g2=(30+(122-30)*m)*sh,b=(52+(69-52)*m)*sh;
+    if(nA>0){const c=(vx*sv[0]+vy*sv[1]+z*sv[2])/Rk,k=nA*Math.max(0,Math.min(1,(0.05-c)/0.12))*.78;r*=1-k;g2*=1-k;b=b*(1-k)+k*10}
+    d[o]=r;d[o+1]=g2;d[o+2]=b;d[o+3]=255}
+  nctx.putImageData(NI,0,0);ctx.globalAlpha=a;ctx.imageSmoothingEnabled=true;ctx.drawImage(NC,0,0,W,H);ctx.globalAlpha=1}
 const DAY0=Date.UTC(2026,11,21,0,0);
 function frame(t){stars();
   // ---------- timeline (seconds) ----------
@@ -34,15 +49,26 @@ function frame(t){stars();
   if(t<44){
     const PP=P3.map((p,i)=>lerp(p,P2[i],flat)),PX=PP.map(proj),back=p=>flat<.5&&p[2]>0;
     const shown=i=>J.rank[i]<cl((t-0.3)/3.7,0,1)*P3.length;
-    // coastlines
-    const ca=seg(t,10,13)*(1-flat);if(ca>0){ctx.globalAlpha=ca;ctx.strokeStyle='rgba(176,204,132,.9)';ctx.lineWidth=2;for(const p of J.land){ctx.beginPath();let pen=false;for(let i=0;i<p.length;i+=3){const q=proj([p[i],p[i+1],p[i+2]]);if(q[2]>0){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke()}ctx.globalAlpha=1}
+    // ocean + continents: on the globe, a per-pixel land map from published coordinates (clean edges at the rim);
+    // once it flattens, the coastlines carried with the fit are filled as shapes
+    const ca=seg(t,9,12);if(ca>0){const RR=6370*cam.scale,ga=ca*(1-seg(flat,0,.3)),fa2=ca*seg(flat,.25,.6);
+      const nA=(t>=18&&t<31)?seg(t,18,19.5)*(1-seg(t,29.5,31)):0;
+      if(ga>0)globe(ga,nA,sv);
+      if(fa2>0){ctx.globalAlpha=fa2;for(let pi=0;pi<J.land.length;pi++){const p=J.land[pi],p2=J.land2[pi];ctx.beginPath();
+          for(let i=0,j=0;i<p.length;i+=3,j+=2){const q=proj(lerp([p[i],p[i+1],p[i+2]],[p2[j],p2[j+1],0],flat));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}
+          ctx.closePath();ctx.fillStyle='#4f7a45';ctx.fill()}}
+      ctx.globalAlpha=ca;ctx.strokeStyle='#c9e3a4';ctx.lineWidth=1.6;
+      for(let pi=0;pi<J.land.length;pi++){const p=J.land[pi],p2=J.land2[pi];ctx.beginPath();let pen=false;
+        const closed=Math.hypot(p[0]-p[p.length-3],p[1]-p[p.length-2],p[2]-p[p.length-1])<50;for(let i=0,j=0;i<(closed?p.length+1:p.length);i+=3,j+=2){const ii=i%p.length,jj=j%p2.length;const q=proj(lerp([p[ii],p[ii+1],p[ii+2]],[p2[jj],p2[jj+1],0],flat));
+          if((flat<.5&&q[2]>0)||p[ii+2]<-6340){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke()}
+      ctx.globalAlpha=1}
     // links
-    const la=seg(t,4,7.5);let n2=0,nn=0;
+    const la=seg(t,4,7.5)*(1-0.72*seg(t,11,14)+0.5*seg(t,31,34));let n2=0,nn=0;
     if(la>0)for(const [a,b,km] of J.edges){const A=PP[a],B=PP[b],r=Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])/km;nn++;if(Math.abs(r-1)<=.02)n2++;
       const pa=PX[a],pb=PX[b];if(back(pa)&&back(pb))continue;const c=colE(r);ctx.strokeStyle=`rgba(${c[0]},${c[1]},${c[2]},${(back(pa)||back(pb)?.22:.85)*la})`;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke()}
     // places
     for(let i=0;i<PX.length;i++){if(!shown(i))continue;const p=PX[i];if(back(p))continue;const n=P3[i],L=Math.hypot(...n),lit=(n[0]*sv[0]+n[1]*sv[1]+n[2]*sv[2])/L>-0.0145;
-      const day=[255,211,77],night=[58,79,122],base=[207,214,228],c=dayOn>0?(lit?day:night).map((v,k)=>base[k]+(v-base[k])*dayOn):base;ctx.beginPath();ctx.arc(p[0],p[1],4.2,0,7);ctx.fillStyle=`rgb(${c})`;ctx.fill()}
+      const day=[255,211,77],night=[58,79,122],base=[207,214,228],c=dayOn>0?(lit?day:night).map((v,k)=>base[k]+(v-base[k])*dayOn):base;ctx.beginPath();ctx.arc(p[0],p[1],t>12?3.2:4.2,0,7);ctx.fillStyle=`rgb(${c})`;ctx.fill()}
     // sun & moon overhead (day scene)
     if(t>=18&&t<31){const a=seg(t,18,19.5)*(1-seg(t,29.5,31));ctx.globalAlpha=a;for(const [b,col,lab] of [[sunp,'#f2a516','☀'],[moonp,'#d8dde6','☾']]){const q=proj(gv(b.lat,b.lon,6450));if(q[2]>0)continue;ctx.beginPath();ctx.arc(q[0],q[1],16,0,7);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.stroke()}ctx.globalAlpha=1}
     // flights during flatten
@@ -60,8 +86,8 @@ function frame(t){stars();
   } else if(t<54){
     // south-only fit
     const Y=C.cap,ix=C.idx;cam.scale=470/6400;cam.yaw=(-100+44*6+(t-44)*9)*D;cam.pitch=-50*D;const a=s5*(1-seg(t,53,54));
-    const PX=Y.map(proj);ctx.globalAlpha=a;
-    for(const [i,j] of C.edges){const p=PX[i],q=PX[j];ctx.strokeStyle=`rgba(47,191,113,${p[2]>0&&q[2]>0?.25:.85})`;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke()}
+    const PX=Y.map(proj);ctx.globalAlpha=a;ctx.strokeStyle='#c9e3a4';ctx.lineWidth=2.2;for(const p of C.land){ctx.beginPath();let pen=false;for(let i=0;i<p.length;i+=3){if(p[i]===null){pen=false;continue}const q=proj([p[i],p[i+1],p[i+2]]);if(q[2]>0){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}ctx.stroke()}
+    for(const [i,j] of C.edges){const p=PX[i],q=PX[j];ctx.strokeStyle=`rgba(47,191,113,${p[2]>0&&q[2]>0?.15:.5})`;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke()}
     for(const p of PX){ctx.beginPath();ctx.arc(p[0],p[1],4.2,0,7);ctx.fillStyle=p[2]>0?'rgba(207,214,228,.35)':'#cfd6e4';ctx.fill()}
     ctx.globalAlpha=1;
     caption([['The south alone',62],[`${C.n} places · ${C.links} links, no north`,42,'#cfd6e4',500]],seg(t,44.5,45.5)*(1-seg(t,53,54)));
