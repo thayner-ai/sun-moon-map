@@ -216,6 +216,7 @@ Lapland (Svanberg): 92,778 toises × 1.949036 m ÷ 1.62210° = 111,477 m</div>
     <p>• <b>Fitted setting 1, in the app:</b> light reaches <b>8,794 mi</b> from the Sun's spot. That was fit so the equator gets 12 hours of light at the equinox: equator ring 90 × 69.09 = 6,218 mi, × √2 = 8,794 mi. Sunrise and sunset use the app's own −0.833° line, which sits at 8,794 + 0.833 × 69.09 = <b>8,852 mi</b>.</p>
     <p>• <b>Fitted setting 2, added for the angle tests:</b> the app gives the Sun no height. Tests 8 and 10 need one, so a height <b>H = 3,295 mi</b> was fit by least squares to all three measured noon angles in Test 8 (Granada 52.86°; Caude 49.30° and 50.00°): the H that minimizes the sum of squared angle errors, where predicted angle = arctan(H ÷ distance to the Sun's spot). RMS error of the fit 0.48°. Every point is still scored.</p>
     <p>• The view has no star heights, no Moon orientation, and no shadow for eclipses, so those tests show "No prediction". A star height could be fitted the same way as the Sun's only if measured star altitudes existed to fit it to; none were found (Tests 3 and 9).</p>
+    <p>• The disk does not turn; the Sun (and sky) move over it. Test 15 uses this.</p>
     <p class="lbl">Globe model</p>
     <p>• A spinning sphere, radius 3,958.8 mi, orbiting the Sun. Sun and Moon positions come from the app's own built-in formulas, cross-checked with the Astronomy Engine library (v2, MIT license). The two agree to within 1 minute on every rise and set time below and within 0.01° on every Sun angle.</p>
     <p>• Rise and set use the standard definition: Sun's center 0.833° below the horizon (refraction plus half the Sun's width).</p>
@@ -277,18 +278,19 @@ const S={
   abc57:['ABC57 News, "Skyline Skepticism: The Lake Michigan Mirage," Apr 29, 2016','https://www.abc57.com/news/skyline-skepticism-the-lake-michigan-mirage'],
   nova:['PBS NOVA, "The Perfectly Scientific Explanation for Why Chicago Appeared Upside Down in Michigan," May 8, 2015','https://www.pbs.org/wgbh/nova/article/the-perfectly-scientific-explanation-for-why-chicago-appeared-upside-down-in-michigan'],
   rlpot:['Schreiber et al., "On the Potential of Large Ring Lasers," arXiv:0707.1377 (Tables 1–2; Wettzell 49.14441° N, Cashmere 43.57694° S)','https://arxiv.org/pdf/0707.1377'],
-  rlpm:['Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G 348.635 Hz, C-II 79.4 Hz)','https://arxiv.org/pdf/physics/0406156'],
+  rlpm:['Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G 348.6 Hz (Table 1; 348.635 Hz nominal value subtracted), C-II 79.4 Hz)','https://arxiv.org/pdf/physics/0406156'],
   tumg:['Technical University of Munich, press release, Nov 8, 2023 (G ring, 4 m sides, beat signal 348.5 Hz)','https://www.tum.de/en/news-and-events/all-news/press-releases/details/tum-makes-first-daily-current-measurements-of-changes-in-the-earths-rotation'],
   wgs84:['WGS 84 parameters, UN Office for Outer Space Affairs (ICG): ω = 7,292,115 × 10⁻¹¹ rad/s','https://www.unoosa.org/pdf/icg/2012/template/WGS_84.pdf'],
   lrv:['Honeywell, Laseref V product information (hosted by the Alfred Wegener Institute)','https://spaces.awi.de/download/attachments/318727449/Laseref-V_ProductInfo.pdf?api=v2'],
   b737irs:['"B737NG IRS" training slides, SlideShare (secondary)','https://www.slideshare.net/slideshow/b737ng-irs/16543375'],
   pprirs:['PPRuNe Tech Log, "Latitude limitations for the use of IRS" (747 FCOM and Boeing ADIRU quotes; secondary)','https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html'],
   skyirs:['SKYbrary, "Inertial Reference System (IRS)"','https://skybrary.aero/node/23530'],
+  dunn02:['Dunn, Shabalin, Thirkettle, Mac Donald, Stedman & Schreiber 2002, "Design and initial operation of a 367-m² rectangular ring laser," Applied Optics 41(9), 1685–1688 (UG1: "an Earth-induced Sagnac frequency of 1513 Hz")','https://portal.fis.tum.de/en/publications/design-and-initial-operation-of-a-367-msup2suprectangular-ring-la/'],
   khel:['Khelif, Burns & Friehe 1999, "Improved Wind Measurements on Research Aircraft," J. Atmos. Oceanic Technol. 16, 860–875','https://www2.mmm.ucar.edu/people/burns/files/jtech99_v16_khelif_p3paper.pdf'],
   ncarsch:['NCAR/EOL Processing Algorithms, ch. 3 "The State of the Aircraft" (Schuler period)','https://ncar.github.io/aircraft_ProcessingAlgorithms/3-the-state-of-the-aircraft'],
   mit1607:['MIT OpenCourseWare 16.07 Dynamics (Fall 2009), Lecture 31, "Inertial Instruments and Inertial Navigation"','https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/2ebdf0f79724d62c7f183da7db44a0a2_MIT16_07F09_Lec31.pdf'],
   phak8:['FAA, Pilot\'s Handbook of Aeronautical Knowledge (FAA-H-8083-25), ch. 8, Flight Instruments','https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf'],
-  hdgw:['Wikipedia, "Heading indicator" (ω sin latitude; latitude nut; cites Bowditch and FAA-H-8083-15B)','https://en.wikipedia.org/wiki/Heading_indicator'],
+  hdgw:['Wikipedia, "Heading indicator" (ω sin latitude, latitude nut, transport wander; cites Bowditch pp. 93–94 and Peck 1944)','https://en.wikipedia.org/wiki/Heading_indicator'],
   faasd:['FAA Airman Education, "Spatial Disorientation" (canal threshold about 2°/s)','https://www.faa.gov/pilots/training/airman_education/topics_of_interest/spatial_disorientation'],
   ifhai:['FAA Instrument Flying Handbook, older edition, attitude indicator (erects at about 8° per minute; third-party mirror)','https://www.faatest.com/books/IFRH/4-4.htm'],
 };
@@ -529,24 +531,24 @@ const TESTS=[
  items:[
 {h:'G ring, Wettzell, Germany (49.14441° N), 4 × 4 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
   g:'ok',gv:'<b>348.64 Hz</b>',gm:'4A ÷ (λP) = 64 ÷ (632.8×10⁻⁹ × 16) = 6.3211×10⁶\n× Ω = 460.94 Hz; × sin 49.14441° (0.75636) = 348.64 Hz\n|348.64 − 348.6| = 0.04 Hz (0.01%) ≤ 7.0 Hz (2%)',
-  mv:'<b>348.6 Hz</b> (348.635 Hz in 2004; "348.5 Hz" in the 2023 release)',st:SRC_OBS,src:['rlpot','rlpm','tumg','wgs84']},
+  mv:'<b>348.6 Hz</b> (G 348.6 Hz (Table 1; 348.635 Hz nominal value subtracted); "348.5 Hz" in the 2023 release)',st:SRC_OBS,src:['rlpot','rlpm','tumg','wgs84']},
 {h:'C-II ring, Cashmere cavern, Christchurch, NZ (43.57694° S), 1 × 1 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
-  g:'ok',gv:'<b>79.44 Hz</b>',gm:'4A ÷ (λP) = 4 ÷ (632.8×10⁻⁹ × 4) = 1.5803×10⁶\n× Ω = 115.24 Hz; × |sin 43.57694°| (0.68933) = 79.44 Hz\n|79.44 − 79.4| = 0.04 Hz (0.05%) ≤ 1.6 Hz',
+  g:'ok',gv:'<b>79.44 Hz</b>',gm:'4A ÷ (λP) = 4 ÷ (632.8×10⁻⁹ × 4) = 1.5803×10⁶\n× Ω = 115.24 Hz; × |sin 43.57694°| (0.68933) = 79.44 Hz\n|79.44 − 79.4| = 0.04 Hz (+0.04%) ≤ 1.6 Hz',
   mv:'<b>79.4 Hz</b>',st:SRC_OBS,src:['rlpot','rlpm']},
 {h:'UG1 ring, Cashmere cavern (43.57694° S), 21 × 17.5 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
   g:'ok',gv:'<b>1,516.5 Hz</b>',gm:'4A ÷ (λP) = 1,470 ÷ (632.8×10⁻⁹ × 77) = 3.0169×10⁷\n× Ω = 2,199.95 Hz; × 0.68933 = 1,516.5 Hz\n|1,516.5 − 1,513| = 3.5 Hz (0.23%) ≤ 30 Hz',
-  mv:'<b>1,513 Hz</b> (1.513 kHz). The 0.23% gap is [Likely] from the as-built shape; published sizes are rounded.',st:SRC_OBS,src:['rlpot']},
+  mv:'<b>1,513 Hz</b> (1.513 kHz). The 0.23% gap is [Likely] from the as-built shape; published sizes are rounded.',st:SRC_OBS,src:['dunn02','rlpot']},
 {h:'UG2 ring, Cashmere cavern (43.57694° S), 21 × 39.7 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
-  g:'ok',gv:'<b>2,182.1 Hz</b>',gm:'4A ÷ (λP) = 3,334.8 ÷ (632.8×10⁻⁹ × 121.4) = 4.3410×10⁷\n× Ω = 3,165.47 Hz; × 0.68933 = 2,182.1 Hz\n|2,182.1 − 2,177| = 5.1 Hz (0.23%) ≤ 44 Hz',
-  mv:'<b>2,177 Hz</b> (2.177 kHz)',st:SRC_OBS,src:['rlpot']},
+  g:'ok',gv:'<b>2,182.1 Hz</b>',gm:'4A ÷ (λP) = 3,334.8 ÷ (632.8×10⁻⁹ × 121.4) = 4.3409×10⁷\n× Ω = 3,165.47 Hz; × 0.68933 = 2,182.1 Hz\n|2,182.1 − 2,177| = 5.1 Hz (0.23%) ≤ 44 Hz',
+  mv:'<b>2,177 Hz</b> (Table 2 value; the paper says observed values are used for the newer lasers)',st:SRC_OBS,src:['rlpot']},
 {h:'Airliner IRS alignment: finds true north and its own latitude from the gyros',f:'bad',fv:'<b>No signal</b>: cannot find north or latitude anywhere',fm:'Vertical and horizontal Earth rate both 0\nNothing to point the gyros at north',
   g:'ok',gv:'<b>Works</b>, slower toward the poles',gm:'North signal = 15.041 × cos(lat) °/h\n0°: 15.04 · 70°: 5.14 · 78.25°: 3.06 · 82.5°: 1.96\nLatitude = arctan(15.041 sin φ ÷ 15.041 cos φ) = φ',
   mv:'Honeywell Laseref V: alignment "varies from 5 minutes at the Equator to 10 minutes at 70 degrees," extended automatically up to <b>82.5°</b>. Boeing 737NG (training slides): 5 min at the equator to 17 min at <b>78°15′</b>; the IRS senses only gravity and the Earth\'s turn, calculates its own latitude and checks it against the latitude the crew enters. The Boeing figures are secondary (slides and forum quotes of crew manuals). Only "works, slower toward the poles" is scored; the exact time-vs-latitude law is not checked.',st:SRC_OBS,src:['lrv','b737irs','pprirs','skyirs']},
  {h:'NOAA WP-3D inertial units (Carousel-IV, tuned to R) vs GPS in flight, about 100 m/s',f:'bad',fv:'Speed error up to <b>200 m/s</b>',fm:'Level never turns, but the unit turns its platform at v ÷ R\nTilt θ′ = v_computed ÷ R, error e′ = −g θ\n→ computed speed = v cos(2πt ÷ 84.4 min): error up to 2v = 200 m/s',
   g:'ok',gv:'About <b>±0.8 m/s</b> for a 0.1 mrad level error (illustrative)',gm:'Schuler period 2π√(6,371,000 ÷ 9.80665) = 5,064 s = 84.4 min\nSwing = tilt × g × 806.0 s = 0.0001 × 9.807 × 806.0 = 0.79 m/s ≤ 10 m/s',
   mv:'Ground-speed errors "due to Schuler oscillation" of about <b>±1 m/s</b> on a typical flight (Khelif, Burns &amp; Friehe 1999). The 84-minute period is assumed in their processing (and by NCAR), not measured; the globe\'s error size depends on the alignment error, set here for illustration.',st:SRC_OBS,src:['khel','ncarsch','mit1607']},
- {h:'Heading indicator (directional gyro) drift by latitude',f:null,fv:'<b>0 °/h</b> from Earth rate (ground doesn\'t turn)',fm:'',g:null,gv:'15.041 × sin(lat): Idaho Falls 43.51° N 10.35 °/h; Sydney 33.95° S −8.40 °/h (opposite way)',gm:'',
-  mv:'',ns:true,nm:'Not scorable: the FAA says a heading indicator can show up to 15° per hour of error from the Earth\'s turn and should be checked against the compass about every 15 minutes, but that is a handbook statement, and friction drift is as large. No measurement of drift at several latitudes with friction separated out was found.',src:['phak8','hdgw']},
+ {h:'Heading indicator (directional gyro) drift by latitude',f:null,fv:'<b>0 °/h</b> from Earth rate (ground doesn\'t turn)',fm:'',g:null,gv:'15.041 × sin(lat): Idaho Falls 43.51° N 10.36 °/h; Sydney 33.95° S −8.40 °/h (opposite way)',gm:'',
+  mv:'',ns:true,nm:'Not scorable: the FAA says a heading indicator can show up to 15° per hour of error from the Earth\'s turn and should be checked against the compass about every 15 minutes, but that is a handbook statement, and friction drift depends on the instrument\'s condition and can be excessive (PHAK p. 8-20). No measurement of drift at several latitudes with friction separated out was found.',src:['phak8','hdgw']},
  {h:'Attitude indicator: "pilots would have to dip the nose" (500 kt cruise)',f:null,fv:'No pitch change needed',fm:'',g:null,gv:'8.33 °/h = 0.0023 °/s, about 865× below the 2 °/s a pilot can feel; the attitude indicator erects at about 8 °/min, 58× faster',gm:'500 ÷ 3,440.06 = 0.14535 rad/h = 8.33 °/h',
   mv:'',ns:true,nm:'Not scorable: both models predict what a pilot sees and feels (a level instrument and no felt pitch-down), so it can\'t separate them.',src:['faasd','ifhai']},
  ],

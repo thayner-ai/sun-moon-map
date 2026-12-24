@@ -116,17 +116,17 @@ table.ft th{color:var(--mute);font-weight:600}
   <p>A directional gyro holds its spin axis fixed in space. If the ground turns under it, the reading wanders even with a perfect instrument. The FAA's <i>Pilot's Handbook</i> (FAA-H-8083-25, ch. 8, p. 8-20) says friction makes it "creep or drift," that because the Earth turns 15° an hour the indicator can show up to 15° of error per hour, and (p. 8-22) to check it against the magnetic compass about every 15 minutes.</p>
   <div class="cols">
     <div class="col"><h3>Globe</h3><p>Only the part of the Earth's turn about the local vertical shows on a level gyro:</p><div class="math">Earth-rate drift = 15.041 × sin(latitude) °/h
-Idaho Falls 43.51° N: 15.041 × 0.6884 = 10.35 °/h → 2.59° in 15 min
+Idaho Falls 43.51° N: 15.041 × 0.6885 = 10.36 °/h → 2.59° in 15 min
 Sydney 33.95° S: 15.041 × (−0.5585) = −8.40 °/h (opposite way)
-Equator: 0; poles: 15.04 °/h</div><p>Flying east or west adds <b>transport wander</b> (meridians close in toward the pole): v_east × tan(latitude) ÷ R. At 500 kt due east from Idaho Falls: 500 ÷ 3,440.06 × 0.9490 = 0.1379 rad/h = 7.90 °/h.</p></div>
+Equator: 0; poles: 15.04 °/h</div><p class="note">Sign: + means the reading turns clockwise; the calculator shows reading − true, so the northern-hemisphere Earth-rate term appears negative there.</p><p>Flying east or west adds <b>transport wander</b> (meridians close in toward the pole): v_east × tan(latitude) ÷ R. At 500 kt due east from Idaho Falls: 500 ÷ 3,440.06 × 0.9493 = 0.1380 rad/h = 7.91 °/h.</p></div>
     <div class="col"><h3>Flat (app)</h3><p>The ground does not turn, so a perfect gyro shows <b>zero</b> Earth-rate drift anywhere. There is still a transport wander, because the direction to the pole point changes as you pass it: v_east ÷ r, with r the distance from the pole.</p><div class="math">r = (90 − 43.51) × 60.04 = 2,791 nmi
 500 ÷ 2,791 = 0.1791 rad/h = 10.26 °/h</div></div>
     <div class="col"><h3>Turning disc (not scored)</h3><p>The whole turn is about the vertical everywhere, so drift = 15.04 °/h at every latitude, the <b>same direction</b> north and south of the equator. The globe predicts it shrinks to zero at the equator and reverses in the south.</p></div>
   </div>
   <p class="lbl">What's measured</p>
   <p>Directional gyros with a "latitude nut" (set on the ground to cancel 15.04 × sin latitude) exist, and the formula is standard in navigation texts (Bowditch, <i>American Practical Navigator</i>, as cited by Wikipedia). But no published measurement was found of a heading indicator's drift at several latitudes with friction drift separated out.</p>
-  <div class="flag"><b>Not scorable:</b> the FAA's "up to 15° per hour" is a handbook statement, not a measurement, and it lumps all latitudes together. Friction drift in light-aircraft gyros is the reason pilots reset every 15 minutes, and it can be as large as the Earth-rate part, so pilot experience can't separate the models. The ring-laser measurements in Part 2 measure the same Earth-rate signal directly.</div>
-  <ul class="srcs"><li><a href="https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf" target="_blank" rel="noopener">FAA, Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25), ch. 8, Flight Instruments, pp. 8-20, 8-22</a></li><li><a href="https://en.wikipedia.org/wiki/Heading_indicator" target="_blank" rel="noopener">Wikipedia, "Heading indicator" (ω sin latitude, latitude nut, transport wander; cites Bowditch and FAA-H-8083-15B pp. 5-19 to 5-20)</a></li></ul>
+  <div class="flag"><b>Not scorable:</b> the FAA's "up to 15° per hour" is a handbook statement, not a measurement, and it lumps all latitudes together. Friction drift depends on the instrument's condition and can be excessive (PHAK p. 8-20), so pilot experience can't separate the models. The ring-laser measurements in Part 2 measure the same Earth-rate signal directly.</div>
+  <ul class="srcs"><li><a href="https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf" target="_blank" rel="noopener">FAA, Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25), ch. 8, Flight Instruments, pp. 8-20, 8-22</a></li><li><a href="https://en.wikipedia.org/wiki/Heading_indicator" target="_blank" rel="noopener">Wikipedia, "Heading indicator" (ω sin latitude, latitude nut, transport wander; cites Bowditch pp. 93–94 and Peck 1944)</a></li></ul>
 </div></details>
 
 <details id="s2"><summary><div class="t"><span class="n">2</span><h2>Ring-laser gyros and IRS alignment (finding north from the Earth's turn)</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-bad">Flat Miss</span><span class="chip c-ok">Globe Match</span></div></summary><div class="body">
@@ -137,8 +137,8 @@ A = loop area, P = perimeter, λ = 632.8 nm (helium-neon laser), n = loop's axis
   <div class="wrap"><table class="ft"><tr><th>Ring, place</th><th>Size</th><th>Measured</th><th>Globe: × sin(lat)</th><th>Flat (app)</th><th>Turning disc</th></tr>
   <tr><td>G, Wettzell, 49.14441° N</td><td>4 × 4 m</td><td><b>348.6 Hz</b></td><td>460.94 × 0.75636 = <b>348.64 Hz</b> (+0.01%)</td><td>0 Hz</td><td>460.94 Hz (+32%)</td></tr>
   <tr><td>C-II, Cashmere, Christchurch, 43.57694° S</td><td>1 × 1 m</td><td><b>79.4 Hz</b></td><td>115.24 × 0.68933 = <b>79.44 Hz</b> (+0.04%)</td><td>0 Hz</td><td>115.24 Hz (+45%)</td></tr>
-  <tr><td>UG1, Cashmere</td><td>21 × 17.5 m</td><td><b>1,513 Hz</b></td><td>2,199.95 × 0.68933 = <b>1,516.5 Hz</b> (+0.23%)</td><td>0 Hz</td><td>2,200 Hz (+45%)</td></tr>
-  <tr><td>UG2, Cashmere</td><td>21 × 39.7 m</td><td><b>2,177 Hz</b></td><td>3,165.47 × 0.68933 = <b>2,182.1 Hz</b> (+0.23%)</td><td>0 Hz</td><td>3,165 Hz (+45%)</td></tr></table></div>
+  <tr><td>UG1, Cashmere</td><td>21 × 17.5 m</td><td><b>1,513 Hz</b> (Dunn et al. 2002)</td><td>2,199.95 × 0.68933 = <b>1,516.5 Hz</b> (+0.23%)</td><td>0 Hz</td><td>2,200 Hz (+45%)</td></tr>
+  <tr><td>UG2, Cashmere</td><td>21 × 39.7 m</td><td><b>2,177 Hz</b> (Table 2 value; the paper says observed values are used for the newer lasers)</td><td>3,165.47 × 0.68933 = <b>2,182.1 Hz</b> (+0.23%)</td><td>0 Hz</td><td>3,165 Hz (+45%)</td></tr></table></div>
   <div class="math">Example, G: 4A ÷ (λP) = 4 × 16 ÷ (632.8×10⁻⁹ × 16) = 6.3211×10⁶ (no units)
 6.3211×10⁶ × 7.292115×10⁻⁵ rad/s = 460.94 Hz (full Earth rate)
 × sin 49.14441° (0.75636) = 348.64 Hz</div>
@@ -147,7 +147,7 @@ A = loop area, P = perimeter, λ = 632.8 nm (helium-neon laser), n = loop's axis
   <p>Airliner IRS units use the same kind of gyros. Before flight they sit still and "gyrocompass": the accelerometers find the vertical, and the gyros find the Earth's turn. The horizontal part of the turn points to true north, and the split between vertical and horizontal gives latitude:</p>
   <div class="math">Vertical part = 15.041 × sin(lat); horizontal part = 15.041 × cos(lat) °/h
 Latitude = arctan(vertical ÷ horizontal)
-Idaho Falls 43.51°: 10.36 and 10.91 °/h → arctan(0.9490) = 43.51°
+Idaho Falls 43.51°: 10.36 and 10.91 °/h → arctan(0.9493) = 43.51°
 70°: 14.13 and 5.14 °/h · 78.25°: 14.73 and 3.06 · 82.5°: 14.91 and 1.96</div>
   <p>The globe predicts the north-pointing signal weakens toward the poles (5.14 °/h at 70°, 1.96 at 82.5°), so alignment should take longer there and stop working at some high latitude.</p>
   <div class="cols">
@@ -162,11 +162,12 @@ Tilt = arctan(0.0296 ÷ 9.807) = 0.173°</div></div>
   <div class="flag">The 737NG numbers come from a training slide deck and forum quotes of the 747 and 737 crew manuals, not from Boeing directly (secondary). The Honeywell numbers are from Honeywell's product sheet as posted by the Alfred Wegener Institute. The alignment-time-vs-latitude law is not checked number by number here: 5 → 10 minutes at 70° does not follow a simple 1 ÷ cos(latitude) rule, so only "longer toward the poles, with a limit" is scored.</div>
   <ul class="srcs">
   <li><a href="https://arxiv.org/pdf/0707.1377" target="_blank" rel="noopener">Schreiber et al., "On the Potential of Large Ring Lasers," arXiv:0707.1377 (Tables 1 and 2: sizes, Sagnac frequencies; Wettzell 49.14441° N, Cashmere 43.57694° S)</a></li>
-  <li><a href="https://arxiv.org/pdf/physics/0406156" target="_blank" rel="noopener">Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G: 348.635 Hz; C-II 79.4 Hz; formula)</a></li>
+  <li><a href="https://arxiv.org/pdf/physics/0406156" target="_blank" rel="noopener">Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G 348.6 Hz (Table 1; 348.635 Hz nominal value subtracted); C-II 79.4 Hz; formula)</a></li>
+  <li><a href="https://portal.fis.tum.de/en/publications/design-and-initial-operation-of-a-367-msup2suprectangular-ring-la/" target="_blank" rel="noopener">Dunn, Shabalin, Thirkettle, Mac Donald, Stedman &amp; Schreiber 2002, "Design and initial operation of a 367-m² rectangular ring laser," Applied Optics 41(9), 1685–1688 (UG1: "an Earth-induced Sagnac frequency of 1513 Hz")</a></li>
   <li><a href="https://www.tum.de/en/news-and-events/all-news/press-releases/details/tum-makes-first-daily-current-measurements-of-changes-in-the-earths-rotation" target="_blank" rel="noopener">Technical University of Munich, press release, Nov 8, 2023 (G ring: 4 m sides, beat signal 348.5 Hz)</a></li>
   <li><a href="https://spaces.awi.de/download/attachments/318727449/Laseref-V_ProductInfo.pdf?api=v2" target="_blank" rel="noopener">Honeywell, Laseref V product information (hosted by the Alfred Wegener Institute)</a></li>
   <li><a href="https://www.slideshare.net/slideshow/b737ng-irs/16543375" target="_blank" rel="noopener">"B737NG IRS" training slides (SlideShare; secondary)</a></li>
-  <li><a href="https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html" target="_blank" rel="noopener">PPRuNe Tech Log, "Latitude limitations for the use of IRS" (quotes 747 FCOM: high-latitude alignment above 70°12′, 17 min; Boeing ADIRU limit 78°14.75′; secondary)</a></li>
+  <li><a href="https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html" target="_blank" rel="noopener">PPRuNe Tech Log, "Latitude limitations for the use of IRS" (quotes 744 FCOM: high-latitude alignment above 70°12′, 17 min; Boeing ADIRU limit 78°14.75′; secondary)</a></li>
   <li><a href="https://skybrary.aero/node/23530" target="_blank" rel="noopener">SKYbrary, "Inertial Reference System (IRS)" (aligns with true north by detecting the Earth's rotation; detects latitude)</a></li>
   <li><a href="https://www.unoosa.org/pdf/icg/2012/template/WGS_84.pdf" target="_blank" rel="noopener">WGS 84 parameters (UN Office for Outer Space Affairs, ICG): ω = 7,292,115 × 10⁻¹¹ rad/s</a></li>
   </ul>
@@ -204,7 +205,7 @@ Computed position never gets more than v × 806 s from the start: 80.6 km at 100
   <p><b>The size of it:</b> following the curve at 500 kt means pitching down, relative to the stars, at the transport rate:</p>
   <div class="math">500 kt ÷ 3,440.06 nmi = 0.14535 rad/h × 57.2958 = 8.33 °/h
 = 0.139 °/min = 0.0023 °/s</div>
-  <p>The FAA puts the semicircular canals' threshold for sensing rotation at about 2 °/s: 2 ÷ 0.0023 = about <b>865 times</b> more than this. A vacuum attitude indicator's pendulous vanes push the gyro back to level at about 8 °/min (FAA <i>Instrument Flying Handbook</i>, older edition), about 58 times faster than 0.139 °/min, so the instrument keeps showing the local level. Autopilots hold altitude from air pressure (the altimeter), not from a fixed pitch angle, so the small correction happens on its own.</p>
+  <p>The FAA puts the semicircular canals' threshold for sensing rotation at about 2 °/s (a steady turn has no angular acceleration at all): 2 ÷ 0.0023 = about <b>865 times</b> more than this. A vacuum attitude indicator's pendulous vanes push the gyro back to level at about 8 °/min (FAA <i>Instrument Flying Handbook</i>, older edition), about 58 times faster than 0.139 °/min, so the instrument keeps showing the local level. Autopilots hold altitude from air pressure (the altimeter), not from a fixed pitch angle, so the small correction happens on its own.</p>
   <div class="cols">
     <div class="col"><h3>Globe</h3><p>Pitch relative to local level stays constant; the 8.33 °/h turn is far below what a pilot can feel and is followed by the instruments and altitude hold.</p></div>
     <div class="col"><h3>Flat (app)</h3><p>No turn needed at all. The pilot also feels nothing and the instruments show level.</p></div>
