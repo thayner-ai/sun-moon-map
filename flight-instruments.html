@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Flight Instruments: Globe vs Flat</title>
+<style>
+/* Flight instruments: what gyros, inertial systems and compasses should show on a rotating globe vs the app's stationary flat plane */
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878;--nm:#7446ad}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 0 8px;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0 0 6px}
+h3{font-size:15px;margin:10px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+.fld label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:3px}
+.fld input{font:16px system-ui,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.fld .met{font-size:12px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.seg button,.btn{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 10px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-np{background:rgba(163,175,192,.12);color:var(--np);border-color:rgba(163,175,192,.35)}
+.c-nm{background:rgba(201,163,240,.12);color:var(--nm);border-color:rgba(201,163,240,.4)}
+.cols{display:grid;grid-template-columns:1fr;gap:10px}
+.col{background:var(--card2);border-radius:10px;padding:10px}
+.col h3{margin:0 0 4px}
+.big{font-size:15px;margin:4px 0}
+.big b{font-size:17px}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.note{font-size:13px;color:var(--mute)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:12px 0 4px;font-weight:600}
+.tol{background:#fff8e6;border-left:3px solid var(--sun);padding:8px 10px;border-radius:6px;font-size:14px}
+.flag{background:#fff3f2;border-left:3px solid var(--bad);padding:6px 10px;border-radius:6px;font-size:13px;margin:6px 0}
+.dials{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dial{background:var(--card2);border-radius:10px;padding:6px;text-align:center}
+.dial canvas{display:block;width:100%;max-width:200px;aspect-ratio:1;margin:0 auto}
+.dial .cap{font-size:12px;font-weight:700;margin:2px 0}
+.dial .rd{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.tbar input[type=range]{flex:1 1 160px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+details>summary{list-style:none;cursor:pointer;padding:12px;display:block}
+details>summary::-webkit-details-marker{display:none}
+details>summary .t{display:flex;gap:8px;align-items:flex-start}
+details>summary .t .n{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#b97700}
+details>summary .t h2{flex:1 1 auto;line-height:1.3;padding-top:2px;margin:0}
+details>summary .t .arr{flex:0 0 auto;color:var(--mute);transition:transform .15s;padding-top:2px}
+details[open]>summary .t .arr{transform:rotate(90deg)}
+details>summary .chips{margin:8px 0 0 34px}
+.body{padding:0 12px 12px}
+.body p{margin:8px 0}
+table.ft{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.ft th,table.ft td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.ft th{color:var(--mute);font-weight:600}
+.wrap{overflow-x:auto}
+.srcs{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
+.srcs li{margin:4px 0;word-break:break-word}
+@media(min-width:700px){
+  .grid{grid-template-columns:1fr 1fr 1fr}
+  .cols{grid-template-columns:1fr 1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a> <a class="back" href="evidence.html#t15">Evidence Test 15: flight instruments →</a>
+<h1>Flight instruments: what gyros and inertial systems should show, globe vs flat</h1>
+<p class="sub">Aircraft gyros and inertial systems measure turning and acceleration directly, without looking outside. So they can be asked a plain question: does the ground under them turn, and does "level" tilt as they travel? Each part below gives what the globe predicts, what the app's flat model predicts, the arithmetic, and what has been measured, with sources.</p>
+
+<section class="card" aria-labelledby="modH">
+  <h2 id="modH">The two models</h2>
+  <p><b>Globe:</b> a sphere of radius R = 6,371 km (3,440.06 nautical miles, nmi) turning once per sidereal day, 86,164.1 s. Its turn rate is Ω = 7.292115 × 10⁻⁵ rad/s (the WGS 84 value):</p>
+  <div class="math">Ω = 7.292115 × 10⁻⁵ rad/s × 3,600 s/h × 57.29578 °/rad = 15.0411 °/h</div>
+  <p><b>Flat (the app's model):</b> the stationary plane the Evidence page scores. Places sit on the north-polar map at (90° − latitude) × 69.09 mi (60.04 nmi) from the pole, the ground does not turn, and the Sun and sky circle overhead. "Level" is the same direction everywhere.</p>
+  <p><b>Flat disc that turns (variant, not the app's model):</b> some flat-Earth accounts have the disc turning about the pole once a day. It is not defined in detail in the literature found, so it is shown here for comparison only and is <b>not scored</b>. Assumed: it turns at the same Ω about a vertical axis through the pole, gravity points straight down, and "level" is set by the felt pull (gravity plus the small outward push from the spin).</p>
+</section>
+
+<section class="card" aria-labelledby="inH">
+  <h2 id="inH">Calculator</h2>
+  <div class="seg" id="presets" role="group" aria-label="Presets"></div>
+  <div class="grid" style="margin-top:8px">
+    <div class="fld"><label for="lat">Latitude (°, south is negative)</label><input id="lat" type="number" step="0.01" min="-89.9" max="89.9" value="43.51"><div class="met" id="latm"></div></div>
+    <div class="fld"><label for="gs">Groundspeed (knots)</label><input id="gs" type="number" step="10" min="0" max="2000" value="500"><div class="met" id="gsm"></div></div>
+    <div class="fld"><label for="hdg">True course (°, 090 = east)</label><input id="hdg" type="number" step="5" min="0" max="360" value="90"><div class="met" id="hdgm"></div></div>
+  </div>
+  <p class="note">Presets are the Idaho Falls → Anchorage → Aleutians → Sydney route stops (airport latitudes rounded to 0.01°) and the Wettzell ring laser. A course of 090° is due east at the starting point.</p>
+  <div class="cols" id="out" style="margin-top:8px"></div>
+</section>
+
+<section class="card" aria-labelledby="dialH">
+  <h2 id="dialH">Heading indicator left alone: drift over time</h2>
+  <p class="note">A free directional gyro with no latitude correction, set to the true course at time 0 and never reset, while the aircraft holds a straight path (a great circle on the globe, a straight line on the plane) at the calculator's latitude, speed and course. The orange line at the top marks what the instrument reads; the gray tick on the card is the aircraft's true course at that moment. Earth rate plus transport wander only; friction drift in a real instrument (which the FAA says is the main reason to reset) is left out.</p>
+  <div class="dials">
+    <div class="dial"><div class="cap">Globe</div><canvas id="d0" width="200" height="200" aria-label="Globe heading indicator"></canvas><div class="rd" id="r0"></div></div>
+    <div class="dial"><div class="cap">Flat (app)</div><canvas id="d1" width="200" height="200" aria-label="Flat heading indicator"></canvas><div class="rd" id="r1"></div></div>
+    <div class="dial"><div class="cap">Turning disc</div><canvas id="d2" width="200" height="200" aria-label="Turning disc heading indicator"></canvas><div class="rd" id="r2"></div></div>
+  </div>
+  <div class="tbar"><button class="btn" id="play" type="button">▶ Play</button><input id="tm" type="range" min="0" max="120" step="1" value="15" aria-label="Minutes since the gyro was set"><span id="tml" class="note" style="font-variant-numeric:tabular-nums"></span></div>
+  <p class="note">Drift is shown for the first hour or two only, while the latitude barely changes; the straight-line math uses the starting latitude.</p>
+</section>
+
+<details id="s1"><summary><div class="t"><span class="n">1</span><h2>Heading indicator (directional gyro) drift</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-nm">Not scorable</span></div></summary><div class="body">
+  <p>A directional gyro holds its spin axis fixed in space. If the ground turns under it, the reading wanders even with a perfect instrument. The FAA's <i>Pilot's Handbook</i> (FAA-H-8083-25, ch. 8, p. 8-20) says friction makes it "creep or drift," that because the Earth turns 15° an hour the indicator can show up to 15° of error per hour, and (p. 8-22) to check it against the magnetic compass about every 15 minutes.</p>
+  <div class="cols">
+    <div class="col"><h3>Globe</h3><p>Only the part of the Earth's turn about the local vertical shows on a level gyro:</p><div class="math">Earth-rate drift = 15.041 × sin(latitude) °/h
+Idaho Falls 43.51° N: 15.041 × 0.6884 = 10.35 °/h → 2.59° in 15 min
+Sydney 33.95° S: 15.041 × (−0.5585) = −8.40 °/h (opposite way)
+Equator: 0; poles: 15.04 °/h</div><p>Flying east or west adds <b>transport wander</b> (meridians close in toward the pole): v_east × tan(latitude) ÷ R. At 500 kt due east from Idaho Falls: 500 ÷ 3,440.06 × 0.9490 = 0.1379 rad/h = 7.90 °/h.</p></div>
+    <div class="col"><h3>Flat (app)</h3><p>The ground does not turn, so a perfect gyro shows <b>zero</b> Earth-rate drift anywhere. There is still a transport wander, because the direction to the pole point changes as you pass it: v_east ÷ r, with r the distance from the pole.</p><div class="math">r = (90 − 43.51) × 60.04 = 2,791 nmi
+500 ÷ 2,791 = 0.1791 rad/h = 10.26 °/h</div></div>
+    <div class="col"><h3>Turning disc (not scored)</h3><p>The whole turn is about the vertical everywhere, so drift = 15.04 °/h at every latitude, the <b>same direction</b> north and south of the equator. The globe predicts it shrinks to zero at the equator and reverses in the south.</p></div>
+  </div>
+  <p class="lbl">What's measured</p>
+  <p>Directional gyros with a "latitude nut" (set on the ground to cancel 15.04 × sin latitude) exist, and the formula is standard in navigation texts (Bowditch, <i>American Practical Navigator</i>, as cited by Wikipedia). But no published measurement was found of a heading indicator's drift at several latitudes with friction drift separated out.</p>
+  <div class="flag"><b>Not scorable:</b> the FAA's "up to 15° per hour" is a handbook statement, not a measurement, and it lumps all latitudes together. Friction drift in light-aircraft gyros is the reason pilots reset every 15 minutes, and it can be as large as the Earth-rate part, so pilot experience can't separate the models. The ring-laser measurements in Part 2 measure the same Earth-rate signal directly.</div>
+  <ul class="srcs"><li><a href="https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf" target="_blank" rel="noopener">FAA, Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25), ch. 8, Flight Instruments, pp. 8-20, 8-22</a></li><li><a href="https://en.wikipedia.org/wiki/Heading_indicator" target="_blank" rel="noopener">Wikipedia, "Heading indicator" (ω sin latitude, latitude nut, transport wander; cites Bowditch and FAA-H-8083-15B pp. 5-19 to 5-20)</a></li></ul>
+</div></details>
+
+<details id="s2"><summary><div class="t"><span class="n">2</span><h2>Ring-laser gyros and IRS alignment (finding north from the Earth's turn)</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-bad">Flat Miss</span><span class="chip c-ok">Globe Match</span></div></summary><div class="body">
+  <p>A ring-laser gyro sends two laser beams opposite ways around a closed loop. If the loop turns, the beams' frequencies split (the Sagnac effect), and the beat frequency is proportional to the turn rate about the loop's axis:</p>
+  <div class="math">Δf = 4A ÷ (λ P) × (n · Ω)
+A = loop area, P = perimeter, λ = 632.8 nm (helium-neon laser), n = loop's axis</div>
+  <p>Large lab rings lie flat on the floor (axis vertical), so they measure the vertical part of the Earth's turn.</p>
+  <div class="wrap"><table class="ft"><tr><th>Ring, place</th><th>Size</th><th>Measured</th><th>Globe: × sin(lat)</th><th>Flat (app)</th><th>Turning disc</th></tr>
+  <tr><td>G, Wettzell, 49.14441° N</td><td>4 × 4 m</td><td><b>348.6 Hz</b></td><td>460.94 × 0.75636 = <b>348.64 Hz</b> (+0.01%)</td><td>0 Hz</td><td>460.94 Hz (+32%)</td></tr>
+  <tr><td>C-II, Cashmere, Christchurch, 43.57694° S</td><td>1 × 1 m</td><td><b>79.4 Hz</b></td><td>115.24 × 0.68933 = <b>79.44 Hz</b> (+0.04%)</td><td>0 Hz</td><td>115.24 Hz (+45%)</td></tr>
+  <tr><td>UG1, Cashmere</td><td>21 × 17.5 m</td><td><b>1,513 Hz</b></td><td>2,199.95 × 0.68933 = <b>1,516.5 Hz</b> (+0.23%)</td><td>0 Hz</td><td>2,200 Hz (+45%)</td></tr>
+  <tr><td>UG2, Cashmere</td><td>21 × 39.7 m</td><td><b>2,177 Hz</b></td><td>3,165.47 × 0.68933 = <b>2,182.1 Hz</b> (+0.23%)</td><td>0 Hz</td><td>3,165 Hz (+45%)</td></tr></table></div>
+  <div class="math">Example, G: 4A ÷ (λP) = 4 × 16 ÷ (632.8×10⁻⁹ × 16) = 6.3211×10⁶ (no units)
+6.3211×10⁶ × 7.292115×10⁻⁵ rad/s = 460.94 Hz (full Earth rate)
+× sin 49.14441° (0.75636) = 348.64 Hz</div>
+  <p class="note">The 0.23% gap on UG1 and UG2 is [Likely] from their exact as-built shape and tilt (the published sizes are rounded); it is well inside the ±2% rule. The wavelength is the standard helium-neon line; the paper gives the laser frequency as 474 THz (632.5 nm), which moves every globe value by 0.05%.</p>
+  <h3>Aircraft inertial reference systems (IRS)</h3>
+  <p>Airliner IRS units use the same kind of gyros. Before flight they sit still and "gyrocompass": the accelerometers find the vertical, and the gyros find the Earth's turn. The horizontal part of the turn points to true north, and the split between vertical and horizontal gives latitude:</p>
+  <div class="math">Vertical part = 15.041 × sin(lat); horizontal part = 15.041 × cos(lat) °/h
+Latitude = arctan(vertical ÷ horizontal)
+Idaho Falls 43.51°: 10.36 and 10.91 °/h → arctan(0.9490) = 43.51°
+70°: 14.13 and 5.14 °/h · 78.25°: 14.73 and 3.06 · 82.5°: 14.91 and 1.96</div>
+  <p>The globe predicts the north-pointing signal weakens toward the poles (5.14 °/h at 70°, 1.96 at 82.5°), so alignment should take longer there and stop working at some high latitude.</p>
+  <div class="cols">
+    <div class="col"><h3>Globe</h3><p>Alignment works, finds latitude, and slows toward the poles. <b>Match.</b></p></div>
+    <div class="col"><h3>Flat (app)</h3><p>The ground doesn't turn: both parts are 0. A gyro-only alignment has no signal to find north or latitude anywhere. <b>Miss.</b> (Lab rings: 0 Hz, also a miss.)</p></div>
+    <div class="col"><h3>Turning disc (not scored)</h3><p>The turn is vertical everywhere, so there is no horizontal part except from the slight tilt of "level" caused by the spin. At 40° on the map that tilt is 0.17°, giving 15.041 × sin 0.1727° = 0.045 °/h, about 250 times weaker than the globe's 11.52 °/h there, and an implied latitude of 89.83°.</p><div class="math">r = (90 − 40) × 69.09 mi = 5,559 km
+Outward push = Ω² r = (7.292×10⁻⁵)² × 5.559×10⁶ = 0.0296 m/s²
+Tilt = arctan(0.0296 ÷ 9.807) = 0.173°</div></div>
+  </div>
+  <p class="lbl">What's documented</p>
+  <p>Honeywell's Laseref V: standard alignment "varies from 5 minutes at the Equator to 10 minutes at 70 degrees North or South Latitude," automatically extended for alignments up to 82.5°. Boeing 737NG (training slides based on the crew manual): 5 minutes at the equator to 17 minutes at 78°15′; during alignment the IRS senses only gravity and the Earth's turn, "can only calculate its own latitude," and compares it with the latitude the crew types in.</p>
+  <div class="flag">The 737NG numbers come from a training slide deck and forum quotes of the 747 and 737 crew manuals, not from Boeing directly (secondary). The Honeywell numbers are from Honeywell's product sheet as posted by the Alfred Wegener Institute. The alignment-time-vs-latitude law is not checked number by number here: 5 → 10 minutes at 70° does not follow a simple 1 ÷ cos(latitude) rule, so only "longer toward the poles, with a limit" is scored.</div>
+  <ul class="srcs">
+  <li><a href="https://arxiv.org/pdf/0707.1377" target="_blank" rel="noopener">Schreiber et al., "On the Potential of Large Ring Lasers," arXiv:0707.1377 (Tables 1 and 2: sizes, Sagnac frequencies; Wettzell 49.14441° N, Cashmere 43.57694° S)</a></li>
+  <li><a href="https://arxiv.org/pdf/physics/0406156" target="_blank" rel="noopener">Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G: 348.635 Hz; C-II 79.4 Hz; formula)</a></li>
+  <li><a href="https://www.tum.de/en/news-and-events/all-news/press-releases/details/tum-makes-first-daily-current-measurements-of-changes-in-the-earths-rotation" target="_blank" rel="noopener">Technical University of Munich, press release, Nov 8, 2023 (G ring: 4 m sides, beat signal 348.5 Hz)</a></li>
+  <li><a href="https://spaces.awi.de/download/attachments/318727449/Laseref-V_ProductInfo.pdf?api=v2" target="_blank" rel="noopener">Honeywell, Laseref V product information (hosted by the Alfred Wegener Institute)</a></li>
+  <li><a href="https://www.slideshare.net/slideshow/b737ng-irs/16543375" target="_blank" rel="noopener">"B737NG IRS" training slides (SlideShare; secondary)</a></li>
+  <li><a href="https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html" target="_blank" rel="noopener">PPRuNe Tech Log, "Latitude limitations for the use of IRS" (quotes 747 FCOM: high-latitude alignment above 70°12′, 17 min; Boeing ADIRU limit 78°14.75′; secondary)</a></li>
+  <li><a href="https://skybrary.aero/node/23530" target="_blank" rel="noopener">SKYbrary, "Inertial Reference System (IRS)" (aligns with true north by detecting the Earth's rotation; detects latitude)</a></li>
+  <li><a href="https://www.unoosa.org/pdf/icg/2012/template/WGS_84.pdf" target="_blank" rel="noopener">WGS 84 parameters (UN Office for Outer Space Affairs, ICG): ω = 7,292,115 × 10⁻¹¹ rad/s</a></li>
+  </ul>
+  <p class="note">Not tested: a flat model whose "space" (the frame gyros measure against) turns with the sky once a day. That would be an extra assumption that could be set to give any signal; it isn't defined in the sources found.</p>
+</div></details>
+
+<details id="s3"><summary><div class="t"><span class="n">3</span><h2>Schuler tuning: the 84.4-minute period</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-bad">Flat Miss</span><span class="chip c-ok">Globe Match</span></div></summary><div class="body">
+  <p>An inertial system keeps its idea of "level" by turning its platform (or its math) as it travels, at the transport rate v ÷ R, plus the Earth rate (MIT 16.07, Lecture 31: the platform must rotate at Earth rate plus the rate the vehicle moves over the Earth). Any small level error then swings back and forth with the Schuler period, like a pendulum as long as the Earth's radius:</p>
+  <div class="math">T = 2π √(R ÷ g) = 2π √(6,371,000 ÷ 9.80665)
+√(649,661) = 806.0 s → 2π × 806.0 = 5,064 s = 84.4 min</div>
+  <p>Because the period is set by R, aircraft inertial systems are built for a curved Earth of that radius. The question is what such a unit does on each model.</p>
+  <div class="cols">
+    <div class="col"><h3>Globe</h3><p>The vertical really turns at v ÷ R, so the platform stays level. Errors from alignment stay bounded and swing at 84.4 min. Example (illustrative): a 0.1 mrad (0.006°) level error gives a ground-speed swing of 0.0001 × 9.807 × 806.0 = <b>±0.79 m/s</b>.</p></div>
+    <div class="col"><h3>Flat (app)</h3><p>Level never changes, but the unit still turns its platform at v ÷ R. The tilt it builds up feeds gravity into the accelerometers. Solving the same loop (tilt θ′ = v_computed ÷ R, error e′ = −g θ):</p><div class="math">computed speed = v × cos(2π t ÷ 84.4 min)
+speed error swings up to 2v
+At 100 m/s: up to 200 m/s error
+Computed position never gets more than v × 806 s from the start: 80.6 km at 100 m/s</div><p>A flat plane would need a unit with no tilt correction (infinite period). The units flown are tuned to R.</p></div>
+    <div class="col"><h3>Turning disc (not scored)</h3><p>Same as the flat plane for the transport part (level does not turn as you travel), so the same large errors.</p></div>
+  </div>
+  <p class="lbl">What's measured</p>
+  <p>NOAA's WP-3D research aircraft (two Northrop/Delco Carousel-IV inertial units each, flying at about 100 m/s) were checked against GPS. Khelif, Burns &amp; Friehe (1999) report ground-speed errors "due to Schuler oscillation" of about <b>±1 m/s</b> on a typical flight. NCAR's processing of its research aircraft uses the same 84-minute Schuler form (2π ÷ 5,067 s) for the inertial-minus-GPS errors.</p>
+  <div class="tol">Rule: Match if the model's ground-speed error stays within 10 times the measured ±1 m/s (≤ 10 m/s). Globe: ±0.79 m/s for a 0.1 mrad level error, a few m/s for a few tenths of a milliradian → Match. Flat: up to 200 m/s → Miss.</div>
+  <div class="flag">The 84-minute period itself was not measured in these papers; they assume it. What is measured is that a unit tuned to R stays within about 1 m/s of GPS. The globe's error size depends on the alignment error, which is illustrative here, not measured.</div>
+  <ul class="srcs">
+  <li><a href="https://www2.mmm.ucar.edu/people/burns/files/jtech99_v16_khelif_p3paper.pdf" target="_blank" rel="noopener">Khelif, Burns &amp; Friehe 1999, "Improved Wind Measurements on Research Aircraft," J. Atmos. Oceanic Technol. 16, 860–875</a></li>
+  <li><a href="https://ncar.github.io/aircraft_ProcessingAlgorithms/3-the-state-of-the-aircraft" target="_blank" rel="noopener">NCAR/EOL, Processing Algorithms, ch. 3 "The State of the Aircraft" (Schuler period about 84 min; 2π ÷ 5,067 s)</a></li>
+  <li><a href="https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/2ebdf0f79724d62c7f183da7db44a0a2_MIT16_07F09_Lec31.pdf" target="_blank" rel="noopener">MIT OpenCourseWare 16.07 Dynamics (Fall 2009), Lecture 31, "Inertial Instruments and Inertial Navigation"</a></li>
+  <li><a href="https://skybrary.aero/node/23530" target="_blank" rel="noopener">SKYbrary, "Inertial Reference System (IRS)" ("the period of this loop is 84.4 minutes")</a></li>
+  <li><a href="https://shop.theiet.org/strapdn-inertial-navig-t-2ed" target="_blank" rel="noopener">Titterton &amp; Weston, Strapdown Inertial Navigation Technology, 2nd ed., IET (textbook background; no number on this page is taken from it)</a></li>
+  </ul>
+</div></details>
+
+<details id="s4"><summary><div class="t"><span class="n">4</span><h2>Attitude indicator and the "pilots would have to dip the nose" argument</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-nm">Not scorable</span></div></summary><div class="body">
+  <p><b>The argument:</b> if the Earth were a ball, a plane in level cruise would have to keep pushing its nose down to follow the curve, or it would fly off into space. Pilots don't do this, so the Earth must be flat.</p>
+  <p><b>The size of it:</b> following the curve at 500 kt means pitching down, relative to the stars, at the transport rate:</p>
+  <div class="math">500 kt ÷ 3,440.06 nmi = 0.14535 rad/h × 57.2958 = 8.33 °/h
+= 0.139 °/min = 0.0023 °/s</div>
+  <p>The FAA puts the semicircular canals' threshold for sensing rotation at about 2 °/s: 2 ÷ 0.0023 = about <b>865 times</b> more than this. A vacuum attitude indicator's pendulous vanes push the gyro back to level at about 8 °/min (FAA <i>Instrument Flying Handbook</i>, older edition), about 58 times faster than 0.139 °/min, so the instrument keeps showing the local level. Autopilots hold altitude from air pressure (the altimeter), not from a fixed pitch angle, so the small correction happens on its own.</p>
+  <div class="cols">
+    <div class="col"><h3>Globe</h3><p>Pitch relative to local level stays constant; the 8.33 °/h turn is far below what a pilot can feel and is followed by the instruments and altitude hold.</p></div>
+    <div class="col"><h3>Flat (app)</h3><p>No turn needed at all. The pilot also feels nothing and the instruments show level.</p></div>
+    <div class="col"><h3>Turning disc (not scored)</h3><p>Same as flat.</p></div>
+  </div>
+  <div class="flag"><b>Not scorable:</b> both models predict the same thing a pilot sees and feels (a level instrument, no felt pitch-down), so the observation can't tell them apart. The nose-down argument fails on the numbers, but that doesn't make it evidence for the globe either.</div>
+  <ul class="srcs">
+  <li><a href="https://www.faa.gov/pilots/training/airman_education/topics_of_interest/spatial_disorientation" target="_blank" rel="noopener">FAA Airman Education, "Spatial Disorientation" (semicircular canal threshold about 2 degrees per second)</a></li>
+  <li><a href="https://www.faatest.com/books/IFRH/4-4.htm" target="_blank" rel="noopener">FAA Instrument Flying Handbook, older edition, attitude indicator section (pendulous vanes; "precess back to the horizontal plane at a rate of approximately 8° per minute"; third-party mirror)</a></li>
+  </ul>
+</div></details>
+
+<details id="s5"><summary><div class="t"><span class="n">5</span><h2>Magnetic compass and dip</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-np">Scored in Test 12</span></div></summary><div class="body">
+  <p>A compass needle also tilts: down toward the ground in the north, up in the south (dip, or inclination). The FAA notes dip increases toward the magnetic north pole and causes the compass's northerly turning error. Measured at observatories (December 2023 monthly means):</p>
+  <div class="wrap"><table class="ft"><tr><th>Observatory</th><th>Measured dip</th><th>Globe (WMM2020)</th></tr>
+  <tr><td>Hartland, UK, 50.99° N</td><td>+66.01° (down)</td><td>+65.89°</td></tr>
+  <tr><td>Jim Carrigan, Prudhoe Bay, Alaska, 70.36° N</td><td>+80.78° (down)</td><td>+80.72°</td></tr>
+  <tr><td>King Edward Point, South Georgia, 54.28° S</td><td>−56.26° (up)</td><td>−56.34°</td></tr></table></div>
+  <p><b>Globe:</b> the World Magnetic Model is a field fitted to satellite and observatory data on a globe, so this is a consistency check rather than an independent prediction. <b>Flat (app):</b> the model has no magnetic field, so it gives no dip or direction (No prediction). These rows are already scored in <a href="evidence.html#t12">Evidence Test 12</a> and are not counted again here. The <a href="index.html">main map's</a> compass tool uses the World Magnetic Model for declination.</p>
+  <ul class="srcs"><li><a href="https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf" target="_blank" rel="noopener">FAA PHAK ch. 8, pp. 8-25 to 8-26 (dip; northerly turning error)</a></li><li><a href="https://www.ncei.noaa.gov/sites/default/files/2023-12/WMM_Annual_Report_2023.pdf" target="_blank" rel="noopener">NOAA NCEI / BGS, World Magnetic Model report, December 2023</a></li><li><a href="https://eap.bgs.ac.uk/data_service/data/bulletins/had/2023/had_dec23.pdf" target="_blank" rel="noopener">BGS Hartland bulletin, Dec 2023</a> · <a href="https://geomag2.bgs.ac.uk/data_service/data/bulletins/jco/2023/jco_dec23.pdf" target="_blank" rel="noopener">Jim Carrigan</a> · <a href="https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf" target="_blank" rel="noopener">King Edward Point</a></li></ul>
+</div></details>
+
+<details id="s6"><summary><div class="t"><span class="n">6</span><h2>GPS, inertial blending and ADS-B tracks</h2><span class="arr">›</span></div><div class="chips"><span class="chip c-np">Scored in Test 4</span></div></summary><div class="body">
+  <p>Airliners blend GPS with the IRS: GPS fixes the slow drift, the IRS fills in between fixes and through GPS outages. The NCAR and NOAA research-aircraft work in Part 3 is exactly this blend, and it only stays within about 1 m/s because the inertial part is tuned to R. ADS-B broadcasts the blended position, and flight trackers record it. The app already tests what those positions imply: <a href="evidence.html#t4">Evidence Test 4</a> scores Southern Hemisphere flight times and distances on both models, and the <a href="aviation-maps.html">Aviation charts</a> page draws the longest routes on four map projections. Those are not counted again here.</p>
+  <p class="note">GPS positions themselves are worked out with globe orbits and a globe-shaped reference (WGS 84), so they are not used as an independent test of shape.</p>
+</div></details>
+
+<section class="card" aria-labelledby="scH">
+  <h2 id="scH">Scored in Evidence Test 15</h2>
+  <div class="wrap"><table class="ft"><tr><th>Item</th><th>Flat (app)</th><th>Globe</th></tr>
+  <tr><td>G ring, Wettzell: 348.6 Hz</td><td><span class="chip c-bad">Miss</span> 0 Hz</td><td><span class="chip c-ok">Match</span> 348.64 Hz</td></tr>
+  <tr><td>C-II, Christchurch: 79.4 Hz</td><td><span class="chip c-bad">Miss</span> 0 Hz</td><td><span class="chip c-ok">Match</span> 79.44 Hz</td></tr>
+  <tr><td>UG1, Christchurch: 1,513 Hz</td><td><span class="chip c-bad">Miss</span> 0 Hz</td><td><span class="chip c-ok">Match</span> 1,516.5 Hz</td></tr>
+  <tr><td>UG2, Christchurch: 2,177 Hz</td><td><span class="chip c-bad">Miss</span> 0 Hz</td><td><span class="chip c-ok">Match</span> 2,182.1 Hz</td></tr>
+  <tr><td>IRS gyrocompass alignment, up to 78°–82.5°</td><td><span class="chip c-bad">Miss</span> no signal</td><td><span class="chip c-ok">Match</span></td></tr>
+  <tr><td>Inertial unit tuned to R vs GPS: ±1 m/s</td><td><span class="chip c-bad">Miss</span> up to 200 m/s</td><td><span class="chip c-ok">Match</span></td></tr>
+  <tr><td>Heading indicator drift by latitude</td><td colspan="2"><span class="chip c-nm">Not scorable</span> no measurement found</td></tr>
+  <tr><td>Attitude indicator / nose-down</td><td colspan="2"><span class="chip c-nm">Not scorable</span> both predict the same</td></tr></table></div>
+  <p class="note">Same tolerance for both models; any miss fails the test. <a href="evidence.html#t15">See Test 15 on the Evidence page →</a></p>
+</section>
+</main>
+
+<script>
+const W=7.292115e-5, DEG=180/Math.PI, EH=W*3600*DEG; // Earth rate, °/h
+const RNM=3440.06, RM=6371000, G0=9.80665, NMDEG=60.04; // globe radius nmi, m; flat map nmi per degree from the pole
+const PRE=[['Idaho Falls',43.51],['Anchorage',61.17],['Adak',51.88],['Sydney',-33.95],['Wettzell',49.14]];
+const $=id=>document.getElementById(id);
+const f=(x,dp=2)=>{const v=Object.is(x,-0)?0:x;const t=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});return (v<0&&+t!==0?'−':'')+t};
+const q=(x,dp=2)=>x<0?`(${f(x,dp)})`:f(x,dp); // negatives in parentheses inside formulas
+let LAT=43.51,GS=500,HDG=90;
+function model(){
+  const s=Math.sin(LAT/DEG),c=Math.cos(LAT/DEG),t=Math.tan(LAT/DEG);
+  const vE=GS*Math.sin(HDG/DEG); // kt east
+  const rnm=(90-LAT)*NMDEG;       // flat distance from the pole, nmi
+  const ve=EH*s, ho=EH*c;
+  const gTW=-(vE/RNM)*t*DEG, fTW=-(vE/rnm)*DEG; // transport wander °/h (reading minus true)
+  const gD=-ve+gTW, fD=fTW, dD=-EH+fTW;
+  const tr=GS/RNM*DEG; // transport rate °/h
+  const r_m=rnm*1852, cen=W*W*r_m, tilt=Math.atan(cen/G0)*DEG, dh=EH*Math.sin(tilt/DEG);
+  return {s,c,t,vE,rnm,ve,ho,gTW,fTW,gD,fD,dD,tr,cen,tilt,dh,r_m};
+}
+function render(){
+  const m=model();
+  $('latm').textContent=`${f(Math.abs(LAT),2)}° ${LAT>=0?'N':'S'} · flat map: ${Math.round(m.rnm).toLocaleString('en-US')} nmi from the pole`;
+  $('gsm').textContent=`${f(GS*1.852,0)} km/h · ${f(GS*1852/3600,1)} m/s`;
+  $('hdgm').textContent=`east part ${f(m.vE,1)} kt`;
+  const T=2*Math.PI*Math.sqrt(RM/G0);
+  const gl=`<div class="col"><h3>Globe</h3>
+  <p class="big">Gyro drift <b>${f(m.gD)} °/h</b> (${f(m.gD/4)}° per 15 min)</p>
+  <div class="math">Earth rate, vertical = 15.041 × sin ${q(LAT)}° = 15.041 × ${q(m.s,4)} = ${f(m.ve,3)} °/h
+Earth rate, horizontal = 15.041 × cos ${q(LAT)}° = 15.041 × ${f(m.c,4)} = ${f(m.ho,3)} °/h
+Transport wander = −v_east × tan(lat) ÷ R
+= −${q(m.vE,1)} × ${q(m.t,4)} ÷ 3,440.06 rad/h = ${f(m.gTW,3)} °/h
+Drift = −${q(m.ve,3)} + ${q(m.gTW,3)} = ${f(m.gD,3)} °/h</div>
+  <p class="big">Level turns at <b>${f(m.tr,2)} °/h</b> (${f(m.tr/3600,4)} °/s)</p>
+  <div class="math">Transport rate = ${f(GS,0)} ÷ 3,440.06 rad/h × 57.2958 = ${f(m.tr,3)} °/h</div>
+  <p class="big">Schuler period <b>${f(T/60,1)} min</b></p>
+  <div class="math">2π √(6,371,000 ÷ 9.80665) = 2π × ${f(Math.sqrt(RM/G0),1)} = ${f(T,0)} s</div>
+  <p class="big">IRS: north signal <b>${f(m.ho,2)} °/h</b>; latitude found = arctan(${q(m.ve,3)} ÷ ${f(m.ho,3)}) = <b>${f(Math.atan2(m.ve,m.ho)*DEG)}°</b></p></div>`;
+  const fl=`<div class="col"><h3>Flat (app)</h3>
+  <p class="big">Gyro drift <b>${f(m.fD)} °/h</b> (${f(m.fD/4)}° per 15 min)</p>
+  <div class="math">Earth rate, vertical = 0 °/h; horizontal = 0 °/h (ground doesn't turn)
+r = (90 − ${q(LAT)}) × 60.04 = ${f(m.rnm,0)} nmi
+Transport wander = −v_east ÷ r = −${q(m.vE,1)} ÷ ${f(m.rnm,0)} rad/h = ${f(m.fTW,3)} °/h</div>
+  <p class="big">Level turns at <b>0 °/h</b></p>
+  <div class="math">Level is the same direction everywhere on a plane</div>
+  <p class="big">Schuler period <b>none</b> (R → ∞)</p>
+  <div class="math">A unit tuned to R = 6,371 km would build up tilt: speed error up to 2 × ${f(GS*1852/3600,0)} = ${f(2*GS*1852/3600,0)} m/s</div>
+  <p class="big">IRS: north signal <b>0 °/h</b>; latitude <b>can't be found</b></p></div>`;
+  const dc=`<div class="col"><h3>Turning disc (not scored)</h3>
+  <p class="big">Gyro drift <b>${f(m.dD)} °/h</b> (${f(m.dD/4)}° per 15 min)</p>
+  <div class="math">Earth rate, vertical ≈ 15.041 °/h everywhere
+Outward push = Ω² r = (7.292×10⁻⁵)² × ${f(m.r_m/1000,0)} km = ${f(m.cen,4)} m/s²
+Level tilts ${f(m.tilt,3)}° → horizontal = 15.041 × sin ${f(m.tilt,3)}° = ${f(m.dh,4)} °/h
+Drift = −15.041 + ${q(m.fTW,3)} = ${f(m.dD,3)} °/h</div>
+  <p class="big">Level turns at <b>0 °/h</b> as you travel</p>
+  <p class="big">IRS: north signal <b>${f(m.dh,3)} °/h</b>; latitude found ≈ <b>${f(90-m.tilt)}°</b></p></div>`;
+  $('out').innerHTML=gl+fl+dc;
+  drawDials();
+}
+function dial(cv,read,truth){
+  const ctx=cv.getContext('2d'),dpr=window.devicePixelRatio||1,S=cv.clientWidth||160;
+  if(cv.width!==Math.round(S*dpr)){cv.width=Math.round(S*dpr);cv.height=Math.round(S*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,S,S);
+  const c=S/2,r=S/2-4;
+  ctx.fillStyle='#1d2430';ctx.beginPath();ctx.arc(c,c,r,0,7);ctx.fill();
+  // card rotates so the reading sits under the lubber line at the top
+  ctx.save();ctx.translate(c,c);ctx.rotate(-read/DEG);
+  ctx.strokeStyle='#fff';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let a=0;a<360;a+=5){const big=a%30===0;ctx.lineWidth=big?2:1;ctx.beginPath();const ang=a/DEG;
+    ctx.moveTo(Math.sin(ang)*(r-2),-Math.cos(ang)*(r-2));ctx.lineTo(Math.sin(ang)*(r-(big?12:7)),-Math.cos(ang)*(r-(big?12:7)));ctx.stroke();
+    if(big){const lab={0:'N',90:'E',180:'S',270:'W'}[a]||String(a/10);ctx.font=`600 ${Math.max(9,S*0.075)}px system-ui`;ctx.save();ctx.rotate(ang);ctx.fillText(lab,0,-(r-22));ctx.restore()}}
+  // true course tick (gray)
+  const ta=truth/DEG;ctx.strokeStyle='#a3afc0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(Math.sin(ta)*(r-1),-Math.cos(ta)*(r-1));ctx.lineTo(Math.sin(ta)*(r-14),-Math.cos(ta)*(r-14));ctx.stroke();
+  ctx.restore();
+  // lubber line + aircraft
+  ctx.strokeStyle='#f2a516';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(c,4);ctx.lineTo(c,20);ctx.stroke();
+  ctx.fillStyle='#f2a516';ctx.beginPath();ctx.moveTo(c,c-16);ctx.lineTo(c+4,c+10);ctx.lineTo(c,c+6);ctx.lineTo(c-4,c+10);ctx.closePath();ctx.fill();
+  ctx.fillRect(c-14,c-2,28,3);
+}
+const wrap=x=>((x%360)+360)%360;
+function drawDials(){
+  const m=model(),tmin=+$('tm').value,h=tmin/60;
+  // truth: true course changes by −(transport wander) on a straight path; reading stays at the start value plus Earth-rate drift
+  const set=[[m.gD,m.gTW,'d0','r0'],[m.fD,m.fTW,'d1','r1'],[m.dD,m.fTW,'d2','r2']];
+  for(const [drift,tw,id,rid] of set){
+    const truth=wrap(HDG-tw*h), read=wrap(truth+drift*h);
+    dial($(id),read,truth);
+    const err=drift*h;
+    $(rid).innerHTML=`reads ${f(read,1)}° · true ${f(truth,1)}°<br>off by ${err>0?'+':''}${f(err,1)}°`;
+  }
+  $('tml').textContent=`${tmin} min after setting`;
+}
+let timer=null;
+$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ Play';return}
+  $('play').textContent='❚❚ Pause';if(+$('tm').value>=120)$('tm').value=0;
+  timer=setInterval(()=>{const v=+$('tm').value+1;$('tm').value=v>120?0:v;drawDials()},80)});
+$('tm').addEventListener('input',drawDials);
+function setP(lat){LAT=lat;$('lat').value=lat;mark();render()}
+function mark(){document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lat===LAT)))}
+$('presets').innerHTML=PRE.map(([n,l])=>`<button type="button" data-lat="${l}" aria-pressed="false">${n}</button>`).join('');
+document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>setP(+b.dataset.lat)));
+const rd=()=>{const a=parseFloat($('lat').value),b=parseFloat($('gs').value),c=parseFloat($('hdg').value);
+  if(isFinite(a))LAT=Math.max(-89.9,Math.min(89.9,a));if(isFinite(b))GS=Math.max(0,Math.min(2000,b));if(isFinite(c))HDG=wrap(c);mark();render()};
+['lat','gs','hdg'].forEach(id=>$(id).addEventListener('input',rd));
+window.addEventListener('resize',drawDials);
+mark();render();
+if(location.hash){const d=document.querySelector(location.hash);if(d&&d.tagName==='DETAILS')d.open=true}
+</script>
+</body>
+</html>

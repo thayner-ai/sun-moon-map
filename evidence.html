@@ -70,9 +70,9 @@ table.ft th{color:var(--mute);font-weight:600}
 </head>
 <body>
 <main>
-<a class="back" href="index.html">← Back to the map</a> <a class="back" href="corrected-map.html">Globe-corrected flat map →</a> <a class="back" href="fit-3d.html">3D map from measurements →</a> <a class="back" href="shapes.html">Any-shape map →</a> <a class="back" href="line-of-sight.html">Line of sight →</a>
+<a class="back" href="index.html">← Back to the map</a> <a class="back" href="corrected-map.html">Globe-corrected flat map →</a> <a class="back" href="fit-3d.html">3D map from measurements →</a> <a class="back" href="shapes.html">Any-shape map →</a> <a class="back" href="line-of-sight.html">Line of sight →</a> <a class="back" href="flight-instruments.html">Flight instruments →</a>
 <h1>Evidence: Flat model vs Globe, scored against observations</h1>
-<p class="sub">Thirteen scored checks anyone can look up, plus one upcoming: the Aug 2, 2027 total solar eclipse. Each one shows what the app's Flat-Earth model predicts, what the Globe model predicts, and what was actually measured, with numbers and sources. Both models are scored the same way against the same data.</p>
+<p class="sub">Fourteen scored checks anyone can look up, plus one upcoming: the Aug 2, 2027 total solar eclipse. Each one shows what the app's Flat-Earth model predicts, what the Globe model predicts, and what was actually measured, with numbers and sources. Both models are scored the same way against the same data.</p>
 
 <section class="card" aria-labelledby="tallyH">
   <h2 id="tallyH">Tally</h2>
@@ -276,6 +276,21 @@ const S={
   gasw:['Wikipedia, "Pic Gaspard" (3,883 m)','https://en.wikipedia.org/wiki/Pic_Gaspard'],
   abc57:['ABC57 News, "Skyline Skepticism: The Lake Michigan Mirage," Apr 29, 2016','https://www.abc57.com/news/skyline-skepticism-the-lake-michigan-mirage'],
   nova:['PBS NOVA, "The Perfectly Scientific Explanation for Why Chicago Appeared Upside Down in Michigan," May 8, 2015','https://www.pbs.org/wgbh/nova/article/the-perfectly-scientific-explanation-for-why-chicago-appeared-upside-down-in-michigan'],
+  rlpot:['Schreiber et al., "On the Potential of Large Ring Lasers," arXiv:0707.1377 (Tables 1–2; Wettzell 49.14441° N, Cashmere 43.57694° S)','https://arxiv.org/pdf/0707.1377'],
+  rlpm:['Schreiber et al., "Direct measurement of diurnal polar motion by ring laser gyroscopes," arXiv:physics/0406156 (G 348.635 Hz, C-II 79.4 Hz)','https://arxiv.org/pdf/physics/0406156'],
+  tumg:['Technical University of Munich, press release, Nov 8, 2023 (G ring, 4 m sides, beat signal 348.5 Hz)','https://www.tum.de/en/news-and-events/all-news/press-releases/details/tum-makes-first-daily-current-measurements-of-changes-in-the-earths-rotation'],
+  wgs84:['WGS 84 parameters, UN Office for Outer Space Affairs (ICG): ω = 7,292,115 × 10⁻¹¹ rad/s','https://www.unoosa.org/pdf/icg/2012/template/WGS_84.pdf'],
+  lrv:['Honeywell, Laseref V product information (hosted by the Alfred Wegener Institute)','https://spaces.awi.de/download/attachments/318727449/Laseref-V_ProductInfo.pdf?api=v2'],
+  b737irs:['"B737NG IRS" training slides, SlideShare (secondary)','https://www.slideshare.net/slideshow/b737ng-irs/16543375'],
+  pprirs:['PPRuNe Tech Log, "Latitude limitations for the use of IRS" (747 FCOM and Boeing ADIRU quotes; secondary)','https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html'],
+  skyirs:['SKYbrary, "Inertial Reference System (IRS)"','https://skybrary.aero/node/23530'],
+  khel:['Khelif, Burns & Friehe 1999, "Improved Wind Measurements on Research Aircraft," J. Atmos. Oceanic Technol. 16, 860–875','https://www2.mmm.ucar.edu/people/burns/files/jtech99_v16_khelif_p3paper.pdf'],
+  ncarsch:['NCAR/EOL Processing Algorithms, ch. 3 "The State of the Aircraft" (Schuler period)','https://ncar.github.io/aircraft_ProcessingAlgorithms/3-the-state-of-the-aircraft'],
+  mit1607:['MIT OpenCourseWare 16.07 Dynamics (Fall 2009), Lecture 31, "Inertial Instruments and Inertial Navigation"','https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/2ebdf0f79724d62c7f183da7db44a0a2_MIT16_07F09_Lec31.pdf'],
+  phak8:['FAA, Pilot\'s Handbook of Aeronautical Knowledge (FAA-H-8083-25), ch. 8, Flight Instruments','https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf'],
+  hdgw:['Wikipedia, "Heading indicator" (ω sin latitude; latitude nut; cites Bowditch and FAA-H-8083-15B)','https://en.wikipedia.org/wiki/Heading_indicator'],
+  faasd:['FAA Airman Education, "Spatial Disorientation" (canal threshold about 2°/s)','https://www.faa.gov/pilots/training/airman_education/topics_of_interest/spatial_disorientation'],
+  ifhai:['FAA Instrument Flying Handbook, older edition, attitude indicator (erects at about 8° per minute; third-party mirror)','https://www.faatest.com/books/IFRH/4-4.htm'],
 };
 const fc=(a,b)=>['FlightConnections, '+a+' → '+b+' route page','https://www.flightconnections.com/flights-from-'+a.toLowerCase()+'-to-'+b.toLowerCase()];
 
@@ -507,6 +522,35 @@ const TESTS=[
   mv:'',ns:true,nm:'Not scorable: a picture of the sheet was obtained, but the sheet\'s height and how much of it showed were not documented.',src:['bedw']},
  ],
  extra:'What it shows: where a hidden amount was measured (Wallace 1870, Stoney Creek), the globe with standard refraction lands within 10% and the flat plane misses; a flat plane matches only if light bends upward by about 0.85 to 0.92 of the Earth\'s curvature, every time. Where only a sighting is documented, both models match the mountain views, the globe needing k at the top of the standard band. Rowbotham\'s 8-inch view is the reverse: the flat plane matches and the globe needs k ≈ 0.61, possible right above water but not measured. Refraction was not measured in any of these, so none is a clean test of k itself.'},
+{n:15,title:'Flight instruments: gyros sense the Earth turning',
+ obs:'Ring-laser gyros (the sensor in airliner inertial systems) beat at a frequency set by how fast they turn. Large rings fixed to the ground were measured at Wettzell, Germany and Christchurch, New Zealand. Aircraft inertial reference systems find true north and their own latitude from the Earth\'s turn before flight, and inertial units checked against GPS in flight show how well their built-in tilt correction fits. Worked out step by step on the <a href="flight-instruments.html">Flight instruments</a> page.',
+ tol:'Ring lasers: Match if the predicted beat frequency is within ±2% of the measured one. Alignment: Match if a gyro-only alignment can find north and latitude at the documented latitudes, taking longer toward the poles. In-flight check: Match if the predicted ground-speed error of a unit tuned to R = 6,371 km stays within 10× the measured ±1 m/s. Same rule for both models.',
+ note:'Beat frequency Δf = 4A ÷ (λP) × (n · Ω), λ = 632.8 nm (helium-neon), Ω = 7.292115 × 10⁻⁵ rad/s (WGS 84) = 15.041°/h. The rings lie level, so on the globe n · Ω = Ω sin(latitude). The flat model is the app\'s stationary plane: the ground does not turn, so n · Ω = 0. A flat disc that turns once a day about the pole is not the app\'s model and is not scored; it would give the full Ω at every latitude (Wettzell 460.94 Hz, +32%; Christchurch rings +45%).',
+ items:[
+{h:'G ring, Wettzell, Germany (49.14441° N), 4 × 4 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
+  g:'ok',gv:'<b>348.64 Hz</b>',gm:'4A ÷ (λP) = 64 ÷ (632.8×10⁻⁹ × 16) = 6.3211×10⁶\n× Ω = 460.94 Hz; × sin 49.14441° (0.75636) = 348.64 Hz\n|348.64 − 348.6| = 0.04 Hz (0.01%) ≤ 7.0 Hz (2%)',
+  mv:'<b>348.6 Hz</b> (348.635 Hz in 2004; "348.5 Hz" in the 2023 release)',st:SRC_OBS,src:['rlpot','rlpm','tumg','wgs84']},
+{h:'C-II ring, Cashmere cavern, Christchurch, NZ (43.57694° S), 1 × 1 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
+  g:'ok',gv:'<b>79.44 Hz</b>',gm:'4A ÷ (λP) = 4 ÷ (632.8×10⁻⁹ × 4) = 1.5803×10⁶\n× Ω = 115.24 Hz; × |sin 43.57694°| (0.68933) = 79.44 Hz\n|79.44 − 79.4| = 0.04 Hz (0.05%) ≤ 1.6 Hz',
+  mv:'<b>79.4 Hz</b>',st:SRC_OBS,src:['rlpot','rlpm']},
+{h:'UG1 ring, Cashmere cavern (43.57694° S), 21 × 17.5 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
+  g:'ok',gv:'<b>1,516.5 Hz</b>',gm:'4A ÷ (λP) = 1,470 ÷ (632.8×10⁻⁹ × 77) = 3.0169×10⁷\n× Ω = 2,199.95 Hz; × 0.68933 = 1,516.5 Hz\n|1,516.5 − 1,513| = 3.5 Hz (0.23%) ≤ 30 Hz',
+  mv:'<b>1,513 Hz</b> (1.513 kHz). The 0.23% gap is [Likely] from the as-built shape; published sizes are rounded.',st:SRC_OBS,src:['rlpot']},
+{h:'UG2 ring, Cashmere cavern (43.57694° S), 21 × 39.7 m',f:'bad',fv:'<b>0 Hz</b>',fm:'Ground does not turn: n · Ω = 0 → Δf = 0\nMiss by 100%',
+  g:'ok',gv:'<b>2,182.1 Hz</b>',gm:'4A ÷ (λP) = 3,334.8 ÷ (632.8×10⁻⁹ × 121.4) = 4.3410×10⁷\n× Ω = 3,165.47 Hz; × 0.68933 = 2,182.1 Hz\n|2,182.1 − 2,177| = 5.1 Hz (0.23%) ≤ 44 Hz',
+  mv:'<b>2,177 Hz</b> (2.177 kHz)',st:SRC_OBS,src:['rlpot']},
+{h:'Airliner IRS alignment: finds true north and its own latitude from the gyros',f:'bad',fv:'<b>No signal</b>: cannot find north or latitude anywhere',fm:'Vertical and horizontal Earth rate both 0\nNothing to point the gyros at north',
+  g:'ok',gv:'<b>Works</b>, slower toward the poles',gm:'North signal = 15.041 × cos(lat) °/h\n0°: 15.04 · 70°: 5.14 · 78.25°: 3.06 · 82.5°: 1.96\nLatitude = arctan(15.041 sin φ ÷ 15.041 cos φ) = φ',
+  mv:'Honeywell Laseref V: alignment "varies from 5 minutes at the Equator to 10 minutes at 70 degrees," extended automatically up to <b>82.5°</b>. Boeing 737NG (training slides): 5 min at the equator to 17 min at <b>78°15′</b>; the IRS senses only gravity and the Earth\'s turn, calculates its own latitude and checks it against the latitude the crew enters. The Boeing figures are secondary (slides and forum quotes of crew manuals). Only "works, slower toward the poles" is scored; the exact time-vs-latitude law is not checked.',st:SRC_OBS,src:['lrv','b737irs','pprirs','skyirs']},
+ {h:'NOAA WP-3D inertial units (Carousel-IV, tuned to R) vs GPS in flight, about 100 m/s',f:'bad',fv:'Speed error up to <b>200 m/s</b>',fm:'Level never turns, but the unit turns its platform at v ÷ R\nTilt θ′ = v_computed ÷ R, error e′ = −g θ\n→ computed speed = v cos(2πt ÷ 84.4 min): error up to 2v = 200 m/s',
+  g:'ok',gv:'About <b>±0.8 m/s</b> for a 0.1 mrad level error (illustrative)',gm:'Schuler period 2π√(6,371,000 ÷ 9.80665) = 5,064 s = 84.4 min\nSwing = tilt × g × 806.0 s = 0.0001 × 9.807 × 806.0 = 0.79 m/s ≤ 10 m/s',
+  mv:'Ground-speed errors "due to Schuler oscillation" of about <b>±1 m/s</b> on a typical flight (Khelif, Burns &amp; Friehe 1999). The 84-minute period is assumed in their processing (and by NCAR), not measured; the globe\'s error size depends on the alignment error, set here for illustration.',st:SRC_OBS,src:['khel','ncarsch','mit1607']},
+ {h:'Heading indicator (directional gyro) drift by latitude',f:null,fv:'<b>0 °/h</b> from Earth rate (ground doesn\'t turn)',fm:'',g:null,gv:'15.041 × sin(lat): Idaho Falls 43.51° N 10.35 °/h; Sydney 33.95° S −8.40 °/h (opposite way)',gm:'',
+  mv:'',ns:true,nm:'Not scorable: the FAA says a heading indicator can show up to 15° per hour of error from the Earth\'s turn and should be checked against the compass about every 15 minutes, but that is a handbook statement, and friction drift is as large. No measurement of drift at several latitudes with friction separated out was found.',src:['phak8','hdgw']},
+ {h:'Attitude indicator: "pilots would have to dip the nose" (500 kt cruise)',f:null,fv:'No pitch change needed',fm:'',g:null,gv:'8.33 °/h = 0.0023 °/s, about 865× below the 2 °/s a pilot can feel; the attitude indicator erects at about 8 °/min, 58× faster',gm:'500 ÷ 3,440.06 = 0.14535 rad/h = 8.33 °/h',
+  mv:'',ns:true,nm:'Not scorable: both models predict what a pilot sees and feels (a level instrument and no felt pitch-down), so it can\'t separate them.',src:['faasd','ifhai']},
+ ],
+ extra:'What it shows: the ring lasers measure a turn rate that matches the Earth rate times the sine of latitude at both sites, 49° N and 43.6° S, within 0.25%. The app\'s flat model, with ground that does not turn, predicts no signal at all, and a once-a-day turning disc would give the same full rate everywhere (32% to 45% too high). Aircraft inertial systems rely on the same signal to find north and latitude, and on the globe\'s radius to stay level in flight. Magnetic dip is scored in Test 12 and flight times in Test 4, so they are not counted again. Not tested: a flat model whose inertial "space" turns with the sky; it is not defined in the sources found.'},
 ];
 
 // ---- render
