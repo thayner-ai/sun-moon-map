@@ -96,3 +96,21 @@ Accessed 2026-12-12. Score after Aug 2, 2027 against timed observer reports (±1
 | King Edward Point (54°16′55″S 36°29′35″W) | −6° 54.0′ | −56° 15.8′ | https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf |
 Globe values: WMM2020 (npm geomagnetism) at Dec 15, 2023. Accessed 2026-12-12.
 
+
+## Test 14 — Long-distance sightlines (accessed 2026-12-24)
+| Number | Value | Source | Type |
+|---|---|---|---|
+| Wallace 1870: markers 13 ft 4 in above water, 6 mi bridge to bridge, middle at 3 mi | — | https://people.wku.edu/charles.smith/wallace/zCarpenter1870Field1.pdf (Carpenter, referee for Hampden, The Field, Mar 1870; note says middle disc left 9 ft 4 in) | Observation report |
+| Wallace 1870: curvature at the middle signal | "about 5 1/2 ft." | https://people.wku.edu/charles.smith/wallace/S162-163.htm (Wallace, The Field, Apr 2 and 16, 1870) | Observation report |
+| Middle disc "considerably higher" than signal A; attributed to magnification | — | https://people.wku.edu/charles.smith/wallace/zParallax1873ZeteticAstronomyExcerpt.pdf | Observation report (flat side) |
+| Rowbotham Experiment 1: eye ~8 in, flag top 5 ft, 6 statute miles, "distinctly visible throughout" | — | https://sacred-texts.com/earth/za/za06.htm (Wikipedia gives 3 ft flag and 1838) | Observation report |
+| Oldham 1901: middle pole ~6 ft higher; Blount 1904: camera 2 ft, sheet 6 mi | — | https://en.wikipedia.org/wiki/Bedford_Level_experiment | Secondary |
+| Stoney Creek: ~423 ft of CN Tower hidden; eye 8 ft (assumed); 31–32 mi; tower 1,815 ft | — | https://www.metabunk.org/threads/views-of-toronto-from-hamilton-and-fort-niagara-illustrate-earths-curvature.8149/ (posts #29–#32, Sep 2019) | Forum photo analysis |
+| Notre-Dame de la Garde 162 m; Canigou 2,784 m; 252.414 km; k = 0.16; dates ~Feb 10, Oct 30 | — | https://www.imcce.fr/newsletter/medias/2021/02/docs/Notre_dame_de_la_garde_new.pdf (P. Rocher, IMCCE) | Analysis |
+| Canigou seen from Marseille at sunset; von Zach 1808 | — | https://en.wikipedia.org/wiki/Canig%C3%B3 | Secondary |
+| Finestrelles 2,826 m; Jul 16, 2016 dawn; Marc Bret; 443 km to Pic Gaspard | — | https://en.wikipedia.org/wiki/Pic_de_Finestrelles, https://beyondrange.wordpress.com/2016/08/03/pic-de-finestrelles-pic-gaspard-ecrins-443-km (blog gives 2,820 m) | Photo record |
+| Pic Gaspard 3,883 m; 493.07 km record Dec 15, 2024 | — | https://en.wikipedia.org/wiki/Pic_Gaspard | Secondary |
+| Chicago: "a dozen or so" tallest buildings on a normal day; ~53 mi; Tower Hill 250 ft | — | https://www.abc57.com/news/skyline-skepticism-the-lake-michigan-mirage | News |
+| Chicago superior mirage (Young, Fraser) | — | https://www.pbs.org/wgbh/nova/article/the-perfectly-scientific-explanation-for-why-chicago-appeared-upside-down-in-michigan | News |
+| k = 0.13 (Gauss); −4 to +16 at 1.8 m over grass, sunny days | — | https://ddfe.curtin.edu.au/models/ERTM2160/pdf/Hirt2010_JGR_D21102_refraction_av.pdf (Hirt et al. 2010, JGR 115, D21102) | Peer reviewed |
+Model numbers: R = 3,958.8 mi; globe hidden = (d − √(2R′h))² ÷ (2R′), R′ = R ÷ (1 − k); flat hides nothing for k ≥ 0. Computed in line-of-sight.html (same formulas).

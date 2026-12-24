@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Line of Sight: Globe vs Flat</title>
+<style>
+/* Line of sight: how much of a distant target the horizon should hide, globe vs flat, with refraction as a ray of curvature k/R */
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 0 8px;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+.fld label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:3px}
+.fld .row{display:flex;gap:6px;align-items:center}
+.fld input,.fld select{font:16px system-ui,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.fld input[type=number]{width:100%;flex:1 1 auto}
+.fld select{flex:0 0 auto}
+.fld .met{font-size:12px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.seg button{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 10px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-np{background:rgba(163,175,192,.12);color:var(--np);border-color:rgba(163,175,192,.35)}
+.cols{display:grid;grid-template-columns:1fr;gap:10px}
+.col{background:var(--card2);border-radius:10px;padding:10px}
+.col h3{margin:0 0 4px;font-size:15px}
+.big{font-size:15px;margin:4px 0}
+.big b{font-size:17px}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.note{font-size:13px;color:var(--mute)}
+.figs{display:grid;grid-template-columns:1fr;gap:10px}
+.fig{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px}
+.fig canvas{display:block;width:100%;height:250px}
+.fig .cap{font-size:13px;font-weight:600;margin:0 2px 4px}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+.key i.sw{height:10px;border:0;width:12px}
+.srcs{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
+.srcs li{margin:4px 0;word-break:break-word}
+@media(min-width:700px){
+  .grid{grid-template-columns:1fr 1fr 1fr}
+  .cols,.figs{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a> <a class="back" href="evidence.html#t14">Evidence: long-distance sightlines →</a>
+<h1>Line of sight: how much should the horizon hide?</h1>
+<p class="sub">Enter your eye height, a landmark's height and the distance. The globe column shows how much of the landmark should sit below the horizon, with light bending (refraction) included. The flat column shows the same thing for a flat plane. Everything updates as you type.</p>
+
+<section class="card" aria-labelledby="inH">
+  <h2 id="inH">Inputs</h2>
+  <div class="fld" style="margin-bottom:10px"><label for="cs">Load a documented case (optional)</label>
+    <div class="row"><select id="cs" style="flex:1 1 auto;width:100%"><option value="">Your own numbers</option></select></div></div>
+  <div class="grid">
+    <div class="fld"><label for="h">Eye height above the water or ground</label><div class="row"><input id="h" type="number" inputmode="decimal" min="0" step="any" value="8"><span>ft</span></div><div class="met" id="hM"></div></div>
+    <div class="fld"><label for="t">Landmark height (base at the same level)</label><div class="row"><input id="t" type="number" inputmode="decimal" min="0" step="any" value="1815"><span>ft</span></div><div class="met" id="tM"></div></div>
+    <div class="fld"><label for="d">Distance to the landmark</label><div class="row"><input id="d" type="number" inputmode="decimal" min="0" step="any" value="31"><select id="du" aria-label="Distance unit"><option value="mi">mi</option><option value="ft">ft</option></select></div><div class="met" id="dM"></div></div>
+  </div>
+  <div class="fld" style="margin-top:10px"><label>Refraction coefficient k (how much light bends down, as a fraction of the Earth's curvature)</label>
+    <div class="seg" id="kseg">
+      <button type="button" data-k="0">None (k = 0)</button>
+      <button type="button" data-k="0.13">Standard (k = 0.13)</button>
+      <button type="button" data-k="0.5">Strong inversion (k = 0.5)</button>
+      <button type="button" data-k="custom">Custom</button>
+    </div>
+    <div class="row" style="margin-top:6px"><input id="k" type="number" inputmode="decimal" step="any" value="0.13" aria-label="Custom k" style="max-width:140px"><span class="note" id="kNote"></span></div>
+  </div>
+  <p class="note">k = 0.13 is the long-standing surveying value (Gauss); 0.13 to 0.17 is the usual range in surveying and in published long-sightline checks (for example 0.16 for Marseille → Canigou). Near the ground k changes a lot: measured from about −4 to +16 at 1.8 m (6 ft) over grass on sunny days (Hirt et al. 2010). Warm air over cold water (an inversion) pushes k up; k = 1 bends light exactly as much as the Earth curves, so the surface would look flat. Negative k means light bends up, as over hot ground.</p>
+</section>
+
+<section class="card" aria-labelledby="outH">
+  <h2 id="outH">Results</h2>
+  <div class="cols">
+    <div class="col"><h3>Globe (radius 3,958.8 mi, the mean radius)</h3><div id="gOut"></div></div>
+    <div class="col"><h3>Flat plane</h3><div id="fOut"></div></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="figH">
+  <h2 id="figH">Side view</h2>
+  <div class="figs">
+    <div class="fig"><div class="cap">Globe</div><canvas id="cg" aria-label="Side view on a globe: observer, line of sight grazing the horizon, landmark with its hidden part shaded"></canvas></div>
+    <div class="fig"><div class="cap">Flat plane</div><canvas id="cf" aria-label="Side view on a flat plane: observer, line of sight, landmark"></canvas></div>
+  </div>
+  <div class="key"><span><i style="border-color:#2f6fd6"></i>line of sight (bent by k)</span><span><i style="border-color:#9aa5b4;border-top-style:dashed"></i>straight line (k = 0)</span><span><i class="sw" style="background:#c23b33;opacity:.55"></i>hidden part</span><span><i class="sw" style="background:#1d7f53"></i>visible part</span></div>
+  <p class="note" id="exag"></p>
+</section>
+
+<section class="card" aria-labelledby="howH">
+  <h2 id="howH">How it's worked out</h2>
+  <p class="note">The light ray is treated as a circular arc that bends down with curvature k ÷ R, the same light law used on the <a href="shapes.html">Any-shape map</a>. What matters is how much the surface curves relative to the ray: (1 − k) ÷ R on the globe and −k ÷ R on a flat plane. On the globe that is the same as a straight ray over a larger globe of radius R′ = R ÷ (1 − k). On a flat plane, light that bends down (k &gt; 0) never meets the surface, so nothing is hidden; light that bends up (k &lt; 0) acts like a globe of radius R ÷ |k|.</p>
+  <div class="math">Horizon, no bending: d₀ = √(2 R h)
+Effective radius: R′ = R ÷ (1 − k)
+Horizon, bent: d₀′ = √(2 R′ h)
+Hidden height: h_hidden = (d − d₀′)² ÷ (2 R′) if d &gt; d₀′, else 0
+Visible fraction: (T − h_hidden) ÷ T, never below 0
+(h = eye height and T = landmark height in ft; d = distance in mi; h is changed to miles, h ÷ 5,280, before the square root)</div>
+  <p class="note">The surface is treated as smooth water or level ground at the landmark's base. Hills, waves and haze in between are not included. The arc and parabola forms used here differ by far less than an inch at these sizes. Feet and miles: 5,280 ft per mi; metric: 0.3048 m per ft, 1.609344 km per mi.</p>
+  <ul class="srcs">
+    <li><a href="https://ddfe.curtin.edu.au/models/ERTM2160/pdf/Hirt2010_JGR_D21102_refraction_av.pdf" target="_blank" rel="noopener">Hirt, Guillaume, Wisbar, Bürki &amp; Sternberg 2010, "Monitoring of the refraction coefficient in the lower atmosphere…," J. Geophys. Res. 115, D21102 (k = 0.13 Gauss value; −4 to +16 measured near the ground)</a></li>
+    <li><a href="https://www.imcce.fr/newsletter/medias/2021/02/docs/Notre_dame_de_la_garde_new.pdf" target="_blank" rel="noopener">P. Rocher (IMCCE, Paris Observatory), Canigou seen from Notre-Dame de la Garde (uses k = 0.16)</a></li>
+    <li><a href="https://en.wikipedia.org/wiki/Bedford_Level_experiment" target="_blank" rel="noopener">Wikipedia, "Bedford Level experiment" (refraction can make a canal look flat)</a></li>
+  </ul>
+</section>
+</main>
+
+<script>
+const R=3958.8, FT=5280;
+const CASES=[
+ {id:'rowb',name:'Rowbotham 1838: flag over the Old Bedford River (8 in eye, 5 ft flag, 6 mi)',h:8/12,t:5,d:6},
+ {id:'stoney',name:'Toronto CN Tower from Stoney Creek (8 ft eye, 1,815 ft, 31 mi)',h:8,t:1815,d:31},
+ {id:'canigou',name:'Canigou from Notre-Dame de la Garde, Marseille (531 ft, 9,134 ft, 156.8 mi)',h:531.5,t:9134,d:156.84,k:0.16},
+ {id:'gaspard',name:'Pic Gaspard from Pic de Finestrelles (9,272 ft, 12,740 ft, 275.3 mi)',h:9272,t:12740,d:275.27},
+];
+const $=id=>document.getElementById(id);
+const n0=x=>Math.round(x).toLocaleString('en-US');
+function nf(x,dp){if(!isFinite(x))return '∞';if(x===0)return '0';const a=Math.abs(x);if(dp==null)dp=a>=1000?0:a>=100?1:a>=10?2:a>=1?2:3;return x.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp})}
+const ftDisp=ft=>ft>=FT*0.5?`${nf(ft/FT)} mi (${nf(ft)} ft)`:`${nf(ft)} ft`;
+const mDisp=ft=>{const m=ft*0.3048;return m>=1000?`${nf(m/1000)} km`:`${nf(m)} m`};
+
+// generic sightline: surface curvature s (1/mi, 0 for flat), ray curvature kr = k/R (bends down if > 0)
+function solve(h,t,d,s,k){ // h,t in ft; d in mi
+  const kr=k/R, c=s-kr, hm=h/FT; let out={c,hidden:0,graze:null};
+  if(c>0){const d0=Math.sqrt(2*hm/c);out.graze=d0;if(d>d0)out.hidden=(d-d0)**2*c/2*FT}
+  out.visible=Math.max(0,t-out.hidden);out.frac=t>0?out.visible/t:0;return out}
+
+function getK(){const v=parseFloat($('k').value);return isFinite(v)?v:0}
+function read(){let h=parseFloat($('h').value),t=parseFloat($('t').value),d=parseFloat($('d').value);
+  h=isFinite(h)&&h>=0?h:0;t=isFinite(t)&&t>=0?t:0;d=isFinite(d)&&d>=0?d:0;if($('du').value==='ft')d/=FT;return {h,t,d,k:getK()}}
+
+function globeHtml(p){
+  const {h,t,d,k}=p,hm=h/FT,d0=Math.sqrt(2*R*hm),r=solve(h,t,d,1/R,k);
+  let m=`R = 3,958.8 mi (mean radius); h = ${nf(h)} ft = ${nf(hm,5)} mi
+Horizon, no bending: d₀ = √(2 × 3,958.8 × ${nf(hm,5)}) = ${nf(d0)} mi`;
+  let head;
+  if(k>=1){
+    m+=`\nk = ${nf(k,3)} ≥ 1: light bends as much as or more than the surface curves. R′ = R ÷ (1 − k) is infinite or negative: no horizon, nothing hidden.`;
+  }else{
+    const Rp=R/(1-k),d0p=Math.sqrt(2*Rp*hm);
+    m+=`\nR′ = 3,958.8 ÷ (1 − ${nf(k,3)}) = ${nf(Rp,1)} mi
+Horizon, bent: d₀′ = √(2 × ${nf(Rp,1)} × ${nf(hm,5)}) = ${nf(d0p)} mi`;
+    if(d>d0p){const g=d-d0p;m+=`\nBeyond the horizon: ${nf(d)} − ${nf(d0p)} = ${nf(g)} mi
+h_hidden = ${nf(g)}² ÷ (2 × ${nf(Rp,1)}) = ${nf(g*g/(2*Rp),5)} mi = ${nf(r.hidden)} ft`}
+    else m+=`\nThe landmark (${nf(d)} mi) is nearer than the horizon: nothing hidden.`;
+  }
+  m+=`\nVisible: ${nf(t)} − ${nf(r.hidden)} = ${nf(r.visible)} ft → ${nf(r.frac*100,1)}%`;
+  if(r.hidden>=t&&t>0)head=`<span class="chip c-bad">Hidden</span> all <b>${nf(t)} ft</b> below the horizon (hidden height ${nf(r.hidden)} ft, ${mDisp(r.hidden)})`;
+  else head=`<span class="chip c-ok">Top visible</span> <b>${nf(r.hidden)} ft</b> hidden (${mDisp(r.hidden)}), <b>${nf(r.frac*100,1)}%</b> visible`;
+  return `<p class="big">${head}</p><div class="math">${m}</div>`}
+
+function flatHtml(p){
+  const {h,t,d,k}=p,hm=h/FT,r=solve(h,t,d,0,k);let m,head;
+  if(k>=0){m=`A flat plane has no horizon to hide anything behind: the eye-level line never meets the surface.${k>0?`\nWith k = ${nf(k,3)} > 0 light bends down, so distant things look slightly raised, still with nothing hidden.`:''}
+h_hidden = 0 ft
+Visible: ${nf(t)} ft → 100%`;
+    head=`<span class="chip c-ok">All visible</span> <b>0 ft</b> hidden, <b>100%</b> visible`;
+  }else{
+    const Re=R/(-k),d0=Math.sqrt(2*Re*hm);
+    m=`k = ${nf(k,3)} < 0: light bends up, which acts like a globe of radius R ÷ |k| = 3,958.8 ÷ ${nf(-k,3)} = ${nf(Re,1)} mi
+Horizon: d₀ = √(2 × ${nf(Re,1)} × ${nf(hm,5)}) = ${nf(d0)} mi`;
+    if(d>d0){const g=d-d0;m+=`\nh_hidden = ${nf(g)}² ÷ (2 × ${nf(Re,1)}) = ${nf(r.hidden)} ft`}else m+=`\nNearer than that horizon: nothing hidden.`;
+    m+=`\nVisible: ${nf(r.visible)} ft → ${nf(r.frac*100,1)}%`;
+    head=r.hidden>=t&&t>0?`<span class="chip c-bad">Hidden</span> all <b>${nf(t)} ft</b>`:`<span class="chip c-ok">Top visible</span> <b>${nf(r.hidden)} ft</b> hidden, <b>${nf(r.frac*100,1)}%</b> visible`;
+  }
+  const need=k<0?'':(()=>{const g=solve(h,t,d,1/R,p.k);if(g.hidden<=0)return '';
+    // k a flat plane would need to hide what the globe hides here: c = -k/R must equal the globe's (1 - k_g)/R
+    return `<p class="note">If the lower part is seen hidden, a flat plane needs something else to explain it. Upward-bending light could do it: k = ${nf(-(1-p.k),3)} on a flat plane hides the same ${nf(g.hidden)} ft as the globe does here. Waves near the observer can block the lowest part. Haze and lower contrast dim the whole landmark, not just its base. Perspective makes it smaller but does not cut the base off from below.</p>`})();
+  return `<p class="big">${head}</p><div class="math">${m}</div>${need}`}
+
+// ---- side-view drawing: x along the surface, y height (parabola approx of the surface)
+function draw(cv,p,isGlobe){
+  const dpr=Math.max(1,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const {h,t,d,k}=p,s=isGlobe?1/R:0,D=Math.max(d,1e-6),hm=h/FT,tm=t/FT;
+  const surf=x=>-s*x*x/2;
+  const r=solve(h,t,D,s,k),kr=k/R;
+  // ray: y = hm + a x - kr x²/2. If a grazing ray exists use it (tangent to surface), else aim at the landmark's base.
+  let a;if(r.graze!=null&&r.graze<D){a=-Math.sqrt(2*hm*r.c)}else{a=(surf(D)-hm+kr*D*D/2)/D}
+  const ray=x=>hm+a*x-kr*x*x/2;
+  let a0;{const c0=s;if(c0>0&&Math.sqrt(2*hm/c0)<D)a0=-Math.sqrt(2*hm*c0);else a0=(surf(D)-hm)/D}
+  const ray0=x=>hm+a0*x;
+  const X1=D*1.06,ymin=Math.min(surf(X1),surf(D),0),ymax=Math.max(hm,surf(D)+tm,ray(D),0)*1.0;
+  const padL=10,padR=12,padT=26,padB=24,pw=W-padL-padR,ph=H-padT-padB;
+  const span=Math.max(ymax-ymin,1e-9);
+  const X=x=>padL+x/X1*pw,Y=y=>padT+(ymax-y)/span*ph;
+  // vertical exaggeration (miles per px horizontally vs vertically)
+  const ex=(X1/pw)/(span/ph);cv._ex=ex;
+  // sky
+  g.fillStyle='#f7fafe';g.fillRect(0,0,W,H);
+  // ground/water
+  g.beginPath();g.moveTo(X(0),Y(surf(0)));for(let i=1;i<=120;i++){const x=X1*i/120;g.lineTo(X(x),Y(surf(x)))}
+  g.lineTo(X(X1),H);g.lineTo(X(0),H);g.closePath();g.fillStyle='#cfe0f2';g.fill();
+  g.beginPath();g.moveTo(X(0),Y(surf(0)));for(let i=1;i<=120;i++){const x=X1*i/120;g.lineTo(X(x),Y(surf(x)))}g.strokeStyle='#4a6a8f';g.lineWidth=2;g.stroke();
+  // landmark
+  const bx=X(D),by=Y(surf(D)),hid=Math.min(r.hidden,t)/FT;const bw=Math.max(8,Math.min(16,pw*0.03));
+  if(hid>0){g.fillStyle='rgba(194,59,51,.55)';g.fillRect(bx-bw/2,Y(surf(D)+hid),bw,by-Y(surf(D)+hid))}
+  if(tm>hid){g.fillStyle='#1d7f53';g.fillRect(bx-bw/2,Y(surf(D)+tm),bw,Y(surf(D)+hid)-Y(surf(D)+tm))}
+  g.strokeStyle='#1d2430';g.lineWidth=1;g.strokeRect(bx-bw/2,Y(surf(D)+tm),bw,by-Y(surf(D)+tm));
+  // straight line (k=0)
+  g.setLineDash([5,4]);g.strokeStyle='#9aa5b4';g.lineWidth=1.5;g.beginPath();g.moveTo(X(0),Y(ray0(0)));g.lineTo(X(D),Y(ray0(D)));g.stroke();g.setLineDash([]);
+  // bent line of sight
+  g.strokeStyle='#2f6fd6';g.lineWidth=2.2;g.beginPath();for(let i=0;i<=120;i++){const x=D*i/120;const px=X(x),py=Y(ray(x));i?g.lineTo(px,py):g.moveTo(px,py)}g.stroke();
+  // horizon marker
+  g.font='12px system-ui,sans-serif';g.textBaseline='alphabetic';
+  if(r.graze!=null&&r.graze<D){const hx=X(r.graze),hy=Y(surf(r.graze));g.fillStyle='#2f6fd6';g.beginPath();g.arc(hx,hy,3.5,0,7);g.fill();
+    const lab=`horizon ${nf(r.graze)} mi`;const tw=g.measureText(lab).width;g.fillStyle='#1d2430';g.fillText(lab,Math.min(Math.max(hx-tw/2,padL),W-padR-tw),Math.min(hy+16,H-6))}
+  // observer
+  g.fillStyle='#1d2430';g.beginPath();g.arc(X(0),Y(hm),4,0,7);g.fill();g.strokeStyle='#1d2430';g.lineWidth=1.5;g.beginPath();g.moveTo(X(0),Y(hm));g.lineTo(X(0),Y(0));g.stroke();
+  g.fillText(`eye ${nf(h)} ft`,X(0)+6,Math.max(Y(hm)-6,12));
+  // landmark label
+  const lt=r.hidden>=t&&t>0?'all hidden':`${nf(Math.min(r.hidden,t))} ft hidden`;const lw=g.measureText(lt).width;
+  g.fillText(lt,Math.max(padL,Math.min(bx-lw-bw,W-padR-lw)),Math.max(14,Y(surf(D)+tm)-6));
+  g.fillStyle='#5d6878';g.fillText(`${nf(d)} mi`,Math.min(bx-20,W-padR-40),H-6);
+}
+
+function render(){
+  const p=read();
+  $('hM').textContent=`= ${mDisp(p.h)}`;$('tM').textContent=`= ${mDisp(p.t)}`;$('dM').textContent=`= ${nf(p.d)} mi = ${nf(p.d*1.609344)} km`;
+  const k=p.k;$('kNote').textContent=k>=1?'k ≥ 1: no globe horizon':k<0?'negative: light bends up':'';
+  document.querySelectorAll('#kseg button').forEach(b=>{const v=b.dataset.k;b.setAttribute('aria-pressed',String(v==='custom'?!['0','0.13','0.5'].some(x=>parseFloat(x)===k):parseFloat(v)===k))});
+  $('gOut').innerHTML=globeHtml(p);$('fOut').innerHTML=flatHtml(p);
+  draw($('cg'),p,true);draw($('cf'),p,false);
+  const ex=$('cg')._ex;$('exag').textContent=`Heights are stretched about ${n0(ex)}× compared with distances in the globe view (so the curve and the bending can be seen); the flat view uses its own stretch. The surface is drawn as smooth water.`;
+}
+const sel=$('cs');CASES.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;sel.appendChild(o)});
+sel.addEventListener('change',()=>{const c=CASES.find(x=>x.id===sel.value);if(!c)return;$('h').value=+c.h.toFixed(3);$('t').value=c.t;$('du').value='mi';$('d').value=c.d;$('k').value=c.k!=null?c.k:0.13;render()});
+['h','t','d','k'].forEach(id=>$(id).addEventListener('input',()=>{if(id!=='k')sel.value='';render()}));
+$('du').addEventListener('change',()=>{const v=parseFloat($('d').value);if(isFinite(v))$('d').value=+($('du').value==='ft'?v*FT:v/FT).toPrecision(6);render()});
+document.querySelectorAll('#kseg button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.k==='custom'){$('k').focus();$('k').select();return}$('k').value=b.dataset.k;render()}));
+// optional link parameters: ?h=ft&t=ft&d=mi&k=
+(()=>{const q=new URLSearchParams(location.search);for(const key of ['h','t','d','k'])if(q.has(key)&&isFinite(parseFloat(q.get(key))))$(key).value=q.get(key);
+  const c=q.get('case');if(c&&CASES.some(x=>x.id===c)){sel.value=c;sel.dispatchEvent(new Event('change'))}})();
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,80)});
+render();
+</script>
+</body>
+</html>
