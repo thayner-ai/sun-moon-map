@@ -220,6 +220,7 @@ body.gl-only #proj button.on{background:var(--card);color:var(--ink)}
   <button class="solo" id="fly" data-short="✈ Flights">✈ Flight paths</button>
   <button class="solo" id="trip" data-short="🧭 Trips">🧭 Trip planner</button>
   <select id="route" hidden aria-label="Pick a route"><option value="">Pick a route…</option></select>
+  <div id="crBox" hidden style="width:100%;font-size:13px;margin-top:4px"><label><b>Custom route</b> (airport codes in order) <input id="crIn" value="IDA ANC CDB ADK SYD" autocapitalize="characters" spellcheck="false" style="width:100%;max-width:340px;font-size:16px;padding:4px 6px"></label><div id="crOut" style="margin-top:4px"></div></div>
   <div class="label">Date &amp; time</div>
   <input type="datetime-local" id="when">
   <button class="solo" id="now">Now</button>
@@ -688,17 +689,34 @@ function drawMe(){if(!me.pos)return;
 const APT={DEN:[39.8617,-104.6732],LAX:[33.9425,-118.4080],SEA:[47.4499,-122.3118],JFK:[40.6399,-73.7787],ATL:[33.6367,-84.4279],ORD:[41.9769,-87.9081],MIA:[25.7954,-80.2901],YYZ:[43.6759,-79.6294],ANC:[61.1741,-149.9981],HNL:[21.3178,-157.9203],
   MEX:[19.4358,-99.0703],BOG:[4.7016,-74.1469],GRU:[-23.4313,-46.4700],EZE:[-34.8222,-58.5358],SCL:[-33.3903,-70.7947],LHR:[51.4707,-0.4599],CDG:[49.0090,2.5541],FRA:[50.0267,8.5584],IST:[41.2753,28.7519],CAI:[30.1115,31.3967],
   ADD:[8.9779,38.7993],JNB:[-26.1401,28.2468],DXB:[25.2498,55.3710],DOH:[25.2731,51.6081],DEL:[28.5556,77.0952],SIN:[1.3502,103.9940],HKG:[22.3118,113.9149],PEK:[40.0773,116.5967],ICN:[37.4691,126.4510],NRT:[35.7686,140.3887],
-  SYD:[-33.9461,151.1770],AKL:[-37.0120,174.7863],SFO:[37.6188,-122.3754],DFW:[32.8972,-97.0377],IAH:[29.9844,-95.3414],MEL:[-37.6707,144.8379],BNE:[-27.3842,153.1170]};
+  SYD:[-33.9461,151.1770],AKL:[-37.0120,174.7863],SFO:[37.6188,-122.3754],DFW:[32.8972,-97.0377],IAH:[29.9844,-95.3414],MEL:[-37.6707,144.8379],BNE:[-27.3842,153.1170],
+  // Custom-route extras (OurAirports airports.csv, checked 2026-12-24)
+  BOI:[43.5644,-116.2230],IDA:[43.5146,-112.0710],FAI:[64.8151,-147.8560],OME:[64.5122,-165.4450],CDB:[55.2079,-162.7250],ADK:[51.8836,-176.6428]};
 const HUBS=Object.fromEntries('DEN LAX SEA JFK ATL ORD MIA YYZ ANC HNL MEX BOG GRU EZE SCL LHR CDG FRA IST CAI ADD JNB DXB DOH DEL SIN HKG PEK ICN NRT SYD AKL'.split(' ').map(k=>[k,APT[k]]));
 const ROUTES='DEN-LHR DEN-FRA DEN-NRT DEN-MEX LAX-SYD LAX-NRT LAX-HNL LAX-DXB SEA-ICN ORD-PEK JFK-LHR JFK-CDG JFK-DXB JFK-GRU JFK-JNB JFK-DEL ATL-JNB MIA-EZE MIA-BOG YYZ-DEL ANC-HKG HNL-SYD LHR-SIN LHR-JNB LHR-HKG CDG-BOG FRA-SIN IST-PEK CAI-DXB ADD-GRU GRU-JNB DXB-SYD DOH-AKL SIN-SYD HKG-SYD NRT-SYD DEL-SIN SYD-SCL'.split(' ');
 const fly={on:false,sel:null};
+// --- custom route: any airports in order; each leg drawn as the globe's shortest path. Not a scheduled route. ---
+const cr={ks:null};
+const aeMi=(A,B)=>{const p=a=>{const r=3958.8*(90-a[0])*D2R,t=a[1]*D2R;return [r*Math.sin(t),-r*Math.cos(t)]},[x1,y1]=p(A),[x2,y2]=p(B);return Math.hypot(x2-x1,y2-y1)}; // straight line on the North-Pole flat map
+const gcMi=(A,B)=>gcAngle({lat:A[0],lon:A[1]},{lat:B[0],lon:B[1]})*3958.8;
+function crParse(){const ks=$('crIn').value.toUpperCase().split(/[^A-Z]+/).filter(Boolean),bad=ks.filter(k=>!APT[k]);
+  if(ks.length<2||bad.length){cr.ks=null;$('crOut').innerHTML=(ks.length<2?'Enter two or more airport codes.':'Not in the list: <b>'+bad.join(', ')+'</b>.')+'<br><small>Known: '+Object.keys(APT).sort().join(' ')+'</small>';draw();return}
+  cr.ks=ks;let g=0,f=0;const rows=[];
+  for(let i=1;i<ks.length;i++){const A=APT[ks[i-1]],B=APT[ks[i]],lg=gcMi(A,B),lf=aeMi(A,B);g+=lg;f+=lf;rows.push(`${ks[i-1]} → ${ks[i]}: <b>${mi0(lg)} mi</b> <small>(flat map ${mi0(lf)})</small>`)}
+  const A=APT[ks[0]],Z=APT[ks.at(-1)],dg=gcMi(A,Z),df=aeMi(A,Z),pc=(a,b)=>((a/b-1)*100).toFixed(1);
+  $('crOut').innerHTML=rows.join('<br>')+`<br><b>Total ${mi0(g)} mi</b> on the globe (direct ${ks[0]} → ${ks.at(-1)} ${mi0(dg)} mi, so +${pc(g,dg)}%).<br>On the North-Pole flat map, straight lines: total ${mi0(f)} mi, direct ${mi0(df)} mi (+${pc(f,df)}%).<br><small>Drawn line = the globe's shortest path for each leg. Not a scheduled route: no airline flies some of these legs.</small>`;draw()}
+function drawCustom(){if(!fly.on||!cr.ks)return;ctx.save();ctx.strokeStyle='#d6336c';ctx.lineWidth=3;ctx.setLineDash([]);
+  for(let i=1;i<cr.ks.length;i++){const A=APT[cr.ks[i-1]],B=APT[cr.ks[i]];polyline(gcPath({lat:A[0],lon:A[1]},{lat:B[0],lon:B[1]},120),false)}
+  const fs=fpx(12,12);ctx.font=`700 ${fs}px system-ui`;ctx.textAlign='center';
+  for(const k of new Set(cr.ks)){const [x,y]=proj(APT[k][0],APT[k][1]);ctx.beginPath();ctx.arc(x,y,mk(4),0,7);ctx.fillStyle='#d6336c';ctx.fill();haloText(ctx,k,x,y-Math.max(mk(9),fs*0.5),'#1d2430',fs*0.22,'rgba(255,255,255,.85)')}
+  ctx.restore()}
 function drawFlights(){
-  if(!fly.on)return;ctx.save();
+  if(!fly.on)return;ctx.save();const dim=!!(cr.ks&&!fly.sel); // custom route showing: fade the hub routes
   for(const r of ROUTES){const [a,b]=r.split('-'),A={lat:HUBS[a][0],lon:HUBS[a][1]},B={lat:HUBS[b][0],lon:HUBS[b][1]},hi=r===fly.sel;
-    ctx.strokeStyle=hi?'#d6336c':'rgba(122,62,160,.55)';ctx.lineWidth=hi?3:1.4;ctx.setLineDash(hi?[]:[5,4]);polyline(gcPath(A,B,90),false)}
+    ctx.strokeStyle=hi?'#d6336c':`rgba(122,62,160,${dim?.16:.55})`;ctx.lineWidth=hi?3:1.4;ctx.setLineDash(hi?[]:[5,4]);polyline(gcPath(A,B,90),false)}
   const fs=fpx(12,12);ctx.setLineDash([]);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';
-  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,mk(3.5),0,7);ctx.fillStyle='#7a3ea0';ctx.fill()}
-  for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);haloText(ctx,k,x,y-Math.max(mk(8),fs*0.45),'#1d2430',fs*0.22,'rgba(255,255,255,.8)')}
+  if(!dim)for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);ctx.beginPath();ctx.arc(x,y,mk(3.5),0,7);ctx.fillStyle='#7a3ea0';ctx.fill()}
+  if(!dim)for(const k in HUBS){const [x,y]=proj(HUBS[k][0],HUBS[k][1]);haloText(ctx,k,x,y-Math.max(mk(8),fs*0.45),'#1d2430',fs*0.22,'rgba(255,255,255,.8)')}
   ctx.restore();
 }
 // --- measured lengths: recorded flights on flightpaths.com (lengths only; no tracks are drawn) ---
@@ -905,7 +923,7 @@ function draw(){
   const [sx,sy]=proj(p.sun.lat,p.sun.lon);drawSun(sx,sy);
   if(AZ()){const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY];ctx.beginPath();ctx.arc(nx,ny,mk(3),0,7);ctx.fillStyle='#1d2430';ctx.fill();const fs=fpx(13,12);ctx.font=`600 ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';haloText(ctx,'N. Pole',nx,ny+Math.max(mk(14),fs*0.95),'#1d2430',fs*0.22,'rgba(255,255,255,.7)')}
   traceRecord(p);drawTrace(p);
-  drawFlights();drawTrip();drawMeasure();drawMe();routeNote();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}
+  drawFlights();drawCustom();drawTrip();drawMeasure();drawMe();routeNote();for(const pl of PLUGINS){try{pl.draw&&pl.draw(ctx,p)}catch(e){console.error(pl.name,e)}}
   if(GL.mode==='cmp'){GL.mapMark();GL.render(p)}
   info(p);for(const pl of PLUGINS){try{pl.info&&pl.info(p)}catch(e){console.error(pl.name,e)}}
 }
@@ -1048,7 +1066,8 @@ $('me').onclick=()=>{
   try{navigator.geolocation.getCurrentPosition(g=>{me.pos={lat:g.coords.latitude,lon:g.coords.longitude};$('mebox').innerHTML='<div id="meText"></div><label class="mechk"><input type="checkbox" id="meLines" checked> Bearing lines on map</label>';meNext.t=-1e15;$('me').classList.add('on');lastNext=0},
     ()=>{$('mebox').textContent='Location is blocked here. It works in the installed app; allow location when asked.'},{maximumAge:600000,timeout:15000})}
   catch(e){$('mebox').textContent='Location is not available in this view. It works in the installed app.'}};
-$('fly').onclick=()=>{fly.on=!fly.on;$('fly').classList.toggle('on',fly.on);$('route').hidden=!fly.on;if(!fly.on){fly.sel=null;$('route').value=''}trkBox(fly.sel?trkKeys([fly.sel]):[],$('trkbox'))};
+$('fly').onclick=()=>{fly.on=!fly.on;$('fly').classList.toggle('on',fly.on);$('route').hidden=!fly.on;$('crBox').hidden=!fly.on;if(fly.on)crParse();if(!fly.on){fly.sel=null;$('route').value=''}trkBox(fly.sel?trkKeys([fly.sel]):[],$('trkbox'))};
+$('crIn').oninput=crParse;
 $('route').onchange=e=>{fly.sel=e.target.value||null;trkBox(fly.sel?trkKeys([fly.sel]):[],$('trkbox'));if(fly.sel){const [a,b]=fly.sel.split('-');meas.on=true;$('meas').classList.add('on');$('mbox').hidden=false;
   meas.pts=[{lat:HUBS[a][0],lon:HUBS[a][1]},{lat:HUBS[b][0],lon:HUBS[b][1]}]}};
 $('meas').onclick=()=>{meas.on=!meas.on;meas.pts=[];$('meas').classList.toggle('on',meas.on);$('mbox').hidden=!meas.on;
