@@ -114,3 +114,11 @@ Globe values: WMM2020 (npm geomagnetism) at Dec 15, 2023. Accessed 2026-12-12.
 | Chicago superior mirage (Young, Fraser) | — | https://www.pbs.org/wgbh/nova/article/the-perfectly-scientific-explanation-for-why-chicago-appeared-upside-down-in-michigan | News |
 | k = 0.13 (Gauss); −4 to +16 at 1.8 m over grass, sunny days | — | https://ddfe.curtin.edu.au/models/ERTM2160/pdf/Hirt2010_JGR_D21102_refraction_av.pdf (Hirt et al. 2010, JGR 115, D21102) | Peer reviewed |
 Model numbers: R = 3,958.8 mi; globe hidden = (d − √(2R′h))² ÷ (2R′), R′ = R ÷ (1 − k); flat hides nothing for k ≥ 0. Computed in line-of-sight.html (same formulas).
+
+## Schumann resonance layer (index.html, plugin 75-schumann.js)
+- Lightning: NASA LIS/OTD 0.5° High Resolution Full Climatology V2.3.2015 (Cecil 2015, doi:10.5067/LIS/LIS-OTD/DATA311; NASA data, no use restrictions). Summed to 2.5° land/water cells in data/lightning-lisotd.json by tools/schumann/build-lightning.py. GHRC is not reachable from the build machine, so the file came from a public GitHub course copy (bausteine-der-datenanalyse/m-einlesen-strukturierter-datensaetze, skript/01-daten/LISOTD_HRFC_V2.3.2015.nc). Check: total 46.20 flashes/s vs 46 in Cecil, Buechler & Blakeslee (2014), Atmos. Res. 135–136, 404–414.
+- Daily cycle: Liu & Zipser (2008), GRL 35, L04819, Table 2 (first-harmonic phase/amplitude of TRMM LIS flashes: land 17:30/52%, ocean 02:33/21%, Amazon 16:22/52%, Congo 17:17/47%, Indonesia 17:47/54%).
+- Chimney times in SR records (~8, 15, 20 UT; Nagycenk 47.6°N 16.7°E among six stations): Williams et al. (2021), JGR Atmos. 126, e2020JD033526.
+- Global lightning daily swing 35%: Mach, Blakeslee, Bateman & Bailey (2011), XIV ICAE, Rio de Janeiro (NTRS 20110016037).
+- Measured modes 7.8, 14.1, 20.3, 26.3, 32.5 Hz and ideal 10.6, 18.4, 26.0 Hz: Madden & Thomson (1965) as quoted by Beamish & Tzanis (1986), JATP 48, 187–203 (also the ~63 km conducting edge).
+- D-region heights ~70 km day / ~90 km night: Wikipedia, "Earth–ionosphere waveguide".

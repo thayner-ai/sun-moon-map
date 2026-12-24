@@ -3546,6 +3546,293 @@ registerPlugin({name:'sats',
 })();
 
 }
+{/* plugin 75-schumann.js */
+// Plugin "schumann": ⚡ Schumann resonance layer (off by default). Two parts, both drawn on every map view (Globe texture included):
+//  1. Storm "chimneys": NASA LIS/OTD annual-mean lightning (HRFC V2.3.2015, 2.5° cells, data/lightning-lisotd.json, fetched the first
+//     time the layer is turned on), brightened and dimmed by the time of day: each cell's rate × (1 + A·cos(2π(LST − φ)/24)), LST = local
+//     solar time = UTC + longitude/15. φ, A: first-harmonic fits to TRMM LIS flash counts, Liu & Zipser (2008), GRL 35, L04819, Table 2:
+//     land 17:30 / 52%, ocean 02:33 / 21%; Amazon 16:22 / 52% (Americas box), Congo 17:17 / 47% (Africa box), Indonesia 17:47 / 54% (Asia box).
+//  2. Ringing pattern of one source (idealized uniform cavity): vertical electric field ∝ P_n(cos θ), horizontal magnetic field ∝ dP_n/dθ,
+//     θ = angular distance from the source, n = 1 or 2. Color bands (10 steps) plus node lines. Source: the most active chimney right now
+//     (auto) or a spot picked on the map (one tap tool at a time, like 📌 Pick on map in the ground view).
+// The info card: mode frequencies (ideal formula vs measured), wavelength, day/night ionosphere, and a 24-hour UTC chart of global lightning
+// from the same model, with the current map time and the chimney times seen in Schumann resonance station records.
+(function(){
+  const SR={on:false,storms:true,mode:true,field:'E',n:1,auto:true,src:null,picking:false,data:null,loading:false,err:'',open:false,
+    views:new Map(),lastUI:0,chartKey:'',ms:0,paints:0};
+  const S1={am:[16+22/60,0.52],af:[17+17/60,0.47],mc:[17+47/60,0.54],land:[17.5,0.52],ocean:[2+33/60,0.21]}; // Liu & Zipser 2008, Table 2 (flashes)
+  const REG=[ // boxes [west, east, south, north]
+    {id:'am',name:'Americas',fit:'Amazon',col:'#2b8a3e',box:[-130,-30,-45,35]},
+    {id:'af',name:'Africa',fit:'Congo',col:'#d9480f',box:[-20,55,-40,38]},
+    {id:'mc',name:'Maritime Continent & SE Asia',fit:'Indonesia',col:'#1864ab',box:[60,180,-45,38]}];
+  const SRT=[{r:1,t:15},{r:0,t:20},{r:2,t:8}]; // chimney times in SR station records: Williams et al. (2021), JGR Atmos. 126, e2020JD033526
+  const NL=144,NT=72,DG=2.5,RKM=6371.0,MI=3958.8,YEAR_S=365.25*86400,W24=2*Math.PI/24;
+  const NCK={name:'Nagycenk, Hungary',lat:47.6,lon:16.7}; // SR observatory (Williams et al. 2021)
+  const regOf=(lat,lon)=>{for(let r=0;r<3;r++){const b=REG[r].box;if(lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3])return r}return -1};
+  const utH=t=>((t/3.6e6)%24+24)%24;
+  const gc=(a,b)=>Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*D2R)*Math.sin(b.lat*D2R)+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((a.lon-b.lon)*D2R))))/D2R;
+  function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
+    const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
+    const lo2=lon*D2R+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));
+    return [la2/D2R,((lo2/D2R)%360+540)%360-180]}
+  // --- mode math: x = cos θ. E: P1 = x, P2 = (3x² − 1)/2. H: dP1/dθ = −sin θ, dP2/dθ = −3x·sin θ (shown ÷ 1.5 so its peak is 1).
+  const field=(x)=>{const s=Math.sqrt(Math.max(0,1-x*x));return SR.field==='E'?(SR.n===1?x:(3*x*x-1)/2):(SR.n===1?-s:-2*x*s)};
+  const NODES={E1:[90],E2:[Math.acos(1/Math.sqrt(3))/D2R,180-Math.acos(1/Math.sqrt(3))/D2R],H1:[],H2:[90]}; // 90°; 54.74°, 125.26°
+  const PEAKS={E1:[],E2:[90],H1:[90],H2:[45,135]}; // strongest rings (|field| = 1) away from the source and antipode
+  // --- data ---
+  async function load(){
+    if(SR.data||SR.loading)return;SR.loading=true;SR.err='';ui();
+    try{const r=await fetch('data/lightning-lisotd.json');if(!r.ok)throw new Error('HTTP '+r.status);prep(await r.json())}
+    catch(e){SR.err='Could not load the lightning data ('+e.message+').';console.warn('schumann',e)}
+    finally{SR.loading=false;ui()}
+  }
+  function prep(j){
+    const n=NL*NT,L=new Float32Array(n),O=new Float32Array(n),A=new Float32Array(NT),reg=new Int8Array(n),
+      lc=new Float32Array(n),ls=new Float32Array(n),oc=new Float32Array(n),os=new Float32Array(n);
+    for(let r=0;r<NT;r++){const n1=(90-r*DG)*D2R,s1=(90-(r+1)*DG)*D2R;A[r]=RKM*RKM*DG*D2R*(Math.sin(n1)-Math.sin(s1))} // cell area, km²
+    const cen=REG.map(()=>[0,0,0,0]);
+    for(let r=0;r<NT;r++)for(let i=0;i<NL;i++){const k=r*NL+i,lat=90-(r+.5)*DG,lon=-180+(i+.5)*DG,g=regOf(lat,lon);
+      L[k]=j.land[k]*1e-5;O[k]=j.ocean[k]*1e-5;reg[k]=g;
+      const [pl,al]=g>=0?S1[REG[g].id]:S1.land,[po,ao]=S1.ocean;
+      // f(LST) = 1 + A·cos(w(UT + lon/15 − φ)) = 1 + A·cos(w·(lon/15 − φ))·cos(w·UT) − A·sin(w·(lon/15 − φ))·sin(w·UT)
+      lc[k]=al*Math.cos(W24*(lon/15-pl));ls[k]=al*Math.sin(W24*(lon/15-pl));oc[k]=ao*Math.cos(W24*(lon/15-po));os[k]=ao*Math.sin(W24*(lon/15-po));
+      if(g>=0){const w=L[k]+O[k],cl=Math.cos(lat*D2R);cen[g][0]+=w*cl*Math.cos(lon*D2R);cen[g][1]+=w*cl*Math.sin(lon*D2R);cen[g][2]+=w*Math.sin(lat*D2R);cen[g][3]+=w}}
+    REG.forEach((R_,g)=>{const [x,y,z]=cen[g];R_.lat=Math.atan2(z,Math.hypot(x,y))/D2R;R_.lon=Math.atan2(y,x)/D2R;R_.mean=cen[g][3]}); // flash-weighted center
+    const D={L,O,A,reg,lc,ls,oc,os,total:j.total_fl_s,dens:new Float32Array(n),dT:null,dMax:0};
+    // 24-hour curve, every 15 min of UTC: global total and each chimney (land + water inside its box)
+    D.curve={tot:new Float32Array(96),reg:REG.map(()=>new Float32Array(96))};
+    for(let h=0;h<96;h++){const a=rates(D,h/4);D.curve.tot[h]=a.tot;a.reg.forEach((v,g)=>D.curve.reg[g][h]=v)}
+    let mx=0;for(let k=0;k<n;k++){const d=(L[k]*(1+Math.hypot(lc[k],ls[k]))+O[k]*(1+Math.hypot(oc[k],os[k])))/A[Math.floor(k/NL)]*YEAR_S;if(d>mx)mx=d}
+    D.dPeak=mx; // highest cell density at its daily peak, flashes per km² per year
+    SR.data=D;SR.views.clear();
+  }
+  function rates(D,ut){ // flashes per second now: global and per chimney, and the per-cell density grid (flashes / km² / yr at this hour)
+    const c=Math.cos(W24*ut),s=Math.sin(W24*ut),out={tot:0,reg:[0,0,0]};
+    for(let k=0;k<NL*NT;k++){const v=D.L[k]*(1+D.lc[k]*c-D.ls[k]*s)+D.O[k]*(1+D.oc[k]*c-D.os[k]*s);out.tot+=v;if(D.reg[k]>=0)out.reg[D.reg[k]]+=v}
+    return out;
+  }
+  function densAt(D,ut){
+    if(D.dT===ut)return;D.dT=ut;const c=Math.cos(W24*ut),s=Math.sin(W24*ut);
+    for(let k=0;k<NL*NT;k++)D.dens[k]=(D.L[k]*(1+D.lc[k]*c-D.ls[k]*s)+D.O[k]*(1+D.oc[k]*c-D.os[k]*s))/D.A[Math.floor(k/NL)]*YEAR_S;
+  }
+  function dens(D,lat,lon){ // bilinear between 2.5° cell centers (wraps in longitude)
+    const u=(lon+180)/DG-.5,v=Math.min(NT-1,Math.max(0,(90-lat)/DG-.5)),i0=Math.floor(u),j0=Math.floor(v),fu=u-i0,fv=v-j0,j1=Math.min(NT-1,j0+1),
+      a=((i0%NL)+NL)%NL,b=(a+1)%NL,G=D.dens;
+    return (G[j0*NL+a]*(1-fu)+G[j0*NL+b]*fu)*(1-fv)+(G[j1*NL+a]*(1-fu)+G[j1*NL+b]*fu)*fv;
+  }
+  function source(){
+    if(!SR.auto&&SR.src)return SR.src;
+    const D=SR.data;if(!D)return null;const a=rates(D,utH(st.t));let g=0;for(let i=1;i<3;i++)if(a.reg[i]>a.reg[g])g=i;
+    return {lat:REG[g].lat,lon:REG[g].lon,name:REG[g].name,g,now:a};
+  }
+  // --- raster: lat/lon of every cell of a low-res image of the map, unrotated (ROT = 0), one per view (map, Globe texture, Compare) ---
+  const vkey=()=>[st.proj,W,H,isRoute()?RC.key:''].join('|');
+  function view(){
+    const k=vkey();let V=SR.views.get(k);if(V)return V;if(GTAP)return null; // a 🌐 Globe tap in progress makes unproj() answer the tap: build next frame
+    const az=AZ(),gw=az?300:400,gh=az?300:200,n=gw*gh,la=new Float32Array(n).fill(NaN),co=new Float32Array(n),so=new Float32Array(n);
+    const put=(p,lat,lon)=>{la[p]=lat;co[p]=Math.cos(lon*D2R);so[p]=Math.sin(lon*D2R)};
+    if(isFit()){fitInit();const nr=FIT.nr,nl=FIT.nl,B=FM.bb,sx=gw/W,sy=gh/H,done=new Uint8Array(n);
+      for(let kk=0;kk<nr;kk++)for(let jj=0;jj<nl;jj++){const o=(kk*nl+jj)*4,q=fitCell(kk,jj);
+        const i0=Math.max(0,Math.floor(B[o]*sx-.5)),i1=Math.min(gw-1,Math.ceil(B[o+1]*sx-.5)),j0=Math.max(0,Math.floor(B[o+2]*sy-.5)),j1=Math.min(gh-1,Math.ceil(B[o+3]*sy-.5));
+        for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const p=j*gw+i;if(done[p])continue;const s=invBil((i+.5)/sx,(j+.5)/sy,q);if(!s)continue;
+          const g=fitCellLL(kk,jj,s[0],s[1]);if(g.lat<-60)continue;done[p]=1;put(p,g.lat,g.lon)}}}
+    else{const R0=ROT;ROT=0;try{for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const g=unproj((i+.5)/gw*W,(j+.5)/gh*H);if(g)put(j*gw+i,g.lat,g.lon)}}finally{ROT=R0}}
+    const c=document.createElement('canvas');c.width=gw;c.height=gh;
+    V={gw,gh,la,co,so,sl:la.map(v=>Math.sin(v*D2R)),cl:la.map(v=>Math.cos(v*D2R)),cv:c,g:c.getContext('2d'),img:new ImageData(gw,gh),ck:'',pT:0};
+    if(SR.views.size>=4)SR.views.delete(SR.views.keys().next().value);SR.views.set(k,V);return V;
+  }
+  const NEG=[37,99,235],POS=[220,38,38],LO=[255,128,0],HI=[255,246,200];
+  function paint(V,src){
+    const D=SR.data,ut=utH(st.t),tb=Math.round(ut*30)/30; // storm brightness steps every 2 min of UTC
+    const key=[SR.storms,SR.mode,SR.field,SR.n,src?src.lat.toFixed(3)+','+src.lon.toFixed(3):'',SR.storms?tb:''].join('|');
+    if(key===V.ck)return;const now=performance.now();if(V.ck&&now-V.pT<90&&V.ck.split('|').slice(0,5).join('|')===key.split('|').slice(0,5).join('|'))return; // time-only change: at most ~10 a second
+    const t0=now;V.ck=key;V.pT=now;if(SR.storms)densAt(D,tb);
+    const d=V.img.data,n=V.gw*V.gh,lgLo=Math.log10(2),lgHi=Math.log10(D.dPeak*0.6);
+    const ss=src?Math.sin(src.lat*D2R):0,cs=src?Math.cos(src.lat*D2R):0,cS=src?Math.cos(src.lon*D2R):0,sS=src?Math.sin(src.lon*D2R):0;
+    for(let p=0;p<n;p++){const o=p*4,lat=V.la[p];if(lat!==lat){d[o+3]=0;continue}
+      let r=0,g=0,b=0,a=0;
+      if(SR.mode&&src){const x=ss*V.sl[p]+cs*V.cl[p]*(V.co[p]*cS+V.so[p]*sS),v=Math.round(field(Math.max(-1,Math.min(1,x)))*5)/5,c=v>0?POS:NEG;
+        r=c[0];g=c[1];b=c[2];a=0.46*Math.abs(v)}
+      if(SR.storms){const lon=Math.atan2(V.so[p],V.co[p])/D2R,q=dens(D,lat,lon),f=q>2?Math.min(1,(Math.log10(q)-lgLo)/(lgHi-lgLo)):0;
+        if(f>0){const sa=0.9*Math.pow(f,1.15),A=sa+a*(1-sa);
+          r=((LO[0]+(HI[0]-LO[0])*f)*sa+r*a*(1-sa))/A;g=((LO[1]+(HI[1]-LO[1])*f)*sa+g*a*(1-sa))/A;b=((LO[2]+(HI[2]-LO[2])*f)*sa+b*a*(1-sa))/A;a=A}}
+      d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=a*255}
+    V.g.putImageData(V.img,0,0);SR.ms=performance.now()-t0;SR.paints++;
+  }
+  // --- vector overlays: node and peak rings, the source and its antipode ---
+  function ring(c,la0,lo0,rad){
+    const fit=isFit(),jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;let px=null,py=null;c.beginPath();
+    for(let i=0;i<=720;i++){const [la,lo]=dest(la0,lo0,i/2,rad);if(fit&&la<-60){px=null;continue}const [x,y]=proj(la,lo);
+      if(!isFinite(x)||!isFinite(y)){px=null;continue}if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+    c.stroke();
+  }
+  function labelSpot(la0,lo0,rad,hw,avoid){ // bearing whose ring point is inside the map, on screen, far from the edges and from other labels/markers
+    const x0=VZ.x,x1=VZ.x+W/VZ.z,y0=VZ.y,y1=VZ.y+H/VZ.z,fs=fpx(12.5,12);let best=null,bs=-1e9;
+    for(let b=0;b<360;b+=10){const [la,lo]=dest(la0,lo0,b,rad);if(isFit()&&la<-56)continue;const [x,y]=proj(la,lo);if(!isFinite(x))continue;
+      const rim=isFit()?(la+60)*D2R*FM.s:AZ()?R-Math.hypot(x-CX,y-CY):Math.min(x,W-x,y,H-y);
+      let sc=Math.min(rim-hw,x-x0-hw,x1-x-hw,(y-y0)*3,(y1-y)*3);
+      for(const a of avoid){const dx=Math.max(0,Math.abs(x-a[0])-hw-(a[2]||0)),dy=Math.max(0,Math.abs(y-a[1])-fs*1.4);sc=Math.min(sc,Math.max(-200,Math.hypot(dx,dy)*2-30))}
+      if(sc>bs){bs=sc;best=[x,y]}}
+    if(best)avoid.push([best[0],best[1],hw]);return best;
+  }
+  const miTxt=deg=>`${Math.round(deg*D2R*MI).toLocaleString()} mi`;
+  function overlays(c,src){
+    const fs=fpx(12.5,12),key=SR.field+SR.n;c.save();c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';
+    if(SR.mode){
+      c.setLineDash([7,5]);c.lineWidth=2;c.strokeStyle='rgba(29,36,48,.85)';for(const th of NODES[key])ring(c,src.lat,src.lon,th);
+      c.setLineDash([2,4]);c.lineWidth=1.4;c.strokeStyle='rgba(29,36,48,.55)';for(const th of PEAKS[key])ring(c,src.lat,src.lon,th);c.setLineDash([]);
+      const lab=[...NODES[key].map(th=>[th,`node ${th.toFixed(th%1?1:0)}° · ${miTxt(th)}`]),...PEAKS[key].map(th=>[th,`strongest ${th}° · ${miTxt(th)}`])];
+      const P_=positions(st.t),av=[proj(src.lat,src.lon),proj(-src.lat,src.lon>0?src.lon-180:src.lon+180),proj(P_.sun.lat,P_.sun.lon),proj(P_.moon.lat,P_.moon.lon)];
+      if(AZ()){const [nx,ny]=isFE()?[CX,CY]:proj(90,0);av.push([nx,ny+fs,fs*2.4])}
+      for(const [th,t] of lab){const hw=c.measureText(t).width/2+fs*0.3,q=labelSpot(src.lat,src.lon,th,hw,av);if(q)haloText(c,t,q[0],q[1],'#1d2430',fs*0.28,'rgba(255,255,255,.92)')}
+    }
+    const vis=q=>!(isFit()&&q.lat<-60);
+    if(vis(src)){const [x,y]=proj(src.lat,src.lon);c.beginPath();c.arc(x,y,mk(9),0,7);c.fillStyle='#fff3bf';c.fill();c.lineWidth=2;c.strokeStyle='#1d2430';c.stroke();
+      c.font=`${fpx(13,12)}px system-ui`;c.fillStyle='#1d2430';c.fillText('⚡',x,y+mk(0.5));c.font=`600 ${fs}px system-ui`;
+      haloText(c,SR.auto?'Source (most active now)':'Source (picked)',x,y+mk(9)+fs*0.9,'#1d2430',fs*0.28,'rgba(255,255,255,.92)')}
+    const an={lat:-src.lat,lon:src.lon>0?src.lon-180:src.lon+180};
+    if(SR.mode&&vis(an)&&!(isRoute()&&gc(an,{lat:RC.lat,lon:RC.lon})>178)){const [x,y]=proj(an.lat,an.lon),a=mk(6);
+      c.lineWidth=2.4;c.strokeStyle='#1d2430';c.beginPath();c.moveTo(x-a,y-a);c.lineTo(x+a,y+a);c.moveTo(x+a,y-a);c.lineTo(x-a,y+a);c.stroke();
+      haloText(c,'antipode · '+miTxt(180),x,y+a+fs*0.9,'#1d2430',fs*0.28,'rgba(255,255,255,.92)')}
+    c.restore();
+  }
+  function draw(c,p){
+    if(!SR.on||!SR.data||!(SR.storms||SR.mode))return;
+    const V=view();if(!V)return;const src=source();paint(V,src);
+    c.save();
+    if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+    c.imageSmoothingEnabled=true;
+    if(isFit()){c.translate(FM.px[0],FM.py[0]);c.rotate(-ROT*D2R);c.translate(-FM.px[0],-FM.py[0]);c.drawImage(V.cv,0,0,W,H)}
+    else if(isRoute())c.drawImage(V.cv,0,0,W,H);
+    else if(AZ()){c.translate(CX,CY);c.rotate(-ROT*D2R);c.translate(-CX,-CY);c.drawImage(V.cv,0,0,W,H)}
+    else{const dx=(((ROT%360)+540)%360-180)/360*W;for(const o of [-W,0,W])c.drawImage(V.cv,dx+o,0,W,H)}
+    c.restore();
+    if(src&&(SR.mode||!SR.auto))overlays(c,src);
+  }
+  // --- UI ---
+  function setPicking(v){
+    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}} // one tap tool at a time
+    SR.picking=v;const b=$('srPick');if(b){b.classList.toggle('on',v);b.textContent=v?'Tap the map…':'📌 Pick a source'}
+  }
+  function ui(){
+    const m=$('srMore');if(!m)return;m.hidden=!SR.on;
+    $('srE').classList.toggle('on',SR.field==='E');$('srH').classList.toggle('on',SR.field==='H');
+    $('srN1').classList.toggle('on',SR.n===1);$('srN2').classList.toggle('on',SR.n===2);$('srAuto').classList.toggle('on',SR.auto);
+    const l=$('srLeg');
+    l.innerHTML=(SR.storms?`<span><i style="background:linear-gradient(90deg,rgb(${LO}),rgb(${HI}))"></i>storms (brighter = more flashes now)</span>`:'')+
+      (SR.mode?`<span><i style="background:rgba(${POS},.5)"></i><i style="background:rgba(${NEG},.5)"></i>${SR.field==='E'?'vertical electric field':'horizontal magnetic field'}, opposite signs; deeper = stronger</span><span><i class="ln"></i>node (zero)</span>`:'');
+    SR.lastUI=0;info();
+  }
+  function readout(){
+    const el=$('srRead');if(!el||!SR.on)return;
+    if(SR.err){el.textContent=SR.err;return}if(!SR.data){el.textContent='Loading lightning data…';return}
+    const ut=utH(st.t),a=rates(SR.data,ut),src=source(),key=SR.field+SR.n;
+    const f=v=>v.toFixed(1);let h=`<div><span>Lightning now (model)</span> <b>${f(a.tot)}</b> flashes/s worldwide · ${REG.map((R_,g)=>`${R_.name.replace(' & SE Asia','')} ${f(a.reg[g])}`).join(' · ')}</div>`;
+    if(src){const th=gc(src,NCK),x=Math.cos(th*D2R),v=field(x);
+      h+=`<div><span>Source</span> ${SR.auto?`<b>${src.name}</b> (most active chimney now, flash-weighted center)`:'<b>Picked spot</b>'} · ${fmtPt(src.lat,src.lon)}</div>`;
+      if(SR.mode)h+=`<div><span>Mode</span> n = ${SR.n}, ${SR.field==='E'?`E ∝ P<sub>${SR.n}</sub>(cos θ)`:`H ∝ dP<sub>${SR.n}</sub>/dθ`} · ${NODES[key].length?'node'+(NODES[key].length>1?'s':'')+' at '+NODES[key].map(th=>`${th.toFixed(th%1?1:0)}° (${miTxt(th)})`).join(' and '):'no node ring: zero only at the source and its antipode'}</div>`+
+        `<div><span>At ${NCK.name}</span> θ = ${th.toFixed(1)}° (${miTxt(th)}) from the source, so this mode's ${SR.field==='E'?'E':'H'} there is ${v>=0?'+':'−'}${Math.abs(v).toFixed(2)} of its peak</div>`}
+    if(el._h!==h){el._h=h;el.innerHTML=h}
+  }
+  function chart(){
+    const cvs=$('srChart');if(!cvs||!SR.open||!SR.data)return;const D=SR.data,ut=utH(st.t);
+    const cw=Math.min(560,Math.floor(cvs.parentNode.clientWidth||320)),ch=190,dpr=Math.min(window.devicePixelRatio||1,3),k=[cw,dpr,ut.toFixed(2)].join('|');
+    if(k===SR.chartKey)return;SR.chartKey=k;
+    if(cvs.width!==Math.round(cw*dpr)){cvs.width=Math.round(cw*dpr);cvs.height=Math.round(ch*dpr);cvs.style.width=cw+'px';cvs.style.height=ch+'px'}
+    const g=cvs.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
+    const L=34,Rr=8,T=18,B=24,pw=cw-L-Rr,ph=ch-T-B,ymax=Math.ceil(Math.max(...D.curve.tot)*1.08/10)*10,X=h=>L+h/24*pw,Y=v=>T+ph-v/ymax*ph;
+    g.font='12px system-ui';g.fillStyle='#4a5566';g.strokeStyle='#e3e8ef';g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+    for(let v=0;v<=ymax;v+=10){g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();g.fillText(v,L-4,Y(v))}
+    g.textAlign='center';g.textBaseline='top';for(let h=0;h<=24;h+=3)g.fillText(h,X(h),T+ph+5);
+    g.textAlign='left';g.textBaseline='top';g.fillText('flashes/s',2,0);g.textAlign='right';g.fillText('UTC hour',L+pw,0);
+    const line=(arr,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();for(let i=0;i<=96;i++){const v=arr[i%96];i?g.lineTo(X(i/4),Y(v)):g.moveTo(X(0),Y(v))}g.stroke()};
+    D.curve.reg.forEach((a,i)=>line(a,REG[i].col,1.6));line(D.curve.tot,'#1d2430',2.4);
+    for(const s of SRT){const x=X(s.t);g.fillStyle=REG[s.r].col;g.beginPath();g.moveTo(x-5,T-1);g.lineTo(x+5,T-1);g.lineTo(x,T+7);g.closePath();g.fill()} // ▼ SR records
+    const i=ut*4,i0=Math.floor(i)%96,f=i-Math.floor(i),v=D.curve.tot[i0]*(1-f)+D.curve.tot[(i0+1)%96]*f,x=X(ut);
+    g.strokeStyle='#0b7a75';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();g.setLineDash([]);
+    g.fillStyle='#0b7a75';g.beginPath();g.arc(x,Y(v),4,0,7);g.fill();g.font='600 12px system-ui';g.textBaseline='bottom';g.textAlign=x>L+pw*0.6?'right':'left';
+    const lt=`map time ${String(Math.floor(ut)).padStart(2,'0')}:${String(Math.floor(ut%1*60)).padStart(2,'0')} UTC · ${v.toFixed(1)}/s`,lx=x+(g.textAlign==='left'?6:-6),ly=T+ph-4;
+    g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(lt,lx,ly);g.fillText(lt,lx,ly);
+  }
+  function peakText(){
+    const D=SR.data;if(!D)return '';const pk=a=>{let m=0;for(let i=1;i<96;i++)if(a[i]>a[m])m=i;return m/4},mn=a=>{let m=0;for(let i=1;i<96;i++)if(a[i]<a[m])m=i;return m/4};
+    const hh=h=>`${String(Math.floor(h)).padStart(2,'0')}:${String(Math.round(h%1*60)).padStart(2,'0')}`,T_=D.curve.tot,mx=Math.max(...T_),mi=Math.min(...T_),me=T_.reduce((s,v)=>s+v,0)/96;
+    return `Model peaks (UTC): ${REG.map((R_,g)=>`${R_.name.replace(' & SE Asia','')} ${hh(pk(D.curve.reg[g]))}`).join(', ')}. Global: high ${mx.toFixed(1)}/s at ${hh(pk(T_))}, low ${mi.toFixed(1)}/s at ${hh(mn(T_))}, `+
+      `daily mean ${me.toFixed(1)}/s; (high − low) ÷ mean = (${mx.toFixed(1)} − ${mi.toFixed(1)}) ÷ ${me.toFixed(1)} = ${Math.round((mx-mi)/me*100)}%.`;
+  }
+  function info(){
+    if(!SR.on)return;const now=performance.now();if(now-SR.lastUI<250)return;SR.lastUI=now;readout();chart();
+    const pt=$('srPeaks');if(pt&&SR.data&&!pt._d){pt._d=1;pt.textContent=peakText()}
+  }
+  function freqRows(){
+    const c=299792.458,a=6371,f0=c/(2*Math.PI*a),meas=[7.8,14.1,20.3,26.3,32.5];
+    return {f0,rows:meas.map((m,i)=>{const n=i+1,s=Math.sqrt(n*(n+1)),fi=s*f0;return `<tr><td>${n}</td><td>√${n*(n+1)} × ${f0.toFixed(3)} = ${s.toFixed(3)} × ${f0.toFixed(3)} = <b>${fi.toFixed(1)}</b></td><td><b>${m}</b></td><td>${(m/fi).toFixed(2)}</td></tr>`}).join('')};
+  }
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#srBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#srBox .srt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#srBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#srBox input{width:18px;height:18px}
+#srBox .srt>label:first-child{font-weight:600}
+#srMore .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0}
+#srLeg{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--mute);margin:4px 0}#srLeg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.2)}
+#srLeg i.ln{height:0;border-top:2px dashed #1d2430;box-shadow:none;vertical-align:3px}
+#srRead div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#srRead span{color:var(--mute)}
+#srInfo summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 4px}
+#srInfo p,#srInfo li{margin:5px 0;line-height:1.4}#srInfo .note{color:var(--mute);font-size:12px}
+#srInfo .tw{overflow-x:auto}#srInfo table{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#srInfo th,#srInfo td{padding:3px 6px;border-top:1px solid var(--line);text-align:left}#srInfo th{color:var(--mute);font-weight:600}
+#srChart{display:block;max-width:100%}#srCk{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mute)}#srCk i{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:4px}
+@media (max-width:600px){#srInfo .note{font-size:13px}}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#srBox{margin:4px 0;padding:2px 10px}}`;
+    document.head.appendChild(css);
+    const F=freqRows(),b=document.createElement('div');b.id='srBox';
+    b.innerHTML=`<div class="srt"><label><input type="checkbox" id="srOn"> 〰 Schumann resonance</label></div>
+<div id="srMore" hidden>
+<div class="row"><label><input type="checkbox" id="srSt" checked> ⚡ Storm chimneys</label><label><input type="checkbox" id="srMd" checked> Ringing pattern</label></div>
+<div class="row"><div class="seg"><button id="srE">E field (vertical)</button><button id="srH">H field (horizontal)</button></div>
+<div class="seg"><button id="srN1">n = 1 · 7.8 Hz</button><button id="srN2">n = 2 · 14 Hz</button></div></div>
+<div class="row"><button class="solo" id="srAuto">⚡ Most active now</button><button class="solo" id="srPick">📌 Pick a source</button></div>
+<div id="srLeg"></div><div id="srRead"></div>
+<details id="srInfo"><summary>ℹ About the Schumann resonance ▾</summary>
+<p>Lightning (about 46 flashes a second worldwide) makes radio waves at very low frequencies. Below the ionosphere they travel all the way around the Earth and meet themselves, so the gap between the ground and the ionosphere rings like a bell at a few set notes: the Schumann resonances. Most of the energy comes from three tropical "chimneys": the Americas, Africa, and the Maritime Continent and Southeast Asia, each brightest in its own late afternoon.</p>
+<div style="width:100%;max-width:560px"><canvas id="srChart" aria-label="Global lightning by UTC hour"></canvas></div>
+<div id="srCk"><span><i style="background:#1d2430;height:4px"></i>whole world</span>${REG.map(R_=>`<span><i style="background:${R_.col}"></i>${R_.name}</span>`).join('')}<span>▼ chimney times in Schumann resonance records</span></div>
+<p class="note">Chart: the same model the map draws (NASA LIS/OTD annual-mean lightning × each place's daily cycle), summed by UTC hour. The dashed line follows the map's time. <span id="srPeaks"></span> The ▼ marks: Schumann resonance stations usually see the Asian, African and American chimneys at around 8, 15 and 20 UT (Williams et al. 2021, using records from Nagycenk, Hungary, and five other stations). The model's Asian peak comes later than 8 UT because its box takes in India and Australia as well as the Maritime Continent, and a station's view also depends on its distance from each chimney (see the ringing pattern). Mach et al. (2011) give a 35% daily swing for global lightning from the same satellites, similar to this model's (the two may define the swing differently).</p>
+<p><b>The notes (mode frequencies).</b> For a perfect cavity with perfectly conducting walls, f<sub>n</sub> = (c ÷ 2πa) × √(n(n+1)), with c = 299,792 km/s and a = Earth's radius, 3,959 mi (6,371 km): c ÷ 2πa = 299,792 ÷ (2π × 6,371) = ${F.f0.toFixed(3)} Hz.</p>
+<div class="tw"><table><thead><tr><th>n</th><th>ideal, Hz</th><th>measured, Hz</th><th>ratio</th></tr></thead><tbody>${F.rows}</tbody></table></div>
+<p>The measured notes are about a quarter lower than the ideal ones. The lower edge of the ionosphere is a poor conductor, not a metal wall, so the wave loses energy on every trip and travels slower than light around the cavity, at about 0.74 to 0.79 of c (the ratio column). That lowers every note and makes the peaks broad. The measured values also drift a little with the time of day, the season and the station. The set 7.8, 14.3, 20.8, 27.3 and 33.8 Hz is also widely quoted; I couldn't trace it to an original measurement, so the table uses Madden &amp; Thomson's.</p>
+<p><b>Wavelength.</b> The n = 1 wave is about as long as the Earth is around: λ = c ÷ f = 299,792 km/s ÷ 7.8 Hz = 38,435 km = 23,882 mi, against a circumference of 2π × 3,958.8 mi = 24,874 mi (96%).</p>
+<p><b>Day and night.</b> The cavity's ceiling, the bottom of the ionosphere, sits about 43 mi (70 km) up by day and about 56 mi (90 km) at night; the conducting edge that sets the resonances is near 39 mi (63 km). A rough geometric estimate, using the middle of the cavity as its radius: (6,371 + 45) ÷ (6,371 + 35) = 1.0016, so the n = 1 note would shift by only 0.16%, about 0.01 Hz. Measured day–night changes are bigger than that because they mostly come from changes in the ionosphere's conductivity (the losses), not just its height.</p>
+<p><b>The ringing pattern.</b> For one storm and a uniform cavity, each mode's vertical electric field follows P<sub>n</sub>(cos θ) and its horizontal magnetic field follows dP<sub>n</sub>/dθ, where θ is the angle around the Earth from the storm. For n = 1: E ∝ cos θ, zero on the ring 90° away (${miTxt(90)}, a quarter of the way around), with opposite signs at the storm and its antipode; H ∝ sin θ, zero at the storm and the antipode, strongest on that 90° ring. For n = 2: E ∝ (3cos²θ − 1) ÷ 2, zero at 54.7° (${miTxt(54.7356)}) and 125.3° (${miTxt(125.2644)}); H ∝ 3 cos θ sin θ, zero on the 90° ring and strongest at 45° and 135°. This is the idealized pattern: the real cavity is lopsided (day side lower than night side), and a station records the sum of all the world's storms at once.</p>
+<p class="note">Sources: lightning, NASA LIS/OTD 0.5° High Resolution Full Climatology V2.3.2015 (Cecil 2015, doi:10.5067/LIS/LIS-OTD/DATA311; NASA data, no use restrictions), summed to 2.5° cells; this file's total is 46.2 flashes/s against 46 in Cecil, Buechler &amp; Blakeslee (2014), Atmos. Res. 135–136, 404–414. Daily cycle: Liu &amp; Zipser (2008), GRL 35, L04819, Table 2 (first-harmonic peak time and size for TRMM LIS flashes, 20°S–20°N: all land 17:30 local and 52%, ocean 02:33 and 21%, Amazon 16:22 and 52%, Congo 17:17 and 47%, Indonesia 17:47 and 54%); it is applied everywhere, outside the tropics too, and the annual mean leaves out the seasons. Chimney times: Williams et al. (2021), JGR Atmospheres 126, e2020JD033526. Daily swing: Mach, Blakeslee, Bateman &amp; Bailey (2011), 14th Int. Conf. on Atmospheric Electricity. Measured and ideal notes: Madden &amp; Thomson (1965), as given by Beamish &amp; Tzanis (1986), J. Atmos. Terr. Phys. 48, 187–203 (ideal 10.6, 18.4 and 26.0 Hz for the first three; the small differences from the table come from the radius used); 63 km edge, same paper. Day and night heights: "Earth–ionosphere waveguide", Wikipedia.</p>
+</details></div>`;
+    host.appendChild(b);
+    $('srOn').onchange=e=>{SR.on=e.target.checked;if(SR.on)load();else setPicking(false);ui()};
+    $('srSt').onchange=e=>{SR.storms=e.target.checked;ui()};$('srMd').onchange=e=>{SR.mode=e.target.checked;ui()};
+    $('srE').onclick=()=>{SR.field='E';ui()};$('srH').onclick=()=>{SR.field='H';ui()};
+    $('srN1').onclick=()=>{SR.n=1;ui()};$('srN2').onclick=()=>{SR.n=2;ui()};
+    $('srAuto').onclick=()=>{SR.auto=true;SR.src=null;setPicking(false);ui()};
+    $('srPick').onclick=()=>setPicking(!SR.picking);
+    $('srInfo').addEventListener('toggle',e=>{SR.open=e.target.open;SR.chartKey='';SR.lastUI=0;info()});
+    addEventListener('resize',()=>{SR.chartKey=''});
+    // one-shot map pick, caught on the map's container before the map's own tap handlers (so the tap does nothing else), as in the ground view
+    cv.parentNode.addEventListener('click',e=>{
+      if(!SR.picking||e.target!==cv)return;e.stopPropagation();e.preventDefault();
+      const m=mapPt(e),q=unproj(m.x,m.y); // shared helper: inverts the map zoom/pan
+      setPicking(false);if(!q||(isFit()&&q.lat<-60))return;SR.src={lat:q.lat,lon:q.lon};SR.auto=false;ui();
+    },true);
+    // any other tap tool or a route pick cancels a pending pick
+    document.addEventListener('click',e=>{if(SR.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick'))setPicking(false)},true);
+    $('route').addEventListener('change',()=>{if(SR.picking)setPicking(false)});
+    ui();
+  }
+  registerPlugin({name:'schumann',init,draw,info});
+  // test hook (accuracy checks and timing)
+  window.__schumann={SR,REG,S1,NODES,PEAKS,field,rates,source,dens,densAt,freqRows,load,setPicking,view,paint};
+})();
+
+}
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
 // ===== 🌐 Globe and ⧉ Compare =====
 // A 3D Earth that shows the SAME picture as the map, from the same code. three.js r187 (MIT, mrdoob and contributors), tree-shaken and minified into
