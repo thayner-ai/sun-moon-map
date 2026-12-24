@@ -136,3 +136,11 @@ Model numbers: R = 3,958.8 mi; globe hidden = (d − √(2R′h))² ÷ (2R′), 
 | Semicircular canal threshold ≈ 2°/s | — | https://www.faa.gov/pilots/training/airman_education/topics_of_interest/spatial_disorientation | FAA |
 | Attitude indicator re-erects ≈ 8°/min (pendulous vanes) | — | https://www.faatest.com/books/IFRH/4-4.htm (older IFH edition, third-party mirror) | Handbook mirror |
 Model numbers: λ = 632.8 nm; R = 6,371 km = 3,440.06 nmi; g = 9.80665; Schuler T = 2π√(R/g) = 5,064 s; transport rate at 500 kt 8.33°/h. Flat R-tuned INS: θ′ = v_c/R, e′ = −gθ → v_c = v cos(ω_s t) (checked by numeric integration). Illustrative globe level error 0.1 mrad (not measured).
+
+## Schumann resonance layer (index.html, plugin 75-schumann.js)
+- Lightning: NASA LIS/OTD 0.5° High Resolution Full Climatology V2.3.2015 (Cecil 2015, doi:10.5067/LIS/LIS-OTD/DATA311; NASA data, no use restrictions). Summed to 2.5° land/water cells in data/lightning-lisotd.json by tools/schumann/build-lightning.py. GHRC is not reachable from the build machine, so the file came from a public GitHub course copy (bausteine-der-datenanalyse/m-einlesen-strukturierter-datensaetze, skript/01-daten/LISOTD_HRFC_V2.3.2015.nc). Check: total 46.20 flashes/s vs 46 in Cecil, Buechler & Blakeslee (2014), Atmos. Res. 135–136, 404–414.
+- Daily cycle: Liu & Zipser (2008), GRL 35, L04819, Table 2 (first-harmonic phase/amplitude of TRMM LIS flashes: land 17:30/52%, ocean 02:33/21%, Amazon 16:22/52%, Congo 17:17/47%, Indonesia 17:47/54%).
+- Chimney times in SR records (~8, 15, 20 UT; Nagycenk 47.6°N 16.7°E among six stations): Williams et al. (2021), JGR Atmos. 126, e2020JD033526.
+- Global lightning daily swing 35%: Mach, Blakeslee, Bateman & Bailey (2011), XIV ICAE, Rio de Janeiro (NTRS 20110016037).
+- Measured modes 7.8, 14.1, 20.3, 26.3, 32.5 Hz and ideal 10.6, 18.4, 26.0 Hz: Madden & Thomson (1965) as quoted by Beamish & Tzanis (1986), JATP 48, 187–203 (also the ~63 km dividing line between lowering and raising the notes). Lightning file: its history attribute names V2.3.2014, converted with NCO in 2016; total checked against Cecil 2014.
+- D-region heights ~70 km day / ~90 km night: Wikipedia, "Earth–ionosphere waveguide".
