@@ -102,7 +102,7 @@ table.ft th{color:var(--mute);font-weight:600}
 
 <section class="card" aria-labelledby="dialH">
   <h2 id="dialH">Heading indicator left alone: drift over time</h2>
-  <p class="note">A free directional gyro with no latitude correction, set to the true course at time 0 and never reset, while the aircraft holds a straight path (a great circle on the globe, a straight line on the plane) at the calculator's latitude, speed and course. The needle shows what the instrument reads; the gray tick is the aircraft's true course at that moment. Earth rate plus transport wander only; friction drift in a real instrument (which the FAA says is the main reason to reset) is left out.</p>
+  <p class="note">A free directional gyro with no latitude correction, set to the true course at time 0 and never reset, while the aircraft holds a straight path (a great circle on the globe, a straight line on the plane) at the calculator's latitude, speed and course. The orange line at the top marks what the instrument reads; the gray tick on the card is the aircraft's true course at that moment. Earth rate plus transport wander only; friction drift in a real instrument (which the FAA says is the main reason to reset) is left out.</p>
   <div class="dials">
     <div class="dial"><div class="cap">Globe</div><canvas id="d0" width="200" height="200" aria-label="Globe heading indicator"></canvas><div class="rd" id="r0"></div></div>
     <div class="dial"><div class="cap">Flat (app)</div><canvas id="d1" width="200" height="200" aria-label="Flat heading indicator"></canvas><div class="rd" id="r1"></div></div>
@@ -252,7 +252,8 @@ const W=7.292115e-5, DEG=180/Math.PI, EH=W*3600*DEG; // Earth rate, °/h
 const RNM=3440.06, RM=6371000, G0=9.80665, NMDEG=60.04; // globe radius nmi, m; flat map nmi per degree from the pole
 const PRE=[['Idaho Falls',43.51],['Anchorage',61.17],['Adak',51.88],['Sydney',-33.95],['Wettzell',49.14]];
 const $=id=>document.getElementById(id);
-const f=(x,dp=2)=>(Object.is(x,-0)?0:x).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const f=(x,dp=2)=>{const v=Object.is(x,-0)?0:x;const t=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});return (v<0&&+t!==0?'−':'')+t};
+const q=(x,dp=2)=>x<0?`(${f(x,dp)})`:f(x,dp); // negatives in parentheses inside formulas
 let LAT=43.51,GS=500,HDG=90;
 function model(){
   const s=Math.sin(LAT/DEG),c=Math.cos(LAT/DEG),t=Math.tan(LAT/DEG);
@@ -273,21 +274,21 @@ function render(){
   const T=2*Math.PI*Math.sqrt(RM/G0);
   const gl=`<div class="col"><h3>Globe</h3>
   <p class="big">Gyro drift <b>${f(m.gD)} °/h</b> (${f(m.gD/4)}° per 15 min)</p>
-  <div class="math">Earth rate, vertical = 15.041 × sin ${f(LAT)}° = 15.041 × ${f(m.s,4)} = ${f(m.ve,3)} °/h
-Earth rate, horizontal = 15.041 × cos ${f(LAT)}° = 15.041 × ${f(m.c,4)} = ${f(m.ho,3)} °/h
+  <div class="math">Earth rate, vertical = 15.041 × sin ${q(LAT)}° = 15.041 × ${q(m.s,4)} = ${f(m.ve,3)} °/h
+Earth rate, horizontal = 15.041 × cos ${q(LAT)}° = 15.041 × ${f(m.c,4)} = ${f(m.ho,3)} °/h
 Transport wander = −v_east × tan(lat) ÷ R
-= −${f(m.vE,1)} × ${f(m.t,4)} ÷ 3,440.06 rad/h = ${f(m.gTW,3)} °/h
-Drift = −${f(m.ve,3)} + (${f(m.gTW,3)}) = ${f(m.gD,3)} °/h</div>
+= −${q(m.vE,1)} × ${q(m.t,4)} ÷ 3,440.06 rad/h = ${f(m.gTW,3)} °/h
+Drift = −${q(m.ve,3)} + ${q(m.gTW,3)} = ${f(m.gD,3)} °/h</div>
   <p class="big">Level turns at <b>${f(m.tr,2)} °/h</b> (${f(m.tr/3600,4)} °/s)</p>
   <div class="math">Transport rate = ${f(GS,0)} ÷ 3,440.06 rad/h × 57.2958 = ${f(m.tr,3)} °/h</div>
   <p class="big">Schuler period <b>${f(T/60,1)} min</b></p>
   <div class="math">2π √(6,371,000 ÷ 9.80665) = 2π × ${f(Math.sqrt(RM/G0),1)} = ${f(T,0)} s</div>
-  <p class="big">IRS: north signal <b>${f(m.ho,2)} °/h</b>; latitude found = arctan(${f(m.ve,3)} ÷ ${f(m.ho,3)}) = <b>${f(Math.atan2(m.ve,m.ho)*DEG)}°</b></p></div>`;
+  <p class="big">IRS: north signal <b>${f(m.ho,2)} °/h</b>; latitude found = arctan(${q(m.ve,3)} ÷ ${f(m.ho,3)}) = <b>${f(Math.atan2(m.ve,m.ho)*DEG)}°</b></p></div>`;
   const fl=`<div class="col"><h3>Flat (app)</h3>
   <p class="big">Gyro drift <b>${f(m.fD)} °/h</b> (${f(m.fD/4)}° per 15 min)</p>
   <div class="math">Earth rate, vertical = 0 °/h; horizontal = 0 °/h (ground doesn't turn)
-r = (90 − ${f(LAT)}) × 60.04 = ${f(m.rnm,0)} nmi
-Transport wander = −v_east ÷ r = −${f(m.vE,1)} ÷ ${f(m.rnm,0)} rad/h = ${f(m.fTW,3)} °/h</div>
+r = (90 − ${q(LAT)}) × 60.04 = ${f(m.rnm,0)} nmi
+Transport wander = −v_east ÷ r = −${q(m.vE,1)} ÷ ${f(m.rnm,0)} rad/h = ${f(m.fTW,3)} °/h</div>
   <p class="big">Level turns at <b>0 °/h</b></p>
   <div class="math">Level is the same direction everywhere on a plane</div>
   <p class="big">Schuler period <b>none</b> (R → ∞)</p>
@@ -298,7 +299,7 @@ Transport wander = −v_east ÷ r = −${f(m.vE,1)} ÷ ${f(m.rnm,0)} rad/h = ${f
   <div class="math">Earth rate, vertical ≈ 15.041 °/h everywhere
 Outward push = Ω² r = (7.292×10⁻⁵)² × ${f(m.r_m/1000,0)} km = ${f(m.cen,4)} m/s²
 Level tilts ${f(m.tilt,3)}° → horizontal = 15.041 × sin ${f(m.tilt,3)}° = ${f(m.dh,4)} °/h
-Drift = −15.041 + (${f(m.fTW,3)}) = ${f(m.dD,3)} °/h</div>
+Drift = −15.041 + ${q(m.fTW,3)} = ${f(m.dD,3)} °/h</div>
   <p class="big">Level turns at <b>0 °/h</b> as you travel</p>
   <p class="big">IRS: north signal <b>${f(m.dh,3)} °/h</b>; latitude found ≈ <b>${f(90-m.tilt)}°</b></p></div>`;
   $('out').innerHTML=gl+fl+dc;
@@ -333,7 +334,7 @@ function drawDials(){
     const truth=wrap(HDG-tw*h), read=wrap(truth+drift*h);
     dial($(id),read,truth);
     const err=drift*h;
-    $(rid).innerHTML=`reads ${f(read,1)}° · true ${f(truth,1)}°<br>off by ${f(err,1)}°`;
+    $(rid).innerHTML=`reads ${f(read,1)}° · true ${f(truth,1)}°<br>off by ${err>0?'+':''}${f(err,1)}°`;
   }
   $('tml').textContent=`${tmin} min after setting`;
 }

@@ -96,3 +96,24 @@ Accessed 2026-12-12. Score after Aug 2, 2027 against timed observer reports (±1
 | King Edward Point (54°16′55″S 36°29′35″W) | −6° 54.0′ | −56° 15.8′ | https://eap.bgs.ac.uk/data_service/data/bulletins/kep/2023/kep_dec23.pdf |
 Globe values: WMM2020 (npm geomagnetism) at Dec 15, 2023. Accessed 2026-12-12.
 
+
+## Test 15 — Flight instruments: gyros sense the Earth turning (accessed 2026-12-24)
+Numbered 15, not 14, because Test 14 (line of sight) is on the unmerged line-of-sight branch.
+| Number | Value | Source | Type |
+|---|---|---|---|
+| Earth rotation rate | ω = 7,292,115 × 10⁻¹¹ rad/s (= 15.0411°/h) | https://www.unoosa.org/pdf/icg/2012/template/WGS_84.pdf | Standard |
+| Ring sizes (G 4×4 m; C-II 1×1 m; UG1 21×17.5 m, P 77 m; UG2 21×39.7 m, P 121.4 m); Wettzell 49.14441 N; Cashmere 43.57694 S; Sagnac G 0.349, C-II 0.079, UG1 1.513, UG2 2.177 kHz | — | https://arxiv.org/pdf/0707.1377 (Schreiber et al., Tables 1–2) | Peer/preprint |
+| G Sagnac 348.635 Hz; C-II 79.4 Hz; Δf = 4A·Ω/(λP) | — | https://arxiv.org/pdf/physics/0406156 | Peer/preprint |
+| G ring 4 m sides, beat 348.5 Hz | — | https://www.tum.de/en/news-and-events/all-news/press-releases/details/tum-makes-first-daily-current-measurements-of-changes-in-the-earths-rotation | Press release |
+| Laseref V alignment: 5 min at equator to 10 min at 70°, extended up to 82.5° | — | https://spaces.awi.de/download/attachments/318727449/Laseref-V_ProductInfo.pdf?api=v2 (Honeywell, hosted by AWI) | Manufacturer |
+| 737NG: 5 min equator to 17 min at 78°15′; computes own latitude, compares with entered | — | https://www.slideshare.net/slideshow/b737ng-irs/16543375 | Secondary (training slides) |
+| 747 FCOM high-latitude alignment above 70°12′, 17 min; ADIRU limit 78°14.75′ | — | https://www.pprune.org/tech-log/printthread-621226-latitude-limitations-use-irs-3.html | Secondary (forum quotes) |
+| IRS aligns to true north from Earth rotation; Schuler loop 84.4 min | — | https://skybrary.aero/node/23530 | Reference |
+| WP-3D (Carousel-IV INS, ~100 m/s): Schuler ground-speed errors ≈ ±1 m/s | — | https://www2.mmm.ucar.edu/people/burns/files/jtech99_v16_khelif_p3paper.pdf (Khelif, Burns & Friehe 1999) | Peer |
+| NCAR Schuler form 2π/5067 s; position errors < 1.0 nmi/h within spec | — | https://ncar.github.io/aircraft_ProcessingAlgorithms/3-the-state-of-the-aircraft | Technical doc |
+| Platform rotates at Earth rate + vehicle transport rate | — | https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/2ebdf0f79724d62c7f183da7db44a0a2_MIT16_07F09_Lec31.pdf (MIT OCW 16.07, Lec 31) | Course |
+| Heading indicator: friction drift; up to 15°/h from Earth rotation; check ~every 15 min; dip | — | https://www.faa.gov/sites/faa.gov/files/10_phak_ch8.pdf (PHAK ch. 8, pp. 8-20, 8-22, 8-25–26) | Handbook |
+| ω sin latitude drift, latitude nut, transport wander | — | https://en.wikipedia.org/wiki/Heading_indicator | Secondary |
+| Semicircular canal threshold ≈ 2°/s | — | https://www.faa.gov/pilots/training/airman_education/topics_of_interest/spatial_disorientation | FAA |
+| Attitude indicator re-erects ≈ 8°/min (pendulous vanes) | — | https://www.faatest.com/books/IFRH/4-4.htm (older IFH edition, third-party mirror) | Handbook mirror |
+Model numbers: λ = 632.8 nm; R = 6,371 km = 3,440.06 nmi; g = 9.80665; Schuler T = 2π√(R/g) = 5,064 s; transport rate at 500 kt 8.33°/h. Flat R-tuned INS: θ′ = v_c/R, e′ = −gθ → v_c = v cos(ω_s t) (checked by numeric integration). Illustrative globe level error 0.1 mrad (not measured).
