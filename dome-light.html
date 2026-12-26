@@ -236,12 +236,12 @@ $('now').addEventListener('click',()=>{const n=new Date();st.day=Date.UTC(n.getU
 let LAND=null;fetch('data/land-110m.json').then(r=>r.json()).then(t=>{const f=topojson.feature(t,t.objects.land);LAND=[];
   for(const g of f.features){const polys=g.geometry.type==='Polygon'?[g.geometry.coordinates]:g.geometry.coordinates;for(const p of polys)for(const ring of p)LAND.push(ring.map(([lo,la])=>L.feXY(la,lo)))}drawTop()}).catch(()=>{});
 // ---------- side view (SVG)
-function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode==='snow'?M.tShell:0),M.H)*1.06,sc=W*0.94/(2*RIM),Hh=Math.round(zmax*sc+60);svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
-  const X=s=>W/2+s*sc,Y=z=>Hh-30-z*sc,s=L.subsolar(A,new Date(tNow())),sp=L.sun3(M,s);let ang=Math.atan2(sp[1],sp[0]);if(Math.hypot(sp[0],sp[1])<1)ang=0;const ux=Math.cos(ang),uy=Math.sin(ang);
-  const sS=sp[0]*ux+sp[1]*uy;let h=`<rect x="0" y="${Y(0)}" width="${W}" height="30" fill="#2a3b2c"/>`;
+function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode==='snow'?M.tShell:0),M.H)*1.06,sc=W*0.94/(2*RIM),cw=svg.clientWidth||1000,fs=Math.max(14,Math.min(34,14*1000/cw)),band=Math.round(fs+14),Hh=Math.round(zmax*sc+band+fs*2.8);svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+  const X=s=>W/2+s*sc,Y=z=>Hh-band-z*sc,s=L.subsolar(A,new Date(tNow())),sp=L.sun3(M,s);let ang=Math.atan2(sp[1],sp[0]);if(Math.hypot(sp[0],sp[1])<1)ang=0;const ux=Math.cos(ang),uy=Math.sin(ang);
+  const sS=sp[0]*ux+sp[1]*uy;let h=`<rect x="0" y="${Y(0)}" width="${W}" height="${band}" fill="#2a3b2c"/>`;
   const ell=(a,cc)=>{let d='';for(let i=0;i<=180;i++){const t=Math.PI-i/180*Math.PI;d+=(i?'L':'M')+X(a*Math.cos(t)).toFixed(1)+' '+Y(cc*Math.sin(t)).toFixed(1)}return d};
   h+=`<path d="${ell(RIM,c)}" fill="rgba(120,160,255,.05)" stroke="#8fb3ff" stroke-width="2"/>`;if(M.mode==='snow')h+=`<path d="${ell(RIM+M.tShell,c+M.tShell)}" fill="none" stroke="#8fb3ff" stroke-width="1" opacity=".6"/>`;
-  if(M.mode==='refr'){const hl=L.hLayer(M);h+=`<rect x="${X(-RIM)}" y="${Y(Math.max(hl,60))}" width="${X(RIM)-X(-RIM)}" height="${Y(0)-Y(Math.max(hl,60))}" fill="rgba(127,209,255,.18)"/><text x="${X(-RIM)+6}" y="${Y(Math.max(hl,60))-4}" fill="#7fd1ff" font-size="13">refracting layer (${fmt(hl,1)} mi; drawn at least 60 mi thick)</text>`}
+  if(M.mode==='refr'){const hl=L.hLayer(M);h+=`<rect x="${X(-RIM)}" y="${Y(Math.max(hl,60))}" width="${X(RIM)-X(-RIM)}" height="${Y(0)-Y(Math.max(hl,60))}" fill="rgba(127,209,255,.18)"/><text x="${X(-RIM)+6}" y="${Y(Math.max(hl,60))-4}" fill="#7fd1ff" font-size="${fs*0.93}">refracting layer (${fmt(hl,1)} mi; drawn at least 60 mi thick)</text>`}
   const sp2=L.sidePaths(M,s,M.emit==='iso'?48:28);
   for(const p of sp2.paths){let seg='',col='#f2c14e',ex=false;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],sa=a[0]*ux+a[1]*uy,sb=b[0]*ux+b[1]*uy;
       if(i>=2)col='#ff5fa2';if(p.exit&&i===p.length-1)col='#8a94a6';h+=`<line x1="${X(sa).toFixed(1)}" y1="${Y(a[2]).toFixed(1)}" x2="${X(sb).toFixed(1)}" y2="${Y(b[2]).toFixed(1)}" stroke="${col}" stroke-width="1.3" opacity=".8"/>`}}
@@ -250,9 +250,9 @@ function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode
   const tw=townObj(),tp=L.feXY(tw.lat,tw.lon),tS=tp[0]*ux+tp[1]*uy,off=Math.abs(-tp[0]*uy+tp[1]*ux);
   h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#7fd1ff" stroke-dasharray="5 5" stroke-width="1.5"/><circle cx="${X(tS)}" cy="${Y(0)}" r="6" fill="#7fd1ff"/>`;
   const gh=L.ghosts(M,sp,L.obs3(tw.lat,tw.lon));for(const g of gh.slice(0,3)){const gs=g.P[0]*ux+g.P[1]*uy;h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(gs)}" y2="${Y(g.P[2])}" stroke="#ff5fa2" stroke-dasharray="3 4"/><line x1="${X(gs)}" y1="${Y(g.P[2])}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#ff5fa2" stroke-dasharray="3 4"/><circle cx="${X(gs)}" cy="${Y(g.P[2])}" r="5" fill="#ff5fa2"/>`}
-  h+=`<text x="${X(-RIM)}" y="${Hh-10}" fill="#cfd8e6" font-size="14">rim (South Pole)</text><text x="${X(0)-30}" y="${Hh-10}" fill="#cfd8e6" font-size="14">North Pole</text><text x="${X(RIM)-120}" y="${Hh-10}" fill="#cfd8e6" font-size="14">rim (South Pole)</text>`;
-  h+=`<text x="${Math.min(W-200,X(sS)+12)}" y="${Y(M.H)-10}" fill="#f2c14e" font-size="14">Sun, ${fmt(M.H)} mi up</text><text x="12" y="20" fill="#cfd8e6" font-size="14">Dome ${fmt(c)} mi high · ${{none:'no dome effect',mirror:'mirror, '+fmt(M.R*100)+'%',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</text>`;
-  h+=`<text x="12" y="40" fill="#7fd1ff" font-size="13">${tw.name}${off>200?` (shown ${fmt(off)} mi off this slice, moved onto it)`:''}${gh.length?` · ${gh.length} reflected image${gh.length>1?'s':''} (pink)`:''}</text>`;
+  h+=`<text x="${X(-RIM)}" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text><text x="${X(0)}" text-anchor="middle" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">North Pole</text><text x="${X(RIM)}" text-anchor="end" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text>`;
+  h+=`<text x="${X(sS)>W*0.6?X(sS)-12:X(sS)+12}" text-anchor="${X(sS)>W*0.6?'end':'start'}" y="${Y(M.H)-12}" fill="#f2c14e" font-size="${fs}">Sun, ${fmt(M.H)} mi up</text><text x="12" y="${fs+4}" fill="#cfd8e6" font-size="${fs}">Dome ${fmt(c)} mi high · ${{none:'no dome effect',mirror:'mirror, '+fmt(M.R*100)+'%',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</text>`;
+  h+=`<text x="12" y="${20+fs*1.3}" fill="#7fd1ff" font-size="${fs*0.93}">${tw.name}${off>200?` (shown ${fmt(off)} mi off this slice, moved onto it)`:''}${gh.length?` · ${gh.length} reflected image${gh.length>1?'s':''} (pink)`:''}</text>`;
   svg.innerHTML=h}
 // ---------- top view: progressive Monte Carlo
 const top=$('top'),tg=top.getContext('2d');let TR=null,raf=0,target=0;
@@ -261,12 +261,12 @@ function stepTrace(){const t0=performance.now();let n=0;while(performance.now()-
 const ramp=[[0,0,0],[18,58,138],[192,74,138],[242,157,56],[255,255,255]];
 function col(v){if(!(v>0))return null;let t=(Math.log10(v)+6)/6;if(t<0)return null;t=Math.min(1,t)*(ramp.length-1);const i=Math.min(ramp.length-2,Math.floor(t)),f=t-i;return ramp[i].map((c,k)=>c+(ramp[i+1][k]-c)*f)}
 let img=null;
-function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+x*sc,cy-y*sc];tg.fillStyle='#0b1220';tg.fillRect(0,0,W,W);
-  if(TR&&TR.n){const G=TR.G;if(!img||img.width!==G)img=new ImageData(G,G);const d=img.data;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const k=j*G+i,x=-RIM+(i+0.5)*2*RIM/G,y=-RIM+(j+0.5)*2*RIM/G,o=((G-1-j)*G+i)*4;
+function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+x*sc,cy+y*sc]; // same orientation as the app's map (longitude 0 down, east counterclockwise)tg.fillStyle='#0b1220';tg.fillRect(0,0,W,W);
+  if(TR&&TR.n){const G=TR.G;if(!img||img.width!==G)img=new ImageData(G,G);const d=img.data;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const k=j*G+i,x=-RIM+(i+0.5)*2*RIM/G,y=-RIM+(j+0.5)*2*RIM/G,o=(j*G+i)*4;
       if(Math.hypot(x,y)>RIM){d[o+3]=0;continue}const v=st.view==='dir'?TR.rel(TR.dir,k):st.view==='ind'?TR.rel(TR.ind,k):TR.rel(TR.dir,k)+TR.rel(TR.ind,k);const c=col(v);
       if(c){d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}else{d[o]=10;d[o+1]=14;d[o+2]=26;d[o+3]=255}}
     const oc=document.createElement('canvas');oc.width=G;oc.height=G;oc.getContext('2d').putImageData(img,0,0);tg.save();tg.beginPath();tg.arc(cx,cy,RIM*sc,0,7);tg.clip();tg.imageSmoothingEnabled=true;
-    const s0=P(-RIM,RIM);tg.drawImage(oc,s0[0],s0[1],2*RIM*sc,2*RIM*sc);tg.restore()}
+    const s0=P(-RIM,-RIM);tg.drawImage(oc,s0[0],s0[1],2*RIM*sc,2*RIM*sc);tg.restore()}
   tg.strokeStyle='rgba(255,255,255,.55)';tg.lineWidth=1.2;if(LAND){tg.beginPath();for(const r of LAND){r.forEach((p,i)=>{const q=P(p[0],p[1]);i?tg.lineTo(q[0],q[1]):tg.moveTo(q[0],q[1])})}tg.stroke()}
   tg.strokeStyle='rgba(255,255,255,.25)';tg.setLineDash([3,6]);for(const la of [23.44,0,-23.44]){tg.beginPath();tg.arc(cx,cy,(90-la)*L.MI*sc,0,7);tg.stroke()}tg.setLineDash([]);
   tg.strokeStyle='#8fb3ff';tg.lineWidth=2;tg.beginPath();tg.arc(cx,cy,RIM*sc,0,7);tg.stroke();
@@ -279,7 +279,7 @@ function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+
   if(TR){const tot=TR.n;let lit=0,cells=0,indSum=0;const G=TR.G,A_=Math.pow(2*RIM/G,2);for(let k=0;k<G*G;k++){if(TR.dir[k]+TR.ind[k]>0){const v=TR.rel(TR.dir,k)+TR.rel(TR.ind,k);if(v>1e-3)lit++}}
     for(let k=0;k<G*G;k++)indSum+=TR.ind[k];let dirSum=0;for(let k=0;k<G*G;k++)dirSum+=TR.dir[k];
     $('trS').textContent=`Rays traced: ${fmt(tot)}${tot<target?' (refining…)':''} · reached the ground straight: ${fmt(dirSum/tot*100,1)}% · came back down after the dome or ground: ${fmt(indSum/tot*100,2)}% · hit the dome: ${fmt(TR.toDome/tot*100,1)}% · area brighter than 1/1,000 of overhead: ${fmt(lit*A_/1e6,1)} million sq mi of ${fmt(Math.PI*RIM*RIM/1e6,1)} million`}}
-top.addEventListener('click',e=>{const r=top.getBoundingClientRect(),sc=r.width/2/RIM*0.98,x=(e.clientX-r.left-r.width/2)/sc,y=-(e.clientY-r.top-r.height/2)/sc,rr=Math.hypot(x,y);if(rr>RIM)return;
+top.addEventListener('click',e=>{const r=top.getBoundingClientRect(),sc=r.width/2/RIM*0.98,x=(e.clientX-r.left-r.width/2)/sc,y=(e.clientY-r.top-r.height/2)/sc,rr=Math.hypot(x,y);if(rr>RIM)return;
   st.tap={lat:90-rr/L.MI,lon:Math.atan2(x,y)/D};st.town='tap';buildTownSel();drawSide();drawTop();drawTown()});
 // ---------- town card
 function townObj(){if(st.town==='tap'&&st.tap)return {...st.tap,tz:Math.round(st.tap.lon/15),name:`Tapped point ${fmt(Math.abs(st.tap.lat),2)}° ${st.tap.lat<0?'S':'N'}, ${fmt(Math.abs(st.tap.lon),2)}° ${st.tap.lon<0?'W':'E'}`};const t=TOWNS[st.town];return {...t,name:st.town}}

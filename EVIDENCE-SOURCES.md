@@ -164,3 +164,21 @@ Model numbers: λ = 632.8 nm; R = 6,371 km = 3,440.06 nmi; g = 9.80665; Schuler 
 - Denver seam (40° N, 111°–104° W, 15 distinct 30′ ticks): Denver best-fitted to Salt Lake City + Cheyenne leaves a largest gap of 0.048 in = 0.38 mi, RMS 0.026 in (computed; not measured on paper).
 - Independence of the arc: reduced to the parallel on Clarke's spheroid but checked against telegraph-timed star longitudes; a 14% length error would show as a ≈6.8° longitude mismatch (48.77° × 0.14). Semi-axis from this arc's data 6,377,897 ± 65 m with ellipticity 1/299.15: 1911 Encyclopædia Britannica, "Earth, Figure of the," vol. 8, p. 812 — https://kwx.liehendr.com/content/wikisource_en_all_maxi_2022-09/A/Page%3AEB1911_-_Volume_08.djvu/839 (EB1911 lists 29 telegraphic longitudes used; Schott lists 37 astronomic longitude stations).
 - At the arc's actual latitude ≈38°56′: globe 2,627.4 mi (+0.09%), flat 3,003 mi (+14.4%). Flat would need ≈45.4° N (arc) or 44.0° N (straight line).
+
+## Dome light simulator (dome-light.html, dome-light-core.js; accessed 2026-12-26; not a scored Evidence test)
+- Sun 3,000 mi above Earth (Rowbotham); Sun and Moon 32 mi across (Flat Earth Society model); Sun, Moon and stars "inside a dome" (Davidson) — https://en.wikipedia.org/wiki/Modern_flat_Earth_beliefs
+- Voliva: "The sun is only 32 miles across and not more than 3,000 miles from the earth" — https://en.wikipedia.org/wiki/Wilbur_Glenn_Voliva
+- Heights implied by Rowbotham's and Voliva's own examples (2,606; 2,854; up to 3,819.7 mi) — https://www.nmsr.org/wp-content/uploads/2026/07/Height-of-Sun-FE.pdf (secondary analysis)
+- Firmament = "the vast solid dome" of the Genesis narrative; no height given — https://en.wikipedia.org/wiki/Firmament ; "waters which were above the firmament": Genesis 1:7 (KJV). Dome height on the page is a free setting (no published figure found).
+- Refractive indices at 589 nm: air 1.000273, water 1.333, crown glass 1.50–1.54 (1.50 used), fused silica 1.458, ice 1.31 — https://en.wikipedia.org/wiki/List_of_refractive_indices
+- k = 0.13 — Hirt et al. 2010 (as in Test 14). Layer thickness default = 0.000273 ÷ (0.13 ÷ 3,958.8 mi) = 8.31 mi (computed).
+- Earth Bond albedo 0.294 — https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html ; Sun radius 695,700 km, apparent diameter 1,887–1,952″ (1,919″ at 1 AU) — https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html
+- Sun size through the day: Ostia sunset 1,970 ± 10″ vs ephemeris 1,947.6″ and sunset duration 190 ± 1 s (Test 10 source, Sigismondi arXiv:1106.2201); Dave Greg (NZ, Feb 12, 2016) filmed at 11°, 47°, 66°, "did not change at all", no numbers — https://www.metabunk.org/goto/post?id=188043
+- Setting Sun: horizontal extent stays 32′, refraction changes only the vertical — https://arxiv.org/pdf/physics/0204060 (Néda & Volkán); sunset = upper limb disappears below the horizon — https://en.wikipedia.org/wiki/Sunset
+- Equinox due east/west everywhere except the poles — https://earthsky.org/tonight/equinox-sun-rises-due-east-and-sets-due-west (Sep 20, 2026). Rule used: within 1.5° (the globe's own computed azimuths are off by up to 1.04°, Sydney sunrise, from refraction and declination drift).
+- South Pole one sunrise/one sunset (NOAA, Test 1 source); December "Up all day", 23.5° at solar noon Dec 21 — https://www.timeanddate.com/sun/antarctica/south-pole?month=12 (computed table); 24 h Sun time-lapse Dec 20, 2018 — https://usap.gov/news/4603
+- Sunrise/sunset Dec 21, 2025: Test 2 tables (timeanddate, NAOJ).
+- Sun −26.832 mag, full Moon −12.74 mag, 5 mag = 100× — https://en.wikipedia.org/wiki/Apparent_magnitude → ratio 433,300 (computed).
+- Moonless clear night 0.002 lux; direct sunlight 32,000–100,000 lux — https://en.wikipedia.org/wiki/Lux
+- Sun dogs: ice crystals in cirrus, 22° — https://www.metoffice.gov.uk/learning/optics/parhelion . "No second Sun or bright ring from a dome" rests on an absence of reports (no source states it).
+- Checks: tools/dome-light/check.py (hand recompute + node comparison); UI: tools/dome-light/ui-test.js.
