@@ -2415,7 +2415,7 @@ registerPlugin({name:'sats',
     const css=cv2.clientWidth||156,dpr=Math.min(window.devicePixelRatio||1,3),px=Math.round(css*dpr);
     if(cv2.width!==px){cv2.width=px;cv2.height=px}
     const c=cv2.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,css,css);
-    const cx=css/2,cy=css/2,R=css/2-17,th=trueHeading(r),rot=(th==null?0:-th)*D2R; // rotate so N points to true north
+    const cx=css/2,cy=css/2,R=Math.max(1,css/2-17),th=trueHeading(r),rot=(th==null?0:-th)*D2R; // rotate so N points to true north
     const at=(az,rad)=>{const a=az*D2R+rot;return [cx+rad*Math.sin(a),cy-rad*Math.cos(a)]};
     c.beginPath();c.arc(cx,cy,R,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5;c.strokeStyle='#5b6b80';c.stroke();
     c.beginPath();c.arc(cx,cy,R*0.5,0,7);c.lineWidth=0.8;c.strokeStyle='#d0d7e0';c.stroke(); // 45° altitude ring

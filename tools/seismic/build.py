@@ -30,7 +30,7 @@ QUAKES = [
        qml='https://earthquake.usgs.gov/product/phase-data/us1000gcii/us/1540657326040/quakeml.xml'),
   dict(id='bolivia', role='test', name='Bolivia, Jun 9, 1994', usgs='usp0006dzc',
        time='1994-06-09 00:33:16.23 UTC', lat=-13.841, lon=-67.553, depth=631.3, mag='Mw 8.2',
-       files=['bolivia_50k.csv','bolivia_150k.csv','bolivia_250k.csv'],
+       files=['bolivia_50k.csv','bolivia_150k.csv','bolivia_250k.csv','bolivia_paren.csv'],
        url='https://earthquake.usgs.gov/earthquakes/eventpage/usp0006dzc/origin/phase',
        qml='https://earthquake.usgs.gov/product/phase-data/usp0006dzc/us/1415321740300/quakeml.xml'),
 ]
@@ -38,8 +38,8 @@ QUAKES = [
 FIJI_CODES = {'1003269863':'II.FFC','1003271137':'TC.LCR2','1003271135':'II.NNA','1003271141':'NM.MGMO',
   '1003271145':'PR.CELP','1003271036':'GE.SNAA','1003270811':'AI.BELA','1003270981':'AI.JUBA',
   '1003270730':'AI.SMAI','1003271053':'II.EFI','1003271166':'IU.KBS','1003271142':'KR.FRU1','1003270876':'IU.PMSA'}
-DIRECT = {'P', '(P)', 'Pd'}            # mantle P (Pd = P with dilatational first motion, 1994 labels)
-SHADOW = lambda ph: ph in ('Pdif', 'Pdiff') or ph.startswith('PK')
+DIRECT = {'P', 'Pd'}            # after stripping brackets: (P) -> P, (Pdiff) -> Pdiff            # mantle P (Pd = P with dilatational first motion, 1994 labels)
+SHADOW = lambda ph: ph.strip('()') in ('Pdif', 'Pdiff') or ph.strip('()').startswith('PK')
 
 def geod2geoc(lat):
     return math.degrees(math.atan((1 - E2) * math.tan(math.radians(lat))))
@@ -115,7 +115,7 @@ for q in QUAKES:
     st = {}
     for r in use:
         k = (r['sta'], r['az'], r['d'])
-        cls = 'direct' if r['ph'] in DIRECT else ('shadow' if SHADOW(r['ph']) else None)
+        cls = 'direct' if r['ph'].strip('()') in DIRECT else ('shadow' if SHADOW(r['ph']) else None)
         if cls is None: continue
         if k not in st or (cls == 'direct' and st[k]['cls'] != 'direct'):
             lat, lon = destination(q['lat'], q['lon'], r['az'], r['d'])
