@@ -2659,10 +2659,11 @@ registerPlugin({name:'sats',
   // --- tap tools ---
   const OTHER=['wpPtBtn','ofPtBtn','gvPick'];
   function otherToolOn(){if(meas.on)return true;for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))return true}
-    return !!(window.__schumann&&window.__schumann.SR.picking)}
+    return !!(window.__schumann&&window.__schumann.SR.picking)||!!(window.__volc&&window.__volc.VP.picking)}
   function setPicking(v){
     if(v){if(meas.on)$('meas').click();for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
-      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false)} // one tap tool at a time
+      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false);
+      if(window.__volc&&window.__volc.VP.picking)window.__volc.setPicking(false)} // one tap tool at a time
     AC.picking=v;const b=$('acPick');if(b){b.classList.toggle('on',v||AC.area==='pick');b.textContent=v?'Tap the map…':'📌 Pick a spot'}
   }
   function hit(e){ // nearest drawn aircraft to the tap: within 16 CSS px on the map, or 16 px of the Globe's radius on the Globe
@@ -2719,7 +2720,7 @@ registerPlugin({name:'sats',
     $('acCtr').onclick=centerOn;
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(AC.on)start()});
     // any other tap tool or a route pick cancels a pending pick
-    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#vpPick'))setPicking(false)},true);
     $('route').addEventListener('change',()=>{if(AC.picking)setPicking(false)});
     // map taps (and 🌐 Globe taps, which run cv.onclick with GTAP set): a pick, or a tap on a plane opens its card; anything else goes on as before
     const prevClick=cv.onclick;
@@ -2733,7 +2734,7 @@ registerPlugin({name:'sats',
   }
   registerPlugin({name:'aircraft',init,draw,info});
   // test hook
-  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList};
+  window.__aircraft=Object.assign(window.__aircraft||{},{AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList}); // one hook object, whichever plugin defines it first
 })();
 
 }
@@ -4157,18 +4158,27 @@ registerPlugin({name:'sats',
   const PROTO_STROKE=CanvasRenderingContext2D.prototype.stroke;
   function draw(c,p){
     if(!VP.on||!VP.data)return;const t0=performance.now(),m=c.getTransform(),tc=c.canvas;
-    const key=[tc.width,tc.height,m.a,m.b,m.c,m.d,m.e,m.f,st.proj,ROT.toFixed(4),W,H,R,CX,CY,isRoute()?RC.key:'',TXS,VZ.z,VZ.x,VZ.y,VP.vol,VP.bnd,VP.trn,VP.rdg,VP.gps,VP.rings,VP.color].join('|');
+    // Sun fixed turns the map a little every frame. At 1x zoom (not Route true) the cache is drawn unturned (ROT = 0) and turned as an image, the way the
+    // base map turns its shading: about the pole in Best-fit, about the center in the pole views, slid sideways (three copies) in the Rectangle.
+    // The labels are drawn live each frame so their text stays upright. Zoomed in, the turned image would leave gaps, so there ROT stays in the key.
+    const spin=VZ.z===1&&!isRoute(),key=[tc.width,tc.height,m.a,m.b,m.c,m.d,m.e,m.f,st.proj,spin?'spin':ROT.toFixed(4),W,H,R,CX,CY,isRoute()?RC.key:'',TXS,VZ.z,VZ.x,VZ.y,VP.vol,VP.bnd,VP.trn,VP.rdg,VP.gps,VP.rings,VP.color].join('|');
     let E=VP.cache.get(tc);if(!E){E={cv:document.createElement('canvas'),k:''};if(VP.cache.size>=3)VP.cache.delete(VP.cache.keys().next().value);VP.cache.set(tc,E)}
     if(E.k!==key){const o=E.cv.getContext('2d');if(E.cv.width!==tc.width||E.cv.height!==tc.height){E.cv.width=tc.width;E.cv.height=tc.height}
       o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,E.cv.width,E.cv.height);o.setTransform(m);
       o.stroke=c.stroke!==PROTO_STROKE?function(q){if(VZ.z===1||q)return PROTO_STROKE.apply(this,arguments);const n=this.getTransform(),z=VZ.z;this.setTransform(n.a/z,n.b/z,n.c/z,n.d/z,n.e,n.f);PROTO_STROKE.call(this);this.setTransform(n)}:PROTO_STROKE;
-      const prev=ctx;ctx=o;try{render(o)}finally{ctx=prev}E.k=key;VP.renders++}
-    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(E.cv,0,0);c.restore();
+      const prev=ctx,R0=ROT;ctx=o;if(spin)ROT=0;try{render(o,!spin)}finally{ctx=prev;ROT=R0}E.k=key;VP.renders++}
+    if(!spin||!ROT){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(E.cv,0,0);c.restore()}
+    else{const im=m.inverse(),put=()=>{c.save();c.transform(im.a,im.b,im.c,im.d,im.e,im.f);c.drawImage(E.cv,0,0);c.restore()};c.save();
+      if(isFit()){c.translate(FM.px[0],FM.py[0]);c.rotate(-ROT*D2R);c.translate(-FM.px[0],-FM.py[0]);put()}
+      else if(AZ()){c.translate(CX,CY);c.rotate(-ROT*D2R);c.translate(-CX,-CY);put()}
+      else{const dx=(((ROT%360)+540)%360-180)/360*W;for(const o of [-W,0,W]){c.save();c.translate(dx+o,0);put();c.restore()}}
+      c.restore()}
+    if(spin){c.save();labels(c);c.restore()}
     if(VP.sel&&!hidden(VP.sel.lat)){const [x,y]=proj(VP.sel.lat,VP.sel.lon);c.save();c.beginPath();c.arc(x,y,mk(11),0,7);c.lineWidth=2.5;c.strokeStyle='#1d2430';c.stroke();
       c.beginPath();c.arc(x,y,mk(11)+2,0,7);c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke();c.restore()}
     VP.ms=performance.now()-t0;VP.draws++;
   }
-  function render(c){ // the whole layer, on an offscreen copy of the target (global ctx points at it, for rimPath())
+  function render(c,withLabels){ // the whole layer, on an offscreen copy of the target (global ctx points at it, for rimPath())
     const D=VP.data,J=jumpOf();c.save();
     if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
     c.lineCap='round';c.lineJoin='round';
@@ -4200,15 +4210,21 @@ registerPlugin({name:'sats',
       for(const g of Object.keys(cols)){const L=groups[g];if(!L)continue;c.beginPath();
         for(const v of L){const [x,y]=proj(v.lat,v.lon);c.moveTo(x,y-a);c.lineTo(x+a*0.9,y+a*0.62);c.lineTo(x-a*0.9,y+a*0.62);c.closePath()}
         c.fillStyle=cols[g];c.fill();c.stroke()}}
-    c.restore();c.save();labels(c);c.restore(); // labels outside the rim clip, so a name near the map's edge isn't cut off
+    c.restore();if(withLabels){c.save();labels(c);c.restore()} // labels outside the rim clip, so a name near the map's edge isn't cut off
   }
   function labels(c){
     // labels are kept inside the visible part of the map (shifted in from the edge) and skipped where they would overlap one already drawn
     const D=VP.data,fs=fpx(12,11),z=VZ.z,x0=VZ.x,x1=VZ.x+W/z,y0=VZ.y,y1=VZ.y+H/z,boxes=[];c.textAlign='center';c.textBaseline='middle';
+    // anchors off screen are skipped (not dragged to the edge); a label that would collide tries one line up, then one line down
     const put=(t,x,y,ink,lw,halo)=>{const w=c.measureText(t).width,h=fs*1.15,pad=fs*0.3;
-      if(w+2*pad>=x1-x0)return;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);if(y<y0+h/2||y>y1-h/2)return;
-      const b=[x-w/2-pad*0.5,y-h/2,x+w/2+pad*0.5,y+h/2];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return;
-      boxes.push(b);haloText(c,t,x,y,ink,lw,halo)};
+      if(x+w/2<x0||x-w/2>x1||y<y0||y>y1)return;
+      if(w+2*pad>=x1-x0)return;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);
+      for(const dy of [0,-h,h]){const yy=y+dy;if(yy<y0+h/2||yy>y1-h/2)continue;
+        const b=[x-w/2-pad*0.5,yy-h/2,x+w/2+pad*0.5,yy+h/2];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
+        boxes.push(b);haloText(c,t,x,yy,ink,lw,halo);return}};
+    if(AZ()){ // keep clear of the N. Pole dot and label the app draws (same spot and size as the base map)
+      const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY],pf=fpx(13,12),ly=ny+Math.max(mk(14),pf*0.95);c.font=`600 ${pf}px system-ui`;const pw=c.measureText('N. Pole').width;
+      boxes.push([nx-mk(4),ny-mk(4),nx+mk(4),ny+mk(4)],[nx-pw/2-pf*0.3,ly-pf*0.65,nx+pw/2+pf*0.3,ly+pf*0.65])}
     c.font=`600 ${fs}px system-ui`;
     if(VP.rdg){const MAJOR=new Set(['Mid-Atlantic Ridge','East Pacific Rise','East African Rift','Iceland','Southwest Indian Ridge','Southeast Indian Ridge','Gakkel Ridge']);
       for(const g of D.ridges){if(hidden(g.lat)||(z<1.6&&!MAJOR.has(g.name)))continue;const [x,y]=proj(g.lat,g.lon);
@@ -4270,7 +4286,8 @@ registerPlugin({name:'sats',
   function plateNames(pb){const D=VP.data,m=Object.fromEntries(D.plates.map(p=>[p.code,p.name]));return pb.split('-').map(c=>m[c]||c).join(' / ')}
   const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   function setPicking(v){
-    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick','srPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}}
+    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick','srPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
+      if(window.__aircraft&&window.__aircraft.AC&&window.__aircraft.AC.picking)window.__aircraft.setPicking(false)} // not a click on #acPick: it stays lit in pick mode, so a click would re-arm it
     VP.picking=v;const b=$('vpPick');if(b){b.classList.toggle('on',v);b.textContent=v?'🔎 Identify: tap the map (tap here to stop)':'🔎 Identify'}
     if(!v){VP.sel=null;VP.selH=''}VP.lastUI=0;
   }
@@ -4302,7 +4319,7 @@ registerPlugin({name:'sats',
 <p class="note">There are peaks (the busiest steps start at ${pk}), so the first half of the prediction could look like it fits. The second half is the real test.</p>
 <p><b>2. Around each ring.</b> Volcano count by flat-model distance band (rows) and 30° of longitude (columns). Rings would fill each row evenly; with 12 columns, the 3 busiest columns would hold about 25% of a row.</p>
 <div class="tw"><table class="heat"><thead><tr><th>r, mi</th>${sec.map(s=>`<th>${s}</th>`).join('')}<th>all</th><th>top 3</th><th>empty</th><th>χ²</th></tr></thead><tbody>${heat}</tbody></table></div>
-<p class="note">Every band with at least 10 volcanoes (${bb.length} bands, ${bb.reduce((a,x)=>a+x.n,0).toLocaleString()} volcanoes) is lopsided: its busiest 3 of 12 columns hold ${Math.round(Math.min(...bb.map(x=>x.top3/x.n))*100)}% to ${Math.round(Math.max(...bb.map(x=>x.top3/x.n))*100)}% of its volcanoes, and ${Math.min(...bb.map(x=>x.empty))} to ${Math.max(...bb.map(x=>x.empty))} of its columns are empty. χ² (11 degrees of freedom) measures how far a row is from even; 24.7 is the 1% chance level for an even ring, and the lowest of these rows is ${Math.min(...bb.map(x=>x.chi))}. Example, 2,000–3,000 mi: ${G.table[2][11]} in 150°E–180° (Kamchatka, Kurils, western Aleutians) and ${G.table[2][0]} in 180°–150°W (Alaska), but ${G.table[2].slice(2,6).join(', ')} in the four columns from 120°W to 0°.</p>
+<p class="note">Every band with at least 10 volcanoes (${bb.length} bands, ${bb.reduce((a,x)=>a+x.n,0).toLocaleString()} volcanoes) is lopsided: its busiest 3 of 12 columns hold ${Math.round(Math.min(...bb.map(x=>x.top3/x.n))*100)}% to ${Math.round(Math.max(...bb.map(x=>x.top3/x.n))*100)}% of its volcanoes, and ${Math.min(...bb.map(x=>x.empty))} to ${Math.max(...bb.map(x=>x.empty))} of its columns are empty. χ² (11 degrees of freedom) measures how far a row is from even; 24.7 is the 1% chance level for an even ring, and the lowest of these rows is ${Math.min(...bb.map(x=>x.chi))}. Rows with fewer than 60 volcanoes expect under 5 per column (${bb.filter(x=>x.n<60).map(x=>(x.n/12).toFixed(1)).join(', ')}), where the χ² table is only rough, so every row is also checked by simulation: its volcanoes dropped at random into 12 columns, ${(G.mc_trials||0).toLocaleString()} times. ${(()=>{const sp=bb.filter(x=>x.n<60),T=G.mc_trials,mx=Math.max(...bb.map(x=>x.p));return mx*(T+1)<1.5?`None of the ${T.toLocaleString()} random spreads was as uneven as the real one, for any row (chance under 1 in ${T.toLocaleString()} each, the small rows included).`:`The largest chance among the rows of a spread at least that uneven is ${mx.toFixed(4)}.`})()} Example, 2,000–3,000 mi: ${G.table[2][11]} in 150°E–180° (Kamchatka, Kurils, western Aleutians) and ${G.table[2][0]} in 180°–150°W (Alaska), but ${G.table[2].slice(2,6).join(', ')} in the four columns from 120°W to 0°.</p>
 <p><b>3. Along the plate boundaries.</b> Distance from each volcano to the nearest PB2002 plate boundary, against a "ring shuffle": every volcano keeps its own ring (its distance from the pole) and gets a random longitude, ${G.trials} times. If rings were what mattered, the shuffled volcanoes would be just as close to the boundaries as the real ones.</p>
 <div class="tw"><table><thead><tr><th>within</th><th>real volcanoes</th><th>ring-shuffled (mean ± sd)</th><th>ratio</th></tr></thead><tbody>${rowK}</tbody></table></div>
 <p class="note">Globe distances (great circle). Same test measured on the flat map's plane (straight lines on the flat model):</p>
@@ -4315,7 +4332,7 @@ registerPlugin({name:'sats',
 <tr><td>All boundaries</td><td>${n0(O.all.km/KMMI)} mi</td><td><b>${O.all.mean}°</b></td><td>${O.all.near}%</td><td>${O.all.radial}%</td></tr></tbody></table></div>
 <p class="note">Trenches average ${O.sub.mean}° and ridges ${O.div.mean}°: close to no pattern (45°), far from rings (0°). A ring keeps one r; these features cross many rings:</p>
 <div class="tw"><table><thead><tr><th>feature</th><th>r from–to, mi</th><th>crosses, mi</th><th>length, mi</th></tr></thead><tbody>${tr}${sp.map(s=>`<tr><td>${s.name}</td><td>${n0(s.r[0])}–${n0(s.r[1])}</td><td>${n0(s.r[1]-s.r[0])}</td><td>${n0(s.km/KMMI)}</td></tr>`).join('')}</tbody></table></div>
-<p><b>Result.</b> Volcanoes, trenches and ridges do not lie on rings around the North Pole. Volcanoes line up along the plate boundaries: ${G.real_km[1]} of ${N.toLocaleString()} (${pct(G.real_km[1],N)}) are within 250 km (155 mi) of one, about ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)} times what rings would give (${G.ring_km[1].mean}). The rest are mostly intraplate hotspots such as Hawaii, more than 3,200 km from the nearest boundary (USGS). The Mid-Atlantic Ridge runs from ${n0(sp[0].r[0])} to ${n0(sp[0].r[1])} mi from the pole on the flat map, crossing ${n0(sp[0].r[1]-sp[0].r[0])} mi of rings.</p>
+<p><b>Result.</b> Volcanoes, trenches and ridges do not lie on rings around the North Pole. Volcanoes line up along the plate boundaries: ${G.real_km[1]} of ${N.toLocaleString()} (${pct(G.real_km[1],N)}) are within 250 km (155 mi) of one, about ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)} times what rings would give (${G.ring_km[1].mean}). The rest (${G.far.n}) are mostly arc volcanoes set farther back from the trench (${G.far.by.subduction}) and intraplate hotspots (${G.far.by.intraplate}) such as Hawaii (Kīlauea is about ${n0(G.kilauea_km)} km from the nearest PB2002 boundary; USGS: more than 3,200 km)${G.far.by.rift?`, plus ${G.far.by.rift} rift volcanoes`:''}${G.far.by.unknown?` and ${G.far.by.unknown} with no setting given`:''}. The Mid-Atlantic Ridge runs from ${n0(sp[0].r[0])} to ${n0(sp[0].r[1])} mi from the pole on the flat map, crossing ${n0(sp[0].r[1]-sp[0].r[0])} mi of rings.</p>
 <p><b>What a flat model would need.</b> This test checks the ring-river idea, not the Earth's shape. The plate-boundary network is the same set of lines on any map, so a flat model could keep volcanoes by giving up the rings: its molten sources would have to follow the plate-boundary network (zigzag, crossing every ring), sit a few tens to a couple hundred km down (see ℹ About), and line up with where plates are measured to pull apart, slide past, or dive under one another (trenches, earthquakes along the sinking slab, the GPS arrows). Concentric rivers centered on the pole don't produce that pattern.</p>
 <p><b>Above ground vs below the ocean.</b> Using the app's land outlines: ${n0(T.land_km/KMMI)} mi (${n0(T.land_km)} km, ${pct(T.land_km,T.km)}) of the ${n0(T.km/KMMI)} mi of plate boundary is on land and ${n0(T.sea_km/KMMI)} mi (${n0(T.sea_km)} km, ${pct(T.sea_km,T.km)}) is underwater. By type: convergent ${n0(bk.convergent.land)} km land / ${n0(bk.convergent.sea)} km sea; divergent ${n0(bk.divergent.land)} / ${n0(bk.divergent.sea)}; transform ${n0(bk.transform.land)} / ${n0(bk.transform.sea)}. Check: PB2002's own elevation for each step (above or below sea level) agrees with the land outlines for ${T.elev_agree}% of steps.</p>`;
   }
@@ -4390,7 +4407,7 @@ registerPlugin({name:'sats',
 <details id="vpInfo"><summary>ℹ About volcanoes, plates and the core ▾</summary>
 <p><b>What feeds a volcano.</b> Volcanoes are fed by rock that melts in the upper mantle, tens of km to a couple hundred km down, in three main settings:</p>
 <ul><li><b>Subduction zones</b> (most volcanoes on this map): a plate sinks under another at a trench, and the volcanoes rise where the sinking slab is about 65 to 130 km (40 to 81 mi) below them (England, Engdahl &amp; Thatcher 2004, a survey of arcs worldwide).</li>
-<li><b>Ridges and rifts</b>: plates pull apart and the mantle rises and melts as the pressure drops. Dry mantle starts to melt at about 60 to 80 km (37 to 50 mi); water and CO₂ in the mantle make it start deeper, and seismic surveys under the East Pacific Rise found melt about 100 to 150 km (62 to 93 mi) down (Langmuir &amp; Forsyth 2007).</li>
+<li><b>Ridges and rifts</b>: plates pull apart and the mantle rises and melts as the pressure drops. Dry mantle starts to melt at about 60 to 80 km (37 to 50 mi); water and CO₂ in the mantle make it start deeper: under the East Pacific Rise, shear-wave speeds drop at depths above about 100 to 150 km (62 to 93 mi), "indicating the onset of melting" (Langmuir &amp; Forsyth 2007).</li>
 <li><b>Hotspots</b> (intraplate, such as Hawaii): rock melts "perhaps about 100-120 km (60-70 mi) deep" (USGS Hawaiian Volcano Observatory, Volcano Watch "Heat deep and magma shallow," 2001). The heat may come from much deeper; one idea is that the plume taps the core–mantle boundary, "2,900 km (1,800 mi) beneath the surface" (USGS HVO, 2014), but the melting itself happens shallow. The Hawaiian Islands are more than 3,200 km from the nearest plate boundary (USGS, This Dynamic Earth).</li></ul>
 <p><b>The iron core is much deeper.</b> The liquid-iron outer core starts at the core–mantle boundary, about 2,900 km (1,800 mi) down (USGS HVO 2014; 2,900 ÷ 1.609 ≈ 1,802 mi). That is about 2,900 ÷ 130 ≈ 22 times deeper than where arc magma forms, and the mantle between is solid rock that carries earthquake S-waves. Volcanic lava is molten silicate rock, not iron.</p>
 <p><b>Flat-model idea.</b> The question was whether rivers of molten iron could flow in rings around the North Pole under a flat Earth and feed the volcanoes. The test above checks the ring part against where volcanoes, trenches and ridges really are. It doesn't need the Earth's shape: it uses the flat model's own distances from the pole.</p>
@@ -4413,7 +4430,7 @@ registerPlugin({name:'sats',
       if(!q)return;const b=nearest(q,mx,my);VP.sel=b&&b.kind!=='ring'?{lat:b.lat,lon:b.lon}:null;VP.selH=selHTML(b);VP.lastUI=0;info();
     };
     // any other tap tool or a route pick turns Identify off
-    document.addEventListener('click',e=>{if(VP.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    document.addEventListener('click',e=>{if(VP.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#acPick'))setPicking(false)},true);
     $('route').addEventListener('change',()=>{if(VP.picking)setPicking(false)});
     ui();
   }

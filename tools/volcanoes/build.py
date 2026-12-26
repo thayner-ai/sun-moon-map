@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Build data/volcanoes.json for the 🌋 Volcanoes & plates layer, and run the "iron rivers" ring test.
 
-Inputs (not committed, see SOURCES below; sha256 printed on each run):
+Inputs (src/ is not committed except the license file; full sha256 of each file as used):
   src/GVP_Volcano_List_Holocene_202603220718.xls   Smithsonian GVP "Basic List of Holocene Volcanoes", VOTW 5.3.4
-  src/PB2002_steps.json                            Bird (2003) PB2002 boundary steps, GeoJSON by Ahlenius (fraxen/tectonicplates)
+      https://github.com/jwilleke/volcano-lists (commit 063f6ad), a copy of the GVP export https://volcano.si.edu/database/list_volcano_holocene_excel.cfm
+      sha256 b5a03f04815d5eab68da7c089ed3008889c4fca35ff2d1696e29be67cb391307
+  src/PB2002_steps.json                            Bird (2003) PB2002 boundary steps, GeoJSON by Ahlenius
+      https://github.com/fraxen/tectonicplates/blob/master/GeoJSON/PB2002_steps.json
+      sha256 528fdeb1d57eb3d4c6e730951eabc6fd7da9dbc5fc7038b9f19100c52b986c9a
   src/PB2002_plates.json                           PB2002 plate polygons (names only are used)
-  jpl_gnss_igs14.tsv                               JPL GNSS station velocities (IGS14), committed
+      https://github.com/fraxen/tectonicplates/blob/master/GeoJSON/PB2002_plates.json
+      sha256 922918f970baf7e645821a4a728b945dbb5eeac1337d71d087fba021bcc79e21
+  src/PB2002_fraxen_LICENSE.md (committed)         https://github.com/fraxen/tectonicplates/blob/master/LICENSE.md (ODC-By 1.0)
+      sha256 aca5f9e92e61843413b9297659af2eef552eb38fef39eae2f701566d985de36c
+  jpl_gnss_igs14.tsv (committed)                   JPL GNSS station velocities (IGS14), https://sideshow.jpl.nasa.gov/post/tables/table2.html
+      sha256 4f59f7370de3c82191a9e11e04e3d5f42b520d68553670b3f640c991ff2f1b4f
   ../../index.html                                 the app's LAND polygons (Natural Earth 110m, same array the map draws)
   ../../etopo2022-0p25.png, ../../tiles/etopo5/*   the app's ETOPO 2022 grids (trench depth cross-check)
 Usage: python3 -I build.py   (run from this folder)
@@ -184,7 +193,8 @@ TR = [
     dict(id='tonga', name='Tonga Trench', deep='Horizon Deep', d=10816, pm=16, lat=-23.270, lon=-174.740, box=[-178, -171, -26, -14.5],
          src='Bongiovanni et al. (2022) (multibeam); location from Jamieson, Giles & Stewart (2024), Marine Geophysical Research 45:17'),
     dict(id='kermadec', name='Kermadec Trench', deep='Scholl Deep', d=10011, pm=None, lat=-31.935, lon=-177.317, box=[178, -174, -37.5, -26],
-         src='2021 multibeam value (Caladan Oceanic, unpublished) as given by Jamieson, Giles & Stewart (2024); the regional grid in that paper gives about 10,106 m'),
+         src='2021 multibeam value (Caladan Oceanic, unpublished) as given by Jamieson, Giles & Stewart (2024); the regional grid in that paper gives about 10,106 m',
+         loc_note='location of the regional-grid deepest point (the 10,011 m multibeam value has no published coordinates)'),
     dict(id='philippine', name='Philippine Trench', deep='deepest point', d=10025, pm=None, lat=10.336, lon=126.665, box=[124, 130, 5, 15],
          src='Jamieson & Stewart (2021), Hadal zones of the Northwest Pacific Ocean, Progress in Oceanography (GMRT regional grid)'),
     dict(id='kuril', name='Kuril–Kamchatka Trench', deep='deepest point', d=9604, pm=None, lat=45.164, lon=152.680, box=[143, 165, 40.5, 56.5],
@@ -195,11 +205,10 @@ TR = [
          src='multibeam (Caladan Oceanic, unpublished) as given by Jamieson, Giles & Stewart (2024)'),
     dict(id='puertorico', name='Puerto Rico Trench', deep='Brownson Deep', d=8378, pm=5, lat=19.712, lon=-67.311, box=[-71, -62.5, 18.5, 21], cls=['SUB', 'OCB', 'OTF'],
          src='Bongiovanni et al. (2022) (multibeam); location as listed by BGS'),
-    dict(id='sandwich', name='South Sandwich Trench', deep='Meteor Deep', d=8265, pm=13, lat=55.67 * -1, lon=-25.92, box=[-31, -22, -61.5, -54],
-         src='Bongiovanni et al. (2022) (multibeam). Location: the older published Meteor Deep spot (55.67° S 25.92° W, Allaby 2009, in Stewart & Jamieson 2019, Table 1)',
-         loc_note='approximate'),
+    dict(id='sandwich', name='South Sandwich Trench', deep='Meteor Deep', d=8265, pm=13, lat=-55.230, lon=-26.173, box=[-31, -22, -61.5, -54],
+         src='Bongiovanni et al. (2022) (multibeam); location as relocated by the Five Deeps survey, from Jamieson, Stewart, Weston & Bongiovanni, Hadal fauna of the South Sandwich Trench (Deep-Sea Research II, author manuscript); the older published spot was 55.67° S 25.92° W (Allaby 2009)'),
     dict(id='factorian', name='South Sandwich Trench (south of 60° S)', deep='Factorian Deep', d=7432, pm=13, lat=-60.479, lon=-25.542, box=None, line='sandwich',
-         src='Bongiovanni et al. (2022) (multibeam): deepest point of the Southern Ocean; location as listed by BGS'),
+         src='Bongiovanni et al. (2022) (multibeam; 7,432 ± 13 m in its abstract): deepest point of the Southern Ocean, named Factorian Deep by the expedition; location as listed by BGS and by Jamieson et al. (Deep-Sea Research II)'),
     dict(id='atacama', name='Peru–Chile (Atacama) Trench', deep='unnamed deep north of Richards Deep', d=8069, pm=8, lat=None, lon=None, box=[-82, -69, -45, -3],
          src='Caladan Oceanic press release, 24 Jan 2022 (8,069 ± 8 m); no coordinates published there, so the dot marks the deepest ETOPO cell along the trench'),
     dict(id='japan', name='Japan Trench', deep='deepest point', d=8046, pm=None, lat=36.065, lon=142.725, box=[140, 146, 34, 41],
@@ -295,6 +304,9 @@ for t in TR:
                 best = b5
         t['lat'], t['lon'] = round(best[1], 3), round(best[2], 3)
         t['loc_note'] = 'deepest ETOPO 5′ cell within 1° (69 mi) of the trench line'
+        if t['id'] == 'atacama':
+            t['loc_note'] = ('near Richards Deep (the deepest ETOPO 5′ cell along the trench); the 8,069 m point is 77 nmi (143 km) north of Richards Deep, '
+                             'coordinates not published')
     b25, b5 = deepest_near(t['lat'], t['lon'], 0.25)
     t['etopo25'] = b25[0] if b25 else None
     t['etopo5'] = b5[0] if b5 else None
@@ -367,6 +379,11 @@ ring_fl = [stats(sh_fl[:, i]) for i in range(len(TH_MI))]
 print('within', TH_KM, 'km of a boundary: real', real_km, ' ring-shuffled mean', [r['mean'] for r in ring_km], 'sd', [r['sd'] for r in ring_km], 'max', [r['max'] for r in ring_km])
 print('flat plane within', TH_MI, 'mi: real', real_fl, ' ring-shuffled mean', [r['mean'] for r in ring_fl], 'max', [r['max'] for r in ring_fl])
 
+far = dkm > TH_KM[1]
+far_by = {g: int((far & (np.array([v['sg'] for v in vol]) == g)).sum()) for g in ('subduction', 'intraplate', 'rift', 'unknown')}
+ki = next(i for i, v in enumerate(vol) if v['name'] == 'Kilauea')
+kil_km = round(float(dkm[ki]))
+print('farther than', TH_KM[1], 'km from a boundary:', int(far.sum()), far_by, '; Kilauea', kil_km, 'km')
 # histogram of flat-model distance from the pole and band x longitude table
 rmi = (90 - vlat) * FE_MI
 HB = 250
@@ -386,7 +403,11 @@ for b in range(NB):
     chi = float(((tab[b] - e) ** 2 / e).sum())
     top3 = int(np.sort(tab[b])[-3:].sum())
     empty = int((tab[b] == 0).sum())
-    bands.append(dict(n=n, chi=round(chi, 1), top3=top3, empty=empty))
+    # Monte-Carlo p-value (the χ² table is weak when a band expects few volcanoes per column): n volcanoes dropped evenly at random into 12 columns
+    sim = rng.multinomial(n, [1 / NSEC] * NSEC, size=20000)
+    csim = ((sim - e) ** 2 / e).sum(1)
+    pmc = float(((csim >= chi - 1e-9).sum() + 1) / (len(csim) + 1))
+    bands.append(dict(n=n, chi=round(chi, 1), top3=top3, empty=empty, p=pmc, exp=round(e, 2)))
 # trenches and ridges: orientation against the rings on the flat map (0° = along a ring, 90° = straight out from the pole)
 
 
@@ -461,7 +482,7 @@ out = dict(
                 by_kind={k: dict(land=round(float(Ls[land & np.isin(cls, [c for c in CLS if KIND[c] == k])].sum())),
                                  sea=round(float(Ls[~land & np.isin(cls, [c for c in CLS if KIND[c] == k])].sum()))) for k in ('convergent', 'divergent', 'transform')}),
     ring=dict(n=NV, th_km=TH_KM, th_mi=TH_MI, real_km=real_km, real_fl=real_fl, ring_km=ring_km, ring_fl=ring_fl, trials=NT, seed=20261226,
-              hist_bin_mi=HB, hist=hist, band_mi=BAND, table=tab.tolist(), bands=bands, orient=ori, ridge_spans=rspan, lenband=lenband),
+              hist_bin_mi=HB, hist=hist, far=dict(n=int(far.sum()), by=far_by), kilauea_km=kil_km, mc_trials=20000, band_mi=BAND, table=tab.tolist(), bands=bands, orient=ori, ridge_spans=rspan, lenband=lenband),
 )
 json.dump(out, open(os.path.join(ROOT, 'data', 'volcanoes.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print('wrote data/volcanoes.json', os.path.getsize(os.path.join(ROOT, 'data', 'volcanoes.json')), 'bytes;', NV, 'volcanoes')

@@ -7,7 +7,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
   const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
   for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor:2.625,isMobile:true,hasTouch:true},{name:'desk',viewport:{width:1400,height:900},deviceScaleFactor:1}]){
     const ctx=await br.newContext(vp),pg=await ctx.newPage(),errs=[];
-    pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});pg.on('pageerror',e=>errs.push(String(e)));
+    pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});pg.on('pageerror',e=>errs.push(String(e)));const bad404=[];pg.on('response',r=>{if(r.status()>=400&&!/\/api\/aircraft/.test(r.url()))bad404.push(r.status()+' '+r.url())});
     await pg.goto(BASE+'index.html',{waitUntil:'load'});await pg.waitForTimeout(1500);
     ok(await pg.evaluate(()=>!window.__volc.VP.on&&!document.getElementById('vpOn').checked&&document.getElementById('vpMore').hidden),vp.name+': layer off by default');
     ok(await pg.evaluate(()=>window.__volc.VP.data===null),vp.name+': data not fetched while off');
@@ -48,6 +48,13 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
     // exclusivity: Measure turns Identify off; Identify turns Measure off
     await pg.click('#meas');ok(await pg.evaluate(()=>!__volc.VP.picking&&meas.on),vp.name+': Measure turns Identify off');
     await pg.click('#vpPick');ok(await pg.evaluate(()=>__volc.VP.picking&&!meas.on),vp.name+': Identify turns Measure off');
+    // exclusivity with live aircraft 📌 Pick a spot, both directions, with real taps (the local /api/aircraft 404 is expected)
+    const press=async sel=>{const el=await pg.$(sel);await el.scrollIntoViewIfNeeded();if(vp.isMobile)await el.tap();else await el.click();await pg.waitForTimeout(200)};
+    await press('#acOn');ok(await pg.evaluate(()=>__aircraft.AC.on),vp.name+': live aircraft on');
+    await press('#acPick');ok(await pg.evaluate(()=>__aircraft.AC.picking&&!__volc.VP.picking),vp.name+': 📌 Pick a spot turns Identify off');
+    await press('#vpPick');ok(await pg.evaluate(()=>__volc.VP.picking&&!__aircraft.AC.picking&&!document.getElementById('acPick').classList.contains('on')),vp.name+': Identify turns 📌 Pick a spot off');
+    await press('#acPick');ok(await pg.evaluate(()=>__aircraft.AC.picking&&!__volc.VP.picking),vp.name+': 📌 again turns Identify off');
+    await press('#vpPick');await press('#acOn');ok(await pg.evaluate(()=>!__aircraft.AC.on&&__volc.VP.picking),vp.name+': aircraft off, Identify back on');
     // zoom in, labels
     await pg.evaluate(()=>{VZ.z=3;VZ.x=W*0.3;VZ.y=H*0.3});await pg.waitForTimeout(400);await (await pg.$('#c')).screenshot({path:`${OUT}/${vp.name}-zoom3.png`});
     await pg.evaluate(()=>{VZ.z=1;VZ.x=0;VZ.y=0});
@@ -81,7 +88,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
     ok(ov.sw<=ov.cw&&!ov.wide.length,`${vp.name}: no overflow (scrollWidth ${ov.sw}, clientWidth ${ov.cw}) ${ov.wide.join(' ')}`);
     // layer off clears
     await pg.click('#vpOn');ok(await pg.evaluate(()=>!__volc.VP.on&&!__volc.VP.picking),vp.name+': layer off again');
-    ok(errs.length===0,vp.name+': console errors: '+(errs.join(' | ')||'none'));
+    {const e2=errs.filter(x=>!/api\/aircraft|404|Failed to load resource/.test(x));ok(e2.length===0&&!bad404.length,vp.name+': console errors: '+(e2.concat(bad404).join(' | ')||'none')+(errs.length>e2.length?` (ignored ${errs.length-e2.length} local /api/aircraft 404)`:''))}
     await ctx.close();
   }
   await br.close();console.log(fails?`${fails} FAILED`:'ALL PASS');process.exit(fails?1:0);
