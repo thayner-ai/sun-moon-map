@@ -128,7 +128,7 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
   <div id="topw" style="margin-top:8px"><canvas id="top" width="900" height="900" aria-label="Top view of the disk with traced brightness; tap a place to pick a town"></canvas></div>
   <div class="key"><span><i class="sw" style="background:linear-gradient(90deg,#000,#123a8a,#c04a8a,#f29d38,#fff)"></i>Brightness, 1 millionth → 1 × the Sun overhead (log scale)</span><span><i style="border-color:#fff;border-top-style:dotted"></i>Globe's real day/night line now</span><span><i style="border-color:#7fd1ff"></i>Picked town</span></div>
   <p class="met" id="trS"></p>
-  <p class="note">Tap the map to pick any place for card 4.</p>
+  <p class="note">Tap the map to pick any place for card 4. Speckle in faint areas is sampling noise; it fades as more rays are traced.</p>
 </div></details>
 
 <details class="card" id="c4" open><summary><span class="n">4</span><h2>A town over the day</h2><span class="arr">▸</span></summary><div class="b">
@@ -252,7 +252,7 @@ function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode
   const gh=L.ghosts(M,sp,L.obs3(tw.lat,tw.lon));for(const g of gh.slice(0,3)){const gs=g.P[0]*ux+g.P[1]*uy;h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(gs)}" y2="${Y(g.P[2])}" stroke="#ff5fa2" stroke-dasharray="3 4"/><line x1="${X(gs)}" y1="${Y(g.P[2])}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#ff5fa2" stroke-dasharray="3 4"/><circle cx="${X(gs)}" cy="${Y(g.P[2])}" r="5" fill="#ff5fa2"/>`}
   h+=`<text x="${X(-RIM)}" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text><text x="${X(0)}" text-anchor="middle" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">North Pole</text><text x="${X(RIM)}" text-anchor="end" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text>`;
   h+=`<text x="${X(sS)>W*0.6?X(sS)-12:X(sS)+12}" text-anchor="${X(sS)>W*0.6?'end':'start'}" y="${Y(M.H)-12}" fill="#f2c14e" font-size="${fs}">Sun, ${fmt(M.H)} mi up</text><text x="12" y="${fs+4}" fill="#cfd8e6" font-size="${fs}">Dome ${fmt(c)} mi high · ${{none:'no dome effect',mirror:'mirror, '+fmt(M.R*100)+'%',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</text>`;
-  h+=`<text x="12" y="${20+fs*1.3}" fill="#7fd1ff" font-size="${fs*0.93}">${tw.name}${off>200?` (shown ${fmt(off)} mi off this slice, moved onto it)`:''}${gh.length?` · ${gh.length} reflected image${gh.length>1?'s':''} (pink)`:''}</text>`;
+  h+=`<text x="12" y="${20+fs*1.3}" fill="#7fd1ff" font-size="${fs*0.93}">${tw.name}${off>200?` (${fmt(off)} mi off the slice)`:''}${gh.length?` · ${gh.length} ghost${gh.length>1?'s':''} (pink)`:''}</text>`;
   svg.innerHTML=h}
 // ---------- top view: progressive Monte Carlo
 const top=$('top'),tg=top.getContext('2d');let TR=null,raf=0,target=0;
