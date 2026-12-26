@@ -160,10 +160,12 @@ body.gl-only #proj button.on{background:var(--card);color:var(--ink)}
   <p class="hint" id="rnote" hidden></p>
 </div>
 <p class="evlink"><a href="evidence.html">Evidence: flat model vs globe, scored against observations →</a></p>
-<p class="evlink"><a href="dome-light.html">Dome light: a local Sun under a mirror, snow-globe or refracting dome, ray traced and scored →</a></p>
+<p class="evlink"><a href="dome-light.html">Dome light: a local Sun under a mirror, snow-globe or refracting dome, plus a reflected Sun and a black sun, ray traced and scored →</a></p>
 <p class="evlink"><a href="line-of-sight.html">Line of sight: how much of a distant landmark the horizon should hide, globe vs flat →</a></p>
 <p class="evlink"><a href="flight-instruments.html">Flight instruments: gyros, inertial systems and compasses on a turning globe vs a flat plane →</a></p>
 <p class="evlink"><a href="faa-charts.html">Real FAA charts on one flat table: do the sheets join, and whose miles do they print? →</a></p>
+<p class="evlink"><a href="earth-generator.html">Earth as a generator: globe dynamo, flat battery and dome, with the numbers →</a></p>
+<p class="evlink"><a href="seismic.html">Earthquake shadow zones: where direct P waves stop, around quakes north and south →</a></p>
 <p class="evlink"><a href="corrected-map.html">Globe-corrected flat map: the same disk, lit and measured on a globe →</a></p>
 <p class="evlink"><a href="fit-3d.html">3D map from measurements only: places, Sun and Moon fitted to the data →</a></p>
 <p class="evlink"><a href="shapes.html">Any-shape map: plane, bowl, torus, hollow shell and free 3D scored on the same data →</a></p>
@@ -2414,7 +2416,7 @@ registerPlugin({name:'sats',
     const css=cv2.clientWidth||156,dpr=Math.min(window.devicePixelRatio||1,3),px=Math.round(css*dpr);
     if(cv2.width!==px){cv2.width=px;cv2.height=px}
     const c=cv2.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,css,css);
-    const cx=css/2,cy=css/2,R=css/2-17,th=trueHeading(r),rot=(th==null?0:-th)*D2R; // rotate so N points to true north
+    const cx=css/2,cy=css/2,R=Math.max(1,css/2-17),th=trueHeading(r),rot=(th==null?0:-th)*D2R; // rotate so N points to true north
     const at=(az,rad)=>{const a=az*D2R+rot;return [cx+rad*Math.sin(a),cy-rad*Math.cos(a)]};
     c.beginPath();c.arc(cx,cy,R,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5;c.strokeStyle='#5b6b80';c.stroke();
     c.beginPath();c.arc(cx,cy,R*0.5,0,7);c.lineWidth=0.8;c.strokeStyle='#d0d7e0';c.stroke(); // 45° altitude ring
