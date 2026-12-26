@@ -184,11 +184,11 @@ TR = [
     dict(id='tonga', name='Tonga Trench', deep='Horizon Deep', d=10816, pm=16, lat=-23.270, lon=-174.740, box=[-178, -171, -26, -14.5],
          src='Bongiovanni et al. (2022) (multibeam); location from Jamieson, Giles & Stewart (2024), Marine Geophysical Research 45:17'),
     dict(id='kermadec', name='Kermadec Trench', deep='Scholl Deep', d=10011, pm=None, lat=-31.935, lon=-177.317, box=[178, -174, -37.5, -26],
-         src='2021 multibeam value (Caladan Oceanic, unpublished) as given by Jamieson, Giles & Stewart (2024); regional grid there: 10,106 m'),
+         src='2021 multibeam value (Caladan Oceanic, unpublished) as given by Jamieson, Giles & Stewart (2024); the regional grid in that paper gives about 10,106 m'),
     dict(id='philippine', name='Philippine Trench', deep='deepest point', d=10025, pm=None, lat=10.336, lon=126.665, box=[124, 130, 5, 15],
          src='Jamieson & Stewart (2021), Hadal zones of the Northwest Pacific Ocean, Progress in Oceanography (GMRT regional grid)'),
     dict(id='kuril', name='Kuril–Kamchatka Trench', deep='deepest point', d=9604, pm=None, lat=45.164, lon=152.680, box=[143, 165, 40.5, 56.5],
-         src='Dreutter et al. (2020) multibeam survey, as given by Jamieson & Stewart (2021); GEBCO_2014 had shown 10,542 m'),
+         src='Dreutter et al. (2020) multibeam survey, as given by Jamieson & Stewart (2021)'),
     dict(id='izu', name='Izu–Bonin Trench', deep='deepest point', d=9990, pm=None, lat=29.057, lon=142.847, box=[138, 146, 24.5, 35.5],
          src='Jamieson & Stewart (2021): about 9,990 m (a 10,011 m cell at 29.220° N 142.774° E is flagged as possibly spurious)'),
     dict(id='newbritain', name='New Britain–Bougainville Trench', deep='deepest point', d=8921, pm=None, lat=-6.186, lon=153.597, box=[146, 157, -8.5, -3.5],
@@ -443,7 +443,7 @@ out = dict(
     _source=dict(
         volcanoes='Global Volcanism Program, 2025. Volcanoes of the World (v. 5.3.4; 31 Dec 2025). Distributed by Smithsonian Institution, compiled by Venzke, E. '
                   'Basic List of Holocene Volcanoes, downloaded 22 Mar 2026 07:18 (copy: github.com/jwilleke/volcano-lists @063f6ad). https://volcano.si.edu',
-        volcanoes_terms='Smithsonian Terms of Use: personal, educational, non-commercial use with citation and a link to the website (si.edu/termsofuse).',
+        volcanoes_terms='GVP Terms of Use (volcano.si.edu/gvp_termsofuse.cfm, read 26 Dec 2026): GVP content is CC0 unless otherwise indicated; GVP asks for acknowledgment and a link to volcano.si.edu. A newer release (VOTW 5.4.1, 15 Nov 2026) exists; volcano.si.edu could not be reached from the build workspace, so this is the 5.3.4 list.',
         plates='Bird, P. (2003), An updated digital model of plate boundaries, G-cubed 4(3), 1027, doi:10.1029/2001GC000252 (PB2002_steps). '
                'GeoJSON by Hugo Ahlenius, Nordpil (github.com/fraxen/tectonicplates), Open Data Commons Attribution License 1.0.',
         gps='JPL GNSS station velocities, IGS14, epoch 2026-01-01, sideshow.jpl.nasa.gov/post/tables/table2.html (stored copy 2026-12-07).',
