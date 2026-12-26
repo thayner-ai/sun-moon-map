@@ -360,7 +360,10 @@ function drawSideRefl(){const MM=cur('refl'),svg=$('side'),W=1000,G=L.reflGeom(M
 // ---------- top view: progressive Monte Carlo
 const top=$('top'),tg=top.getContext('2d');let TR=null,raf=0,target=0;
 function startTrace(){cancelAnimationFrame(raf);const s=L.subsolar(A,new Date(tNow()));const MM=cur();TR=MM.kind==='refl'?new L.ReflTracer(MM,s,150):new L.Tracer(MM,s,150);TR.sun=s;target=matchMedia('(max-width:700px)').matches?150000:300000;raf=requestAnimationFrame(stepTrace)}
-function stepTrace(){const t0=performance.now();let n=0;while(performance.now()-t0<9&&TR.n<target){TR.run(1500);n++}drawTop();if(TR.n<target)raf=requestAnimationFrame(stepTrace)}
+// batch size adapts so one frame's tracing stays near 8 ms (a mirror ray costs far more than a plain one), and the map redraws at most every 120 ms, so taps stay quick while rays add up
+let bs=200,lastTop=0;
+function stepTrace(){const t0=performance.now();while(performance.now()-t0<8&&TR.n<target){const a=performance.now();TR.run(bs);const dt=performance.now()-a;bs=Math.max(20,Math.min(4000,Math.round(bs*Math.min(2,Math.max(0.25,4/Math.max(0.05,dt))))))}
+  const now=performance.now();if(now-lastTop>120||TR.n>=target){lastTop=now;drawTop()}if(TR.n<target)raf=requestAnimationFrame(stepTrace)}
 const ramp=[[0,0,0],[18,58,138],[192,74,138],[242,157,56],[255,255,255]];
 function col(v){if(!(v>0))return null;let t=(Math.log10(v)+6)/6;if(t<0)return null;t=Math.min(1,t)*(ramp.length-1);const i=Math.min(ramp.length-2,Math.floor(t)),f=t-i;return ramp[i].map((c,k)=>c+(ramp[i+1][k]-c)*f)}
 let img=null;
@@ -392,9 +395,15 @@ function townObj(){if(st.town==='tap'&&st.tap)return {...st.tap,tz:Math.round(st
 function buildTownSel(){const s=$('town');s.innerHTML=Object.keys(TOWNS).map(k=>`<option value="${k}">${k}</option>`).join('')+(st.tap?`<option value="tap">Tapped point</option>`:'');s.value=st.town}
 $('town').addEventListener('change',()=>{st.town=$('town').value;drawSide();drawTop();drawTown()});
 const hm=(ms,tz)=>L.hm(ms,tz);
+// the Reflected Sun's day is slow (a mirror search per step), so it runs in its own worker and the card fills in when it is done
+let WD=null,dayKey='',dayRes=null,dayTok=0;
+function reflDay(tw,t0){const MM=cur('refl'),key=JSON.stringify([MM,tw.lat,tw.lon,t0]);if(key===dayKey&&dayRes)return dayRes;
+  if(key!==dayKey){dayKey=key;dayRes=null;const tok=++dayTok;if(WD)WD.terminate();try{WD=new Worker('dome-light-worker.js');WD.onmessage=e=>{if(e.data.tok!==dayTok||!e.data.res)return;dayRes=e.data.res;if(M.mode==='refl')drawTown()};WD.postMessage({tok,key:'day',kind:'day',M:MM,lat:tw.lat,lon:tw.lon,t0,step:12})}
+    catch(e){dayRes=L.flatDay(A,MM,tw.lat,tw.lon,t0,12);return dayRes}}
+  return {samples:[],rise:null,set:null,always:false,never:false,pending:true}}
 function drawTown(){const tw=townObj(),tz=tw.tz,t0=Date.UTC(new Date(st.day).getUTCFullYear(),new Date(st.day).getUTCMonth(),new Date(st.day).getUTCDate(),-tz);
   $('townL').textContent=`${tw.name}: ${fmt(Math.abs(tw.lat),3)}° ${tw.lat<0?'S':'N'}, ${fmt(Math.abs(tw.lon),3)}° ${tw.lon<0?'W':'E'} · clock UTC${tz>=0?'+':'−'}${Math.abs(tz)} · on the disk ${fmt((90-tw.lat)*L.MI)} mi from the center`;
-  const fd=L.flatDay(A,cur(),tw.lat,tw.lon,t0,M.mode==='refl'?20:6),gs=[];for(let m=0;m<=1440;m+=6)gs.push({t:t0+m*6e4,...L.globeView(A,new Date(t0+m*6e4),tw.lat,tw.lon)});
+  const fd=M.mode==='refl'?reflDay(tw,t0):L.flatDay(A,cur(),tw.lat,tw.lon,t0,6),gs=[];for(let m=0;m<=1440;m+=6)gs.push({t:t0+m*6e4,...L.globeView(A,new Date(t0+m*6e4),tw.lat,tw.lon)});
   const cv=$('day'),g=cv.getContext('2d'),W=cv.width,Hc=cv.height;g.clearRect(0,0,W,Hc);const pad=46,pw=W-pad-10,panels=[{k:'el',lo:-30,hi:90,lab:'Elevation (°)'},{k:'diam',lo:0,hi:null,lab:'Size (°)'},{k:'bright',lo:0,hi:1,lab:'Brightness'}];
   let dmax=0.6;for(const q of fd.samples)dmax=Math.max(dmax,q.diam);for(const q of gs)dmax=Math.max(dmax,q.diam);panels[1].hi=Math.ceil(dmax*10)/10;
   const ph=(Hc-30)/3;g.font='13px system-ui';g.textBaseline='middle';
@@ -408,7 +417,7 @@ function drawTown(){const tw=townObj(),tz=tw.tz,t0=Date.UTC(new Date(st.day).get
     g.setLineDash([]);const xn=X(tNow());if(xn>=pad&&xn<=pad+pw){g.strokeStyle='#c23b33';g.beginPath();g.moveTo(xn,y0);g.lineTo(xn,y1);g.stroke()}
     if(i===2){g.fillStyle='#5d6878';for(let h=0;h<=24;h+=6)g.fillText(`${String(h).padStart(2,'0')}:00`,X(t0+h*3600e3)-18,y1+11)}});
   const ge=L.globeEvents(A,tw.lat,tw.lon,new Date(t0));const ev=(e)=>e?`${hm(e.t,tz)} · az ${fmt(e.az,1)}°`:'—';
-  const fe=e=>e?`${hm(e.t,tz)} · az ${fmt(e.az,1)}° · Sun ${fmt(e.el,1)}° up when ${e.cause==='cone'?'the spotlight edge passes':'it crosses the horizon'}`:(fd.always?'up all day':fd.never?'never up':'—');
+  const fe=e=>fd.pending?'computing…':e?`${hm(e.t,tz)} · az ${fmt(e.az,1)}° · Sun ${fmt(e.el,1)}° up when ${e.cause==='cone'?'the spotlight edge passes':'it crosses the horizon'}`:(fd.always?'up all day':fd.never?'never up':'—');
   $('evT').innerHTML=`<tr><th></th><th>Globe (computed)</th><th>Flat model: ${NAMES[M.mode]}</th></tr>
    <tr><td>Sunrise</td><td>${ge.rise&&ge.rise.t<t0+864e5?ev(ge.rise):(gs.every(q=>q.vis)?'up all day':gs.every(q=>!q.vis)?'never up':'—')}</td><td>${fe(fd.rise)}</td></tr>
    <tr><td>Sunset</td><td>${ge.set&&ge.set.t<t0+864e5?ev(ge.set):(gs.every(q=>q.vis)?'up all day':gs.every(q=>!q.vis)?'never up':'—')}</td><td>${fe(fd.set)}</td></tr>
@@ -468,7 +477,7 @@ fetch('data/eclipse-2027-08-02.json').then(r=>r.json()).then(j=>{ECL=j;globeSC=n
 let tSide=0,tScore=0;
 function changed(light,timeOnly){syncUI();clearTimeout(tSide);tSide=setTimeout(()=>{drawSide();startTrace();drawTown();drawEclipse()},light?60:0);if(!timeOnly){clearTimeout(tScore);tScore=setTimeout(runScore,light?500:150)}}
 buildTownSel();syncUI();drawSide();startTrace();drawTown();drawEclipse();runScore();
-window.__dome={M,st,L,SC:()=>SC,changed};
+window.__dome={M,st,L,SC:()=>SC,changed,drawTop,drawSide,drawTown,drawEclipse};
 })();
 </script>
 </body>
