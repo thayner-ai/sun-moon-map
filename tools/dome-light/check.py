@@ -91,7 +91,10 @@ const out={shellW30:L.shellR(M,Math.cos(30*Math.PI/180)).R,shellAir0:L.shellR({.
  refrEl:L.refrElev({...L.defaults(),mode:'refr'},8000,3000),straightEl:Math.atan2(3000,8000)*180/Math.PI,hL:L.hLayer({...L.defaults(),mode:'refr'}),
  diam:L.directView({...L.defaults()},{lat:90,lon:0},90,0).diam,
  refl:(()=>{const n=L.domeN([6000,0,Math.sqrt(L.RIM**2-6000**2)],L.RIM,L.RIM),d=[6000-7837,0,Math.sqrt(L.RIM**2-6000**2)-3000],l=Math.hypot(...d),u=d.map(x=>x/l),r=L.reflect(u,n);return r})(),
- globe:L.scoreGlobe(A)};
+ globe:L.scoreGlobe(A),
+ low:(()=>{const M={...L.defaults(),kind:'black',...L.blackDefaults(),bLE:'low'};const g=L.lunarFlat(A,M),r=L.lunarCheck(A,M);return {Mp:g.Mp,o:L.LE26.obs.map(q=>L.feXY(q.lat,q.lon)),ratio:r.detail.ratio,near:L.lunarCheck(A,{...M,bLE:'near'}).detail.ratioP}})(),
+ img:(()=>{const M={...L.defaults(),kind:'refl',...L.reflDefaults('apex')},s=L.subsolar(A,new Date(Date.UTC(2025,11,21,12))),G=L.reflGeom(M),S=L.reflSource(M,s),O=L.obs3(40.7128,-74.006),im=L.reflImages(M,S,O,G)[0];return {S,O,P:im.P,a:G.a,c:G.c}})(),
+ dark:(()=>{const s=L.subsolar(A,new Date(Date.UTC(2027,5,21,12))),M={bR:8050};return {s,iou:L.dayNight(A,{...L.defaults(),kind:'black',...L.blackDefaults(),bR:8050},Date.UTC(2027,5,21,12),40).iou}})()};
 console.log(JSON.stringify(out));
 """
 try:
@@ -112,7 +115,62 @@ check("reflected direction x", res['refl'][0], refl[0], 1e-12)
 check("reflected direction z", res['refl'][2], refl[2], 1e-12)
 print(f"   refraction k=0.13 lifts a Sun 8,000 mi away from {res['straightEl']:.4f} to {res['refrEl']:.4f} deg")
 check("standard refraction lift is small (< 0.1 deg)", res['refrEl'] - res['straightEl'], 0.04, 0.06)
+# ---- Reflected Sun and Black sun (added 2026-12-26)
+print("-- lunar eclipse Mar 3, 2026 (NASA/Espenak numbers)")
+sdm = (15 + 37.0 / 60) / 60
+kU, kP = 0.7018 / sdm, 1.2396 / sdm
+check("umbra in Moon radii 0.7018 / 0.26028", kU, 2.6963, 0.0005)
+check("penumbra in Moon radii 1.2396 / 0.26028", kP, 4.7625, 0.0005)
+check("Moon's closest approach 2.696 + 1 - 2 x 1.15263 (Moon radii)", kU + 1 - 2 * 1.15263, 1.3911, 0.0005)
+def tdut(t, dt=72.1):
+    h, m, x = map(float, t.split(':')); v = h * 3600 + m * 60 + x - dt
+    return f"{int(v // 3600):02d}:{int(v % 3600 // 60):02d}:{round(v % 60):02.0f}"
+for td, ut in [("09:50:48.7", "09:49:37"), ("11:05:06.5", "11:03:54"), ("12:04:04.7", "12:02:53"), ("13:18:38.0", "13:17:26")]:
+    got = tdut(td); fails += 0 if got == ut else 1; print(f"{'ok  ' if got == ut else 'FAIL'} TD {td} - 72.1 s = {got} (page {ut})")
+# shadow object on the Sun-Moon line, flat Sun and Moon both 32 mi wide: umbra r_u = r_b + (r_b - r_s) k, penumbra r_p = r_b + (r_s + r_b) k, k = d2/d1
+rs = rm = 16.0; ru = kU * rm; rp_t = kP * rm
+k = 0.95 / 0.05; rb = (ru + rs * k) / (1 + k); rp = rb + (rs + rb) * k
+print(f"   close to the Sun (5%): k = {k:.3f}, body radius {rb:.2f} mi, penumbra {rp:.1f} mi = {rp / rm:.2f} Moon radii")
+check("near: penumbra in Moon radii", rp / rm, 40.70, 0.01)
+kf = (rp_t - ru) / (2 * rs); qf = 1 / (1 + kf); rbf = (ru + rs * kf) / (1 + kf)
+check("fit: k = (4.762 - 2.696) x 16 / 32", kf, 1.0331, 0.0005)
+check("fit: body radius", rbf, 29.33, 0.02)
+check("fit: puts it this fraction of the way from the Sun", qf, 0.4919, 0.0005)
+print("-- Aug 2, 2027: body under the Sun sized to the disk path width W at Luxor: D = (W + 32 k) / (1 + k), k = h / (H - h)")
+check("W = 177 mi, h = 1,500, H = 3,000", (177 + 32 * 1.0) / 2, 104.5, 0.01)
 g = res['globe']
 print('-- globe column:', {k: (v['s'], v['v']) for k, v in g.items()})
-check("globe scores 7 Match", sum(1 for v in g.values() if v['s'] == 'ok'), 7, 0)
+print("-- Rowbotham's low body: one body in front of the Moon for Price, Utah and Ho Chi Minh City at once")
+lw = res['low']; h, H = 1000.0, 3000.0; f = h / H; Mp = lw['Mp']
+P = [[o[0] * (1 - f) + Mp[0] * f, o[1] * (1 - f) + Mp[1] * f] for o in lw['o']]
+sep = math.dist(P[0], P[1]); ratio = 1 + sep / (2 * 16 * f)
+print(f"   sight lines {sep:,.0f} mi apart at {h:,.0f} mi up -> edge radius {ratio:.1f} Moon radii")
+check("low body edge radius (hand vs page)", res['low']['ratio'], ratio, 1e-6)
+check("near penumbra (hand vs page)", res['low']['near'], rp / rm, 1e-6)
+print("-- a Reflected Sun image: law of reflection at the found dome point (New York, Dec 21 2025 12:00 UT)")
+im = res['img']; Pp, Sv, Ov, aa, cc = im['P'], im['S'], im['O'], im['a'], im['c']
+nn = [Pp[0] / aa ** 2, Pp[1] / aa ** 2, Pp[2] / cc ** 2]; ln = math.sqrt(sum(x * x for x in nn)); nn = [-x / ln for x in nn]  # inward
+u = [Sv[i] - Pp[i] for i in range(3)]; lu = math.sqrt(sum(x * x for x in u)); u = [x / lu for x in u]
+w = [Ov[i] - Pp[i] for i in range(3)]; lw_ = math.sqrt(sum(x * x for x in w)); w = [x / lw_ for x in w]
+ai = math.acos(sum(u[i] * nn[i] for i in range(3))) / D; ao = math.acos(sum(w[i] * nn[i] for i in range(3))) / D
+cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+print(f"   incidence {ai:.6f} deg, reflection {ao:.6f} deg")
+check("angle in = angle out", ai - ao, 0, 1e-4)
+check("normal lies in the plane of the two rays", sum(cr[i] * nn[i] for i in range(3)) / math.sqrt(sum(x * x for x in cr)), 0, 1e-4)
+print("-- black sun dark circle vs the globe night, Jun 21 2027 12:00 UT, by hand on a 40 x 40 grid")
+sv = res['dark']['s']; sd = sv['lat']; sl = sv['lon']; aq = (-sd, ((sl + 360) % 360) - 180)
+def fe(lat, lon):
+    r = (90 - lat) * MI; return r * math.sin(lon * D), r * math.cos(lon * D)
+qx, qy = fe(*aq); both = either = 0
+for j in range(40):
+    for i in range(40):
+        x = -RIM + (i + 0.5) * 2 * RIM / 40; y = -RIM + (j + 0.5) * 2 * RIM / 40; r = math.hypot(x, y)
+        if r >= RIM: continue
+        la = 90 - r / MI; lo = math.atan2(x, y) / D
+        gn = math.sin(la * D) * math.sin(sd * D) + math.cos(la * D) * math.cos(sd * D) * math.cos((lo - sl) * D) < math.sin(-0.833 * D)
+        m = math.hypot(x - qx, y - qy) <= 8050
+        both += gn and m; either += gn or m
+print(f"   overlap {both} / {either} = {both / either:.4f}")
+check("dark-circle overlap (hand vs page)", res['dark']['iou'], both / either, 1e-9)
+check("globe scores 9 Match on T1-T9", sum(1 for k, v in g.items() if v['s'] == 'ok' and k != 'T10'), 9, 0)
 print('FAILS:', fails); sys.exit(1 if fails else 0)

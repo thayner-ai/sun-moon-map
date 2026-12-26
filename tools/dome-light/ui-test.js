@@ -5,13 +5,28 @@ const port=process.argv[2]||14394,url=`http://localhost:${port}/dome-light.html`
 (async()=>{const br=await chromium.launch({executablePath:'/usr/bin/google-chrome'});let fails=0,pass=0;const ok=(c,m)=>{if(c)pass++;else{fails++;console.log('FAIL',m)}};
 for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor:2.625,isMobile:true,hasTouch:true},{name:'desktop',viewport:{width:1400,height:900}}]){
   const ctx=await br.newContext(vp),pg=await ctx.newPage(),errs=[];pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});pg.on('pageerror',e=>errs.push(String(e)));
-  await pg.goto(url,{waitUntil:'networkidle'});await pg.waitForFunction(()=>{const s=window.__dome.SC();return s.refr&&s.snow},null,{timeout:60000});
+  await pg.goto(url,{waitUntil:'networkidle'});await pg.waitForFunction(()=>{const s=window.__dome.SC();return s.refr&&s.snow&&s.refl&&s.black},null,{timeout:180000});
   const ov=async()=>pg.evaluate(()=>{const w=document.documentElement.clientWidth,bad=[];for(const e of document.querySelectorAll('body *')){const r=e.getBoundingClientRect();if(r.width&&r.right>w+1&&!e.closest('.tw,.math'))bad.push(e.tagName+'.'+e.className+' '+Math.round(r.right))}return {sw:document.documentElement.scrollWidth,w,bad:bad.slice(0,5)}});
   let o=await ov();ok(o.sw<=o.w,`${vp.name} overflow ${JSON.stringify(o)}`);
   await pg.screenshot({path:shots+`dome-${vp.name}-top.png`});
   await pg.locator('#c3').screenshot({path:shots+`dome-${vp.name}-map-none.png`});
   // every control
   const click=async sel=>{await pg.locator(sel).scrollIntoViewIfNeeded();if(vp.hasTouch)await pg.locator(sel).tap();else await pg.locator(sel).click()};
+  // Reflected Sun and Black sun controls
+  await click('#mseg button[data-m=refl]');ok(await pg.evaluate(()=>window.__dome.M.mode==='refl'&&!document.getElementById('pRefl').hidden),'refl panel');
+  for(const p of ['above','below','apex']){await click(`#rpseg button[data-p=${p}]`);ok(await pg.evaluate(p=>window.__dome.M.rPlace===p,p),'place '+p)}
+  await pg.locator('#rF').fill('0.5');await pg.locator('#rF').dispatchEvent('input');ok(await pg.evaluate(()=>window.__dome.M.rF===0.5),'rF');
+  await pg.locator('#rR').fill('0.6');await pg.locator('#rR').dispatchEvent('input');ok(await pg.evaluate(()=>window.__dome.M.rR===0.6),'rR');
+  await click('#rHide');ok(await pg.evaluate(()=>window.__dome.M.rHide===false),'rHide off');await click('#rHide');
+  await pg.locator('#rH').fill('9000');await pg.locator('#rH').dispatchEvent('change');ok(await pg.evaluate(()=>window.__dome.M.rH===9000),'rH');
+  // responsiveness while the worker scores: a tap must change state within 400 ms
+  {const t=Date.now();await click('#mseg button[data-m=black]');await pg.waitForFunction(()=>window.__dome.M.mode==='black'&&!document.getElementById('pBlack').hidden,null,{timeout:2000});ok(Date.now()-t<1500,`${vp.name} responsive ${Date.now()-t} ms`);
+   const lag=await pg.evaluate(()=>new Promise(r=>{const t0=performance.now();setTimeout(()=>r(performance.now()-t0),0)}));ok(lag<400,`main-thread lag ${lag}`)}
+  for(const b of ['low','fit','near']){await click(`#bleseg button[data-b=${b}]`);ok(await pg.evaluate(b=>window.__dome.M.bLE===b,b),'ble '+b)}
+  await pg.locator('#bQ').fill('0.2');await pg.locator('#bQ').dispatchEvent('input');ok(await pg.evaluate(()=>window.__dome.M.bQ===0.2),'bQ');
+  await pg.locator('#bR').fill('7000');await pg.locator('#bR').dispatchEvent('change');ok(await pg.evaluate(()=>window.__dome.M.bR===7000),'bR');
+  await click('#bFit');ok(await pg.evaluate(()=>Math.abs(window.__dome.M.bR-8050)<1),'bFit');await pg.locator('#bQ').fill('0.05');await pg.locator('#bQ').dispatchEvent('input');
+  ok((await pg.locator('#leM').textContent()).includes('Penumbra it then casts'),'eclipse text');ok((await pg.locator('#seM').textContent()).includes('Luxor'),'solar text');
   for(const m of ['mirror','snow','refr','none']){await click(`#mseg button[data-m=${m}]`);ok(await pg.evaluate(m=>window.__dome.M.mode===m,m),`${vp.name} mode ${m}`)}
   await click('#mseg button[data-m=mirror]');await pg.locator('#R').fill('0.5');await pg.locator('#R').dispatchEvent('input');ok(await pg.evaluate(()=>window.__dome.M.R===0.5),'R');
   await click('#eseg button[data-e=iso]');ok(await pg.evaluate(()=>window.__dome.M.emit==='iso'),'iso');
@@ -48,10 +63,11 @@ for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor
   // back to defaults for the score screenshots
   await click('#hseg button[data-h="3000"]');await pg.locator('#dS').fill('32');await pg.locator('#dS').dispatchEvent('change');await click('#alApp');await click('#mseg button[data-m=snow]');await pg.selectOption('#inside','water');await pg.selectOption('#inside','air');
   await click('#dseg button[data-d=dec]');await pg.selectOption('#town','New York');
-  await pg.waitForTimeout(1500);await pg.waitForFunction(()=>document.getElementById('scS').textContent.startsWith('Scored'),null,{timeout:60000});
+  await pg.waitForTimeout(1500);await pg.waitForFunction(()=>document.getElementById('scS').textContent.startsWith('Scored'),null,{timeout:180000});
   await click('#tests button.chip[data-t=T2][data-k=none]');ok(!(await pg.locator('#mx-T2').isHidden()),'chip opens');
   await pg.locator('#c4').screenshot({path:shots+`dome-${vp.name}-town.png`});await pg.locator('#c5').screenshot({path:shots+`dome-${vp.name}-score.png`});
-  for(const id of ['c6','c7','c8']){await click(`#${id}>summary`)}ok(await pg.evaluate(()=>document.getElementById('c8').open),'details open');
+  for(const id of ['c7','c8','c9','c10']){await click(`#${id}>summary`)}ok(await pg.evaluate(()=>document.getElementById('c10').open),'details open');
+  ok(await pg.evaluate(()=>document.querySelectorAll('#tests .test').length===10&&!!document.querySelector('a[href="evidence.html#t11"]')),'ten tests + evidence link');
   o=await ov();ok(o.sw<=o.w,`${vp.name} overflow end ${JSON.stringify(o)}`);
   ok(errs.length===0,`${vp.name} console errors: ${errs.join(' | ')}`);
   await pg.screenshot({path:shots+`dome-${vp.name}-full.png`,fullPage:true});
