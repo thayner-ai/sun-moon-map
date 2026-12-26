@@ -123,7 +123,7 @@ rows.push({id:'cav2.10',grp:'Schumann cavity (earth-generator)',test:'Cavity not
 {const C={};for(const c of COLS)C[c]={v:'nt'};C.iron={v:'info',val:'best fit a = 5,200 mi, d = 1,300 mi; RMS shown live on the page (2 fitted numbers)',src:'earth-generator.html#s6'};
  rows.push({id:'iron.rms',grp:'Evidence Test 12',test:'Compass dip at 32 observatories',check:'Iron-rivers ring vs 32 observatory dips (a number, not a verdict)',measured:'INTERMAGNET dips, 2023-06-15',unit:'degrees RMS',info:true,src:[['INTERMAGNET one-minute means (data/magnetic-observatories.json)','data/magnetic-observatories.json']],from:'earth-generator.html s6 ringRes',link:'earth-generator.html#s6',cells:C,liveIron:true})}
 const bestfit={cols:COLS,rows,
- stubs:[{id:'dome',grp:'Dome light T1–T7',needs:'dome-light.html and dome-light-core.js on the site',cols:['globe','localsun','mirror','snow','refr','reflected','blacksun','sheet','rings','inside']},
+ stubs:[{id:'dome',grp:'Dome light tests',needs:'dome-light.html and dome-light-core.js on the site',cols:['globe','localsun','mirror','snow','refr','reflected','blacksun','sheet','rings','inside']},
         {id:'seismic',grp:'Evidence Test 17 (seismic)',needs:'data/seismic.json on the site',cols:['globe','flatpole']}],
  globeMisses:[
   {test:14,item:'Rowbotham, Old Bedford River (1838 per later accounts): flag top 5 ft, eye 8 in, 6 mi',measured:'Flag "distinctly visible throughout the whole distance"',globe:'13.3 to 14.1 ft hidden with the standard band k = 0.13–0.17; the flag top is just visible only with k = 0.61',
@@ -156,7 +156,7 @@ bestfit.needs={
  'Evidence Test 15':{rule:'Rotation',text:'Ring-laser gyros measure the ground turning (n · Ω). The ground has to turn at the Earth\'s rate, 15.04° per hour, about the pole; a disk that does not turn reads 0 Hz.',src:'evidence.html#t15'},
  'Evidence Test 16':{rule:'Ruler rule',text:'The surveyed 39th-parallel arc is 53.8 mi per degree; the disk gives 61.5. A ruler rule making east–west lengths true (RULES.md map 3 rule 1) passes it.',src:'evidence.html#t16'},
  'Schumann cavity (earth-generator)':{rule:'Cavity rule',text:'Both flat rims crowd their notes. The open rim passes only if every m ≠ 0 mode is suppressed (Conditional); with a conducting dome (closed rim) it misses in every case tried.',src:'earth-generator.html#s8'},
- 'Dome light T1–T7':{rule:'Light rule',text:'See the failing check on the dome-light page; a light rule that gives the globe\'s sky angles passes T1–T7 by construction (the dome-light page\'s "light rule" column).',src:'dome-light.html'}
+ 'Dome light tests':{rule:'Light rule',text:'See the failing check on the dome-light page; a light rule that gives the globe\'s sky angles passes T1–T7 by construction (the dome-light page\'s "light rule" column).',src:'dome-light.html'}
 };
 bestfit.untested={
  bestfit:'No light rule, star rule or field rule is defined for the best-fit plane, so only its distances can be checked. bestplane.html shows the southern routes at about 970–1,140 mph on the plane (no verdict there). To be scored it needs a light rule first.',

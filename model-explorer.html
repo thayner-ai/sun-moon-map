@@ -112,8 +112,18 @@ const ST={day:Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),
   ov:{routes:false,cities:true,lat:false,obs:false},geo:{},iron:{a:5200,d:1300},pot:{a1:3500,a2:6500,d:600,pol:-1},far:{w:7.2921e-5,B:50,a:X.RIM},sync:{lat0:40,lon0:-100}};
 const ms=()=>ST.day+ST.min*6e4;
 const AV={}; // availability of stub files / globals
-let SCORES=null,ROUTES=null,OBS=null,BP=null,SEIS=null,VOLC=null,DL=null,DLtests=null;
-const DLsc={}; // dome-light live scores by mode
+let DLPAGE=[];let SCORES=null,ROUTES=null,OBS=null,BP=null,SEIS=null,VOLC=null,DL=null,DLtests=null;
+// dome-light live verdicts: read from dome-light.html's own scorecard (run in a hidden frame), never recomputed here
+const DLV={v:{},tests:[],title:{},col:{},n:0,done:false,started:false};
+const DLKEY={globe:'globe',localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:'refl',blacksun:'black',sheet:'rule',rings:'rule',inside:'rule'};
+function loadDome(onUpd){if(DLV.started||!AV['dome-light.html'])return;DLV.started=true;const f=document.createElement('iframe');f.src='dome-light.html';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+  f.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:800px;border:0;visibility:hidden';document.body.appendChild(f);const t0=Date.now();
+  const poll=()=>{let d=null;try{d=f.contentDocument}catch(e){}if(d){const bs=d.querySelectorAll('#tests button.chip');const v={};bs.forEach(b=>{const m=b.className.match(/c-(ok|bad|ns)/);if(m)v[b.dataset.k+'.'+b.dataset.t]={s:m[1],v:(b.textContent.split(': ').slice(1).join(': ')||'')}});
+      d.querySelectorAll('#tests .test').forEach(tt=>{const h=tt.querySelector('.h');if(h){const mm=h.textContent.match(/^(T\d+)\.\s*(.*)$/);if(mm){DLV.title[mm[1]]=mm[2];const m2=tt.querySelector('.m');if(m2)DLV.title[mm[1]+'m']=m2.textContent}}});
+      d.querySelectorAll('#tests .cell').forEach(c=>{const b=c.querySelector('button.chip');if(b){const nm=c.firstChild&&c.firstChild.textContent;if(nm)DLV.col[b.dataset.k]=nm.trim()}});
+      const n=Object.keys(v).length;if(n!==DLV.n){DLV.v=v;DLV.n=n;DLV.tests=[...new Set(Object.keys(v).map(k=>k.split('.')[1]))].sort((a,b)=>+a.slice(1)-+b.slice(1));onUpd()}
+      const st=d.getElementById('scS');if(st&&/Scored with/.test(st.textContent)){DLV.done=true;onUpd();return}}
+    if(Date.now()-t0<180000)setTimeout(poll,1000);else{DLV.done=true;onUpd()}};setTimeout(poll,1500)}
 const CITIES=[['London',51.51,-0.13],['New York',40.71,-74.01],['Denver',39.74,-104.99],['Tokyo',35.68,139.69],['Sydney',-33.87,151.21],['Buenos Aires',-34.6,-58.38],['Cape Town',-33.92,18.42],['Singapore',1.35,103.82],['McMurdo',-77.85,166.67],['Reykjavík',64.15,-21.94],['Perth',-31.95,115.86],['Santiago',-33.45,-70.67]];
 // ---------------- land mask (equirectangular, 1 px = 0.25 deg)
 const MW=1440,MH=720;let MASK=null,LANDF=null;
@@ -140,7 +150,7 @@ let SWTXT=null;async function exists(f){if(SWTXT===null){try{SWTXT=await (await 
 function loadScript(src){return new Promise(res=>{const s=document.createElement('script');s.src=src;s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s)})}
 function domeMode(m){if(!DL||!m.dome)return null;if(m.dome==='none'||m.dome==='mirror'||m.dome==='snow'||m.dome==='refr')return m.dome==='none'?'none':m.dome;
   const list=Array.isArray(DL.MODES)?DL.MODES:Array.isArray(DL.modes)?DL.modes:[];const hit=(m.modeAlias||[]).find(a=>list.includes(a));return hit||null}
-function active(m){const n=m.needs;if(!n)return true;if(n.global)return !!window[n.global];if(n.mode)return !!domeMode(m);return !!AV[n.file]}
+function active(m){const n=m.needs;if(!n)return true;if(n.global)return !!window[n.global];if(n.mode)return !!domeMode(m)||(DLPAGE.includes(DLKEY[m.id]));return !!AV[n.file]}
 function stubMsg(m){const n=m.needs;if(!n||active(m))return '';const what=n.global?`the ${n.global} field model`:n.file;return `Coming when <b>${esc(what)}</b> goes live: ${esc(n.what)}. <a href="${n.page}">What exists now →</a>`}
 // ---------------- geometry for one pane
 function layoutOf(m,pane){if(m.geo){const g=ST.geo[m.id]||m.geo[0];if(g!=='globe')return X.byId[g].layout}return m.layout}
@@ -266,7 +276,7 @@ class Pane{
     for(const p of this.pts){const q=p.xy&&P.plane?P.fwdXY(...p.xy):P.fwd(...p.ll);if(q){c.fillStyle='#ff4fd8';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill()}}}}
  viewVec(bd){const p0=this.view.lat0*D,l0=this.view.lon0*D,p=bd.lat*D,dl=bd.lon*D-l0;return [Math.cos(p)*Math.sin(dl),Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(dl)]}
  smallCircle(la,lo,deg){const d=deg*D,o=[];for(let k=0;k<=120;k++){const bb=k/120*2*Math.PI,p=Math.asin(Math.sin(la*D)*Math.cos(d)+Math.cos(la*D)*Math.sin(d)*Math.cos(bb)),l=lo*D+Math.atan2(Math.sin(bb)*Math.sin(d)*Math.cos(la*D),Math.cos(d)-Math.sin(la*D)*Math.sin(p));o.push([p/D,X.wrap(l/D)])}return o}
- legend(m,lay){const el=this===P1?$('legend1'):null;if(!el)return;const L=m.light==='domelive'?(domeMode(m)?'Lit area: the dome-light core\'s direct light (bent by refraction where that model applies).':'No lighting until the model is live.'):
+ legend(m,lay){const el=this===P1?$('legend1'):null;if(!el)return;const L=m.light==='domelive'?(domeMode(m)?'Lit area: the dome-light core\'s direct light (bent by refraction where that model applies).':active(m)?'This model\'s lighting is drawn on the dome-light page; this map shows the Sun\'s and Moon\'s positions only.':'No lighting until the model is live.'):
    ({globe:'Shading: day and night by the globe\'s sky (sunrise line: the Sun\'s center 0.833° below the horizon).',spot:'Shading: the app\'s spotlight, lit within 8,794 mi of the Sun\'s spot (sunrise line 8,852 mi).',cone:'Shading: the local Sun\'s spotlight, lit within 3,000 × tan 71.2° = 8,794 mi, brighter under the Sun.'})[(m.geo?baseOf(m).light:m.light)]||'No light rule is defined for this layout.';
   const F=m.field&&m.field!=='faraday'?' Color: compass dip, red = field points down, blue = up; darker lines every 30°. Dots: measured dip at observatories.':'';
   el.textContent=L+F+(lay==='ortho'||lay==='shell'?' Drag to turn.':'')}
@@ -289,23 +299,22 @@ function renderRules(m){const b=baseOf(m);$('rules').innerHTML=`<p class="note">
 const VL={ok:['c-ok','Match'],bad:['c-bad','Miss'],np:['c-np','No prediction'],ns:['c-ns','Not scorable'],nm:['c-nm','Not measured'],cond:['c-cond','Conditional'],up:['c-up','Upcoming'],nt:['c-nt','not tested'],pending:['c-pend','Pending'],info:['c-info','Number only']};
 const chip=v=>{const x=VL[v]||VL.nt;return `<span class="chip ${x[0]}">${x[1]}</span>`};
 function liveRows(id){const out=[];
-  if(DL&&DLsc.__globe){const mm={globe:'__globe',localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:domeMode(X.byId.reflected),blacksun:domeMode(X.byId.blacksun)};const rule=['sheet','rings','inside'].includes(id);
-    const key=rule?'__globe':mm[id];if(key&&DLsc[key])for(const t of Object.keys(DLsc[key]).filter(k=>/^T[1-7]$/.test(k)).sort())out.push({check:`Dome light ${t}${DLtests&&DLtests[t]?': '+DLtests[t]:''}`,v:DLsc[key][t].s==='ns'?'ns':DLsc[key][t].s,val:DLsc[key][t].v,src:'dome-light.html',from:rule?'dome-light.html "light rule" column: the globe\'s numbers by construction':'dome-light-core.js scoreFlat/scoreGlobe, as dome-light.html runs it'})}
+  if(DLV.done||DLV.n){const key=DLKEY[id];if(key)for(const t of DLV.tests){const r=DLV.v[key+'.'+t];if(!r)continue;out.push({check:`Dome light ${t}${DLV.title[t]?': '+DLV.title[t]:''}`,v:r.s,val:r.v,src:'dome-light.html',from:key==='rule'?'dome-light.html scorecard, "Light rule" column (the globe\'s numbers by construction)':`dome-light.html scorecard, "${DLV.col[key]||key}" column, read from the page itself`})}}
+
   if(SEIS&&(id==='globe'||id==='flatpole'||id==='seismic')){for(const q of SEIS.quakes||[]){if(!q.score)continue;const g=q.score.g&&q.score.g.verdict,f=q.score.f&&q.score.f.verdict;
     if(id!=='flatpole'&&g)out.push({check:`Seismic shadow (globe): ${q.name}`,v:g,src:'seismic.html',from:'data/seismic.json quakes[].score.g'});if(id!=='globe'&&f)out.push({check:`Seismic shadow (flat): ${q.name}`,v:f,src:'seismic.html',from:'data/seismic.json quakes[].score.f'})}}
   return out}
 function renderScore(m,el,full){if(!el)return;if(!SCORES){el.innerHTML='<p class="note">Loading scores…</p>';return}
-  const rows=(SCORES.models[m.id]||[]).filter(Boolean).filter(r=>!(r.v==='pending'&&((r.live==='dome-light'&&DLsc.__globe)||(r.live==='seismic'&&SEIS)))).concat(liveRows(m.id));
+  const rows=(SCORES.models[m.id]||[]).filter(Boolean).filter(r=>!(r.v==='pending'&&((r.live==='dome-light'&&DLV.done)||(r.live==='seismic'&&SEIS)))).concat(liveRows(m.id));
   const c={ok:0,bad:0,other:0};rows.forEach(r=>{if(r.v==='ok')c.ok++;else if(r.v==='bad')c.bad++;else c.other++});
   let h=rows.length?`<p class="note">${c.ok} Match · ${c.bad} Miss · ${c.other} other (no prediction, not scorable, conditional, pending). Every verdict is the source page's own.</p><table class="sc">`+rows.map(r=>`<tr><td>${esc(r.check)}${r.val?`<div class="note">${esc(r.val)}</div>`:''}${full&&r.note?`<div class="note">${esc(r.note)}</div>`:''}${full?`<div class="note">From: ${esc(r.from||r.src)}</div>`:''}</td><td>${chip(r.v)}${r.direct&&r.direct!==r.v?`<div class="note">direct only: ${VL[r.direct]?VL[r.direct][1]:r.direct}</div>`:''}<div><a href="${r.src}">open →</a></div></td></tr>`).join('')+'</table>':'<p class="note">No page has scored this model yet: every check is <b>not tested</b>.</p>';
   if(rows.some(r=>r.v==='pending'))h+=`<p class="note">Pending rows fill in by themselves once their page is on the site.</p>`;
   if(full&&SCORES){const tested=new Set(rows.map(r=>(r.check.match(/Evidence Test (\d+)/)||[])[1]).filter(Boolean));const nt=SCORES.evidence.filter(t=>!tested.has(String(t.n)));
     if(nt.length&&!['sheet','rings','inside'].includes(m.id))h+=`<details style="margin-top:6px"><summary class="note">Evidence tests not tested on this model (${nt.length})</summary><ul class="src">${nt.map(t=>`<li>Test ${t.n}: ${esc(t.title)} ${chip('nt')}</li>`).join('')}</ul></details>`;
     if(['sheet','rings','inside'].includes(m.id))h+=`<p class="note">These rows are the Non-globe maps page's own; the Best fit tab carries every Evidence item over from the globe, as RULES.md states ("Every proof then comes out equal to the globe's value").</p>`}
-  if(full&&m.dome&&DL&&!DLsc.__globe)h+=`<button class="btn" id="dlRun">Score the dome models now (a few seconds)</button>`;
-  el.innerHTML=(full?'':`<b>${esc(m.name)}</b>`)+h;const b=el.querySelector('#dlRun');if(b)b.onclick=()=>{b.disabled=true;b.textContent='Scoring…';setTimeout(()=>{runDome();renderScore(m,el,full)},30)}}
-function runDome(){if(!DL||DLsc.__globe)return;DLsc.__globe=DL.scoreGlobe(A);const modes=['none','mirror','snow','refr'];for(const id of ['reflected','blacksun']){const md=domeMode(X.byId[id]);if(md)modes.push(md)}
-  for(const mode of modes){const MM={...DL.defaults(),mode},ni={};if(mode==='mirror'||mode==='snow')for(const [k,c] of Object.entries(DL.CITIES))ni[k]=DL.nightReturned(A,MM,Date.UTC(2025,11,21,-c.tz),30000).mean;DLsc[mode]=DL.scoreFlat(A,MM,{nightInd:ni})}}
+  if(full&&DLKEY[m.id]&&AV['dome-light.html']&&!DLV.done)h+=DLV.started?`<p class="note">Reading the dome-light page's scorecard… (${DLV.n} verdicts so far)</p>`:`<button class="btn" id="dlRun">Load the dome-light scores (runs that page, up to a minute)</button>`;
+  el.innerHTML=(full?'':`<b>${esc(m.name)}</b>`)+h;const b=el.querySelector('#dlRun');if(b)b.onclick=()=>{b.disabled=true;loadDome(domeUpd);renderScore(m,el,full)}}
+function domeUpd(){renderScore(P1.model,$('score'),true);if(ST.tab==='best')renderBest();if(ST.tab==='compare'){renderScore(PA.model,PA.scEl,false);renderScore(PB.model,PB.scEl,false)}}
 // ---------------- latitude circles & routes tables
 function renderLat(m){const b=baseOf(m);$('latT').innerHTML=`<table class="sc">${[60,30,0,-30,-60].map(la=>{const r=X.circleMi(b,la),g=2*Math.PI*X.R_MI*Math.cos(la*D);return `<tr><td>${Math.abs(la)}°${la>0?' N':la<0?' S':''}<div class="math">${esc(r.math)}</div></td><td><b>${r.mi==null?'—':fmt(r.mi)+' mi'}</b>${r.mi?`<div class="note">globe ${fmt(g)} mi; ratio ${(r.mi/g).toFixed(2)}</div>`:''}</td></tr>`}).join('')}</table><p class="note">Globe: C = 2π × 3,958.8 × cos φ. App flat: C = 2π × (90 − φ) × 69.09 (earth-generator.html s7).</p>`}
 function renderRoutes(m){if(!ROUTES){return}const b=baseOf(m);const rs=ROUTES.slice(0,40);
@@ -334,12 +343,11 @@ function renderField(m){const el=$('fieldCtl');if(!m.field){el.innerHTML='';retu
 // ---------------- Best fit tab
 const COLN={globe:'Globe',flatpole:'App flat',bestfit:'Best-fit flat',sheet:'Stretchy sheet',rings:'Rings',inside:'Inside-out',localsun:'Local Sun',mirror:'Mirror dome',snow:'Snow globe',refr:'Refraction',reflected:'Reflected Sun',blacksun:'Black sun',battery:'Flat battery',flatdome:'Flat + dome',iron:'Iron rivers',faraday:'Faraday disk',ringgen:'Ring generator'};
 function bestRows(){const B=SCORES.bestfit,rows=B.rows.slice(),cols=B.cols;const mk=()=>Object.fromEntries(cols.map(c=>[c,{v:'nt'}]));
-  // dome light T1-T7
-  {const ids=['T1','T2','T3','T4','T5','T6','T7'];for(const t of ids){const C=mk();let live=!!DLsc.__globe;
-    if(live){C.globe={v:DLsc.__globe[t].s,val:DLsc.__globe[t].v,src:'dome-light.html'};const map={localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:domeMode(X.byId.reflected),blacksun:domeMode(X.byId.blacksun)};
-      for(const [c,md] of Object.entries(map))if(md&&DLsc[md])C[c]={v:DLsc[md][t].s,val:DLsc[md][t].v,src:'dome-light.html'};for(const c of ['sheet','rings','inside'])C[c]={v:DLsc.__globe[t].s,eq:1,src:'dome-light.html',note:'dome-light.html "light rule" column: the globe\'s numbers by construction'}}
-    else for(const c of ['globe','localsun','mirror','snow','refr','reflected','blacksun','sheet','rings','inside'])C[c]={v:'pending',src:'dome-light.html'};
-    rows.push({id:'dl.'+t,grp:'Dome light T1–T7',test:'Dome light',check:`${t}${DLtests&&DLtests[t]?': '+DLtests[t]:''}`,measured:live?(DLtests&&DLtests[t+'m']||'see dome-light.html'):`Activates when dome-light.html is on the site${DL?'':''}`,unit:'',src:[['dome-light.html','dome-light.html']],from:live?'dome-light-core.js scoreGlobe/scoreFlat, run as dome-light.html runs it':'stub',link:'dome-light.html',cells:C,stub:!live})}}
+  // dome light tests (read from dome-light.html's own scorecard)
+  {const live=DLV.done||DLV.n>0,ids=live&&DLV.tests.length?DLV.tests:['T1','T2','T3','T4','T5','T6','T7'];for(const t of ids){const C=mk();
+    if(live){for(const [c,key] of Object.entries(DLKEY)){const r=DLV.v[key+'.'+t];if(r)C[c]={v:r.s,val:r.v,src:'dome-light.html',eq:key==='rule'?1:0,note:key==='rule'?'dome-light.html "Light rule" column: the globe\'s numbers by construction':''};else if(!DLV.done)C[c]={v:'pending',src:'dome-light.html'}}}
+    else for(const c of Object.keys(DLKEY))C[c]={v:'pending',src:'dome-light.html'};
+    rows.push({id:'dl.'+t,grp:'Dome light tests',test:'Dome light (local-Sun dome simulator)',check:`${t}${DLV.title[t]?': '+DLV.title[t]:''}`,measured:live?(DLV.title[t+'m']||'see dome-light.html'):(AV['dome-light.html']?'Tap "Load the dome-light scores" on a dome model to fill these in':'Activates when dome-light.html is on the site'),unit:'',src:[['dome-light.html','dome-light.html']],from:live?'dome-light.html scorecard, read from the page itself':'stub',link:'dome-light.html',cells:C,stub:!live})}}
   // seismic test 17
   if(!rows.some(r=>/^Evidence Test 17/.test(r.grp))){if(SEIS){for(const q of SEIS.quakes||[]){if(!q.score)continue;const C=mk();C.globe={v:q.score.g.verdict,src:'seismic.html'};C.flatpole={v:q.score.f.verdict,src:'seismic.html'};
       for(const c of ['sheet','rings','inside'])if(C.globe.v==='ok'||C.globe.v==='bad')C[c]={v:C.globe.v,eq:1,src:'https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md',note:'RULES.md: "Every proof then comes out equal to the globe\'s value"'};
@@ -396,7 +404,7 @@ fetch('data/bestplane.json').then(r=>r.json()).then(j=>{BP=j;BPEXT=Math.max(...j
 // stubs: activate when their files exist on the site
 (async()=>{const files=['dome-light-core.js','dome-light.html','data/seismic.json','data/volcanoes.json','faraday-disk.html'];const res=await Promise.all(files.map(exists));files.forEach((f,i)=>AV[f]=res[i]);
   if(AV['dome-light-core.js']&&await loadScript('dome-light-core.js'))DL=window.DomeLight||null;
-  if(DL&&AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T[1-7])','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
+  if(AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const mk=h.match(/const MODELS=\[(.*?)\];/);if(mk)DLPAGE=[...mk[1].matchAll(/\['([a-z]+)'/g)].map(x=>x[1]);const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T[1-7])','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
   if(AV['data/seismic.json'])try{SEIS=await (await fetch('data/seismic.json')).json()}catch(e){}
   if(AV['data/volcanoes.json'])try{VOLC=await (await fetch('data/volcanoes.json')).json()}catch(e){}
   const st=X.REG.filter(m=>m.needs).map(m=>`${m.name}: ${active(m)?'live':'waiting for '+(m.needs.file||'window.'+m.needs.global)}`);$('stubList').textContent='Model hookups: '+st.join(' · ')+'.';
