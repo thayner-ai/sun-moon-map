@@ -2533,7 +2533,7 @@ registerPlugin({name:'sats',
   async function fetchArea(){
     if(!AC.on||AC.busyA)return;const p=areaPoint(),k=areaKeyOf(p);AC.busyA=true;AC.reqArea=Date.now();AC.areaKey=k;AC.areaPt={lat:half(p.lat),lon:half(p.lon)};AC.areaName=p.name;
     try{const j=await getJSON('/api/aircraft?'+k);AC.fetches++;if(!AC.on)return;
-      const tR=Date.now();AC.list=j.ac.map(a=>({...a,tR,tP:tR-(a.seen_pos||0)*1000}));AC.src=j.source||'';AC.now=j.now||tR;AC.got=tR;AC.err='';
+      const tR=Date.now(),base=Math.min(tR,j.now||tR);AC.list=j.ac.map(a=>({...a,tR,tP:base-(a.seen_pos||0)*1000}));AC.src=j.source||'';AC.now=j.now||tR;AC.got=tR;AC.err='';
       const f=AC.list.find(a=>a.hex===FOLLOW.hex);if(f)setFollow(f);
       if(AC.sel){const s=AC.list.find(a=>a.hex===AC.sel.hex);if(s)AC.sel=s}}
     catch(e){AC.err=e.message||String(e);console.warn('aircraft',AC.err)}
@@ -2541,8 +2541,8 @@ registerPlugin({name:'sats',
   }
   async function fetchHex(){
     if(!AC.on||AC.busyH)return;AC.busyH=true;AC.reqHex=Date.now();
-    try{const j=await getJSON('/api/aircraft?hex='+FOLLOW.hex);AC.fetches++;if(!AC.on)return;const tR=Date.now(),f=j.ac.find(a=>a.hex===FOLLOW.hex);
-      if(f)setFollow({...f,tR,tP:tR-(f.seen_pos||0)*1000,src:j.source});else if(AC.fol&&tR-AC.fol.tP>90e3)AC.fol=null;AC.folChk=tR;if(!AC.src)AC.src=j.source||''}
+    try{const j=await getJSON('/api/aircraft?hex='+FOLLOW.hex);AC.fetches++;if(!AC.on)return;const tR=Date.now(),base=Math.min(tR,j.now||tR),f=j.ac.find(a=>a.hex===FOLLOW.hex);
+      if(f)setFollow({...f,tR,tP:base-(f.seen_pos||0)*1000,src:j.source});else if(AC.fol&&tR-AC.fol.tP>90e3)AC.fol=null;AC.folChk=tR;if(!AC.src)AC.src=j.source||''}
     catch(e){AC.errH=e.message||String(e)}
     finally{AC.busyH=false;AC.lastUI=0}
   }
@@ -2598,7 +2598,7 @@ registerPlugin({name:'sats',
   function drawFollow(c,tex,hits){
     const tr=AC.trail,jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;
     if(tr.length>1){c.beginPath();let px=null,py=null;
-      for(const q of tr){if(!visible(q.lat)){px=null;continue}const [x,y]=proj(q.lat,q.lon);if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+      for(const q of tr){if(!visible(q.lat)){px=null;continue}const [x,y]=proj(q.lat,q.lon);if(!isFinite(x)||!isFinite(y)){px=null;continue}if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
       if(AC.fol){const [la,lo]=posNow(AC.fol),[x,y]=proj(la,lo);if(px!==null&&Math.hypot(x-px,y-py)<=jump)c.lineTo(x,y)}
       const k=tex?TXS:1;c.lineWidth=4.5*k;c.strokeStyle='rgba(255,255,255,.85)';c.stroke();c.lineWidth=2.4*k;c.strokeStyle='#e8a400';c.stroke()}
     const f=AC.fol;if(!f)return;const [la,lo]=posNow(f);if(!visible(la))return;const [x,y]=proj(la,lo);if(!isFinite(x))return;
@@ -2622,14 +2622,14 @@ registerPlugin({name:'sats',
     const h=`<button type="button" class="acX" aria-label="Close">×</button><div class="acT">✈ ${esc(a.r||a.flight||a.hex.toUpperCase())}${a.hex===FOLLOW.hex?' <i>followed</i>':''}</div>`+
       `<div><span>Tail</span> <b>${esc(a.r||'—')}</b> · <span>Callsign</span> <b>${esc(a.flight||'—')}</b> · <span>Type</span> <b>${esc(a.t||'—')}</b></div>`+
       `<div><b>${altTxt(a.alt_baro)}</b>${typeof a.alt_baro==='number'?' <span>(barometric)</span>':''} · <b>${sp}</b> · <b>${tk}</b></div>`+
-      `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?' <span>(carried forward)</span>':''} · <span>position</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${a.hex.toUpperCase()}</div>`+
+      `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?' <span>(carried forward)</span>':''} · <span>position</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${esc(a.hex.toUpperCase())}</div>`+
       `<div class="acS">Data: ${srcLink(a.src||AC.src)} · free community ADS-B network, non-commercial use</div>`;
     if(el._h!==h){el._h=h;el.innerHTML=h;el.querySelector('.acX').onclick=()=>{AC.sel=null;card()}}el.hidden=false;
   }
   function info(){
     if(!AC.on)return;const now=performance.now();if(now-AC.lastUI<250)return;AC.lastUI=now;
     // the area point moved (pan, zoom, view switch): fetch the new area soon
-    if(AC.got||AC.err){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>2500)refetchArea()}
+    if(AC.got||AC.err){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>6000)refetchArea()}
     const s=$('acStat');if(s){const p=AC.areaPt;let h='';
       if(!AC.got&&!AC.err)h='Loading live aircraft…';
       else{h=`<div><span>Area</span> ${AC.dist} nm around ${esc(AC.areaName)}${p?` · ${fmtPt(p.lat,p.lon)}`:''}</div>`;

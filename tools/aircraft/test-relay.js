@@ -42,11 +42,11 @@ function mock(plan) { calls = []; global.fetch = async (url, opt) => { calls.pus
   // primary network error -> fallback
   mock(u => u.includes('airplanes.live') ? 'throw' : { status: 200, body: SAMPLE }); res = mkRes(); await handler(req({ hex: 'a9ae8b,a1b2c3' }), res);
   assert.strictEqual(res.body.source, 'adsb.fi'); assert.strictEqual(calls[0], 'https://api.airplanes.live/v2/hex/a9ae8b,a1b2c3'); n++;
-  // 3. both fail -> 502 (one by timeout: 6 s)
+  // 3. both fail -> 502 (one by timeout: 4 s)
   mock(u => u.includes('airplanes.live') ? 'hang' : { status: 503, body: {} });
   const t0 = Date.now(); res = mkRes(); await handler(req({ lat: 10, lon: 10 }), res); const dt = Date.now() - t0;
   assert.strictEqual(res.code, 502); assert.ok(/timeout/.test(res.body.error) && /HTTP 503/.test(res.body.error), res.body.error);
-  assert.ok(dt >= 5900 && dt < 7500, 'timeout ' + dt); assert.strictEqual(res.headers['cache-control'], 'no-store'); n++;
+  assert.ok(dt >= 3900 && dt < 5500, 'timeout ' + dt); assert.strictEqual(res.headers['cache-control'], 'no-store'); n++;
   // 4. bad params -> 400, no upstream call
   for (const q of [{}, { lat: 'x', lon: 1 }, { lat: 91, lon: 0 }, { lat: 0, lon: 181 }, { lat: 0, lon: 0, dist: 'abc' }, { hex: 'zzzzzz' }, { hex: 'a9ae8' }, { hex: 'a9ae8b;rm' }, { hex: Array(21).fill('a9ae8b').join(',') }]) {
     mock(() => ({ status: 200, body: SAMPLE })); res = mkRes(); await handler(req(q), res);

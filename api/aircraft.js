@@ -19,7 +19,7 @@ const FALLBACK = {
   point: (la, lo, d) => `https://opendata.adsb.fi/api/v3/lat/${la}/lon/${lo}/dist/${d}`,
   hex: h => `https://opendata.adsb.fi/api/v2/hex/${h.join(',')}`,
 };
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 4000; // two tries (primary + fallback) stay under 10 s
 const MAX_AC = 1500;
 // Only serve the app itself: browsers mark same-site requests with Sec-Fetch-Site; fall back to a Referer host check (as api/tle.js).
 const ALLOWED_HOSTS = ['sun-moon-map.vercel.app'];
@@ -57,7 +57,7 @@ function trim(j) {
   if (!list) return null;
   const out = [];
   for (const a of list) {
-    if (!a || typeof a.hex !== 'string') continue;
+    if (!a || typeof a.hex !== 'string' || !/^~?[0-9a-f]{6}$/i.test(a.hex)) continue;
     let lat = num(a.lat), lon = num(a.lon), seen = num(a.seen_pos);
     if ((lat === undefined || lon === undefined) && a.lastPosition) { // position older than 60 s: the last valid one
       lat = num(a.lastPosition.lat); lon = num(a.lastPosition.lon); seen = num(a.lastPosition.seen_pos);
