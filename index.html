@@ -2497,12 +2497,26 @@ registerPlugin({name:'sats',
 // track, found by projecting a point 0.1° ahead along the great circle (so it is right where the map stretches or turns). Color = barometric
 // altitude. While the map shows real time, positions are carried forward by ground speed and track (dead reckoning, at most 60 s).
 // N72288: larger, outlined in gold, labeled, with a trail of the positions seen while the app is open (kept for this browser tab in sessionStorage).
+// 🌍 World mode (international flights): no free network lets an app relay a worldwide snapshot without feeding it, so the relay builds one from
+// public endpoints, each asked at most once a minute per Vercel cache region however many people use the app (details in api/aircraft.js):
+//   world=long  every wide-body (long-haul) jet airplanes.live sees, worldwide, every 60 s
+//   world=jets  every common narrow-body and regional jet, worldwide, every 60 s (skipped with "Long-haul only")
+//   ocean=K     one 250 nm ocean-corridor circle (North Atlantic tracks, North and South Pacific, Tasman, Indian Ocean, South Atlantic),
+//               a new one every 20 s, the full list of 36 in 12 min; planes seen there are carried forward along their track for up to 15 min.
+// Long-haul planes are drawn larger in dark navy; others are small and colored by altitude. "Ocean crossings" rings planes over open water
+// (no land within about 90 nm, from the app's LAND outlines) and counts them by ocean. Thousands of planes are drawn in a few batched Path2D
+// fills, rebuilt at most once a second (or when the view changes), capped (phones 4,000, else 8,000): followed, then long-haul, then the rest in view.
 (function(){
   const FOLLOW={hex:'a9ae8b',reg:'N72288',type:'Cessna TU206D (1969)',home:'Idaho Falls, ID'};
   const HOME={lat:43.5146,lon:-112.0708,name:'Idaho Falls'}; // KIDA
   const PERIOD=12e3,CAP=600,TRAIL_MAX=3000,NM_DEG=1/60;
+  const W_PERIOD=60e3,O_PERIOD=20e3,O_KEEP=15*60e3,W_KEEP=3*60e3,COARSE=matchMedia('(pointer:coarse)').matches,CAPW=COARSE?4000:8000;
+  // long-haul (wide-body) ICAO types, as api/aircraft.js
+  const LONG=new Set(['A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B744','B748','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','MD11','IL96']);
+  const LONG_COL='#1d2a44',OCEAN_COL='#0c8599';
   const AC={on:false,area:'center',pick:null,picking:false,dist:250,list:[],fol:null,folLast:null,trail:[],src:'',now:0,got:0,err:'',
-    areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0};
+    areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0,
+    mode:'area',W:new Map(),longOnly:false,oceanOn:true,wSrc:{},wGot:{},wErr:{},wN:{},oPt:null,kOff:0,tW:null,tJ:null,tO:null,busy:{},ver:0,msB:0,oc:null,ocN:0};
   const SS='smm-ac-trail-'+FOLLOW.hex,LS='smm-ac-last-'+FOLLOW.hex;
   try{const t=JSON.parse(sessionStorage.getItem(SS)||'[]');if(Array.isArray(t))AC.trail=t.filter(q=>q&&isFinite(q.lat)&&isFinite(q.lon)&&isFinite(q.t)).slice(-TRAIL_MAX)}catch(e){}
   try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&isFinite(l.lat)&&isFinite(l.t))AC.folLast=l}catch(e){}
@@ -2531,7 +2545,33 @@ registerPlugin({name:'sats',
   function areaKeyOf(p){let lo=half(p.lon);if(lo>=180)lo=-180;return `lat=${half(p.lat)}&lon=${lo}&dist=${AC.dist}`}
   // --- fetching ---
   async function getJSON(u){const r=await fetch(u,{cache:'no-store'});let j=null;try{j=await r.json()}catch(e){}
-    if(!r.ok)throw new Error((j&&j.error)||('HTTP '+r.status));if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
+    if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.j=j;throw e}if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
+  // --- 🌍 World mode: worldwide type groups + the ocean-corridor rotation, merged by Mode S code (newest position wins) ---
+  function rowsOf(j){if(j.fmt!=='row')return j.ac;const f=j.f||[];const ix=k=>f.indexOf(k),I={hex:ix('hex'),lat:ix('lat'),lon:ix('lon'),track:ix('track'),alt:ix('alt'),gs:ix('gs'),t:ix('t'),r:ix('r'),flight:ix('flight'),seen:ix('seen')};
+    const g=(row,k)=>{const v=I[k]>=0?row[I[k]]:null;return v===null?undefined:v};
+    return j.ac.map(q=>{const al=g(q,'alt');return {hex:g(q,'hex'),lat:g(q,'lat'),lon:g(q,'lon'),track:g(q,'track'),alt_baro:al==='g'?'ground':al,gs:g(q,'gs'),t:g(q,'t'),r:g(q,'r'),flight:g(q,'flight'),seen_pos:g(q,'seen')}})}
+  function merge(j,grp){const tR=Date.now(),base=Math.min(tR,j.now||tR),src=j.source||'';
+    for(const a of rowsOf(j)){if(!a||typeof a.hex!=='string'||!isFinite(a.lat)||!isFinite(a.lon))continue;
+      const tP=base-(a.seen_pos||0)*1000,o=AC.W.get(a.hex);if(o&&o.tP>tP)continue;
+      AC.W.set(a.hex,{...a,tR,tP,g:grp,src,L:LONG.has(a.t),oc:o&&Math.abs(o.lat-a.lat)<0.25&&Math.abs(o.lon-a.lon)<0.25?o.oc:undefined})}
+    AC.ver++;worldList()}
+  function worldList(){const now=Date.now(),L=[];
+    for(const [h,a] of AC.W){if(now-a.tP>(a.g==='ocean'?O_KEEP:W_KEEP)){AC.W.delete(h);continue}if(AC.longOnly&&!a.L)continue;L.push(a)}
+    AC.list=L;const f=AC.W.get(FOLLOW.hex);if(f)setFollow(f);if(AC.sel&&AC.sel.hex!==FOLLOW.hex){const s=AC.W.get(AC.sel.hex);if(s)AC.sel=s}}
+  async function fetchWorld(grp){
+    if(!AC.on||AC.mode!=='world'||AC.busy[grp])return;if(grp==='jets'&&AC.longOnly)return;AC.busy[grp]=true;
+    try{const j=await getJSON('/api/aircraft?world='+grp);AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,grp);AC.wSrc[grp]=j.source;AC.wGot[grp]=Date.now();AC.wN[grp]=j.ac.length;AC.wErr[grp]=''}
+    catch(e){AC.wErr[grp]=e.message||String(e);console.warn('aircraft world',grp,AC.wErr[grp])}
+    finally{AC.busy[grp]=false;AC.lastUI=0}
+  }
+  const oceanK=()=>Math.floor((Date.now()+AC.kOff)/O_PERIOD);
+  async function fetchOcean(retry){
+    if(!AC.on||AC.mode!=='world'||!AC.oceanOn||(AC.busy.ocean&&!retry))return;AC.busy.ocean=true;
+    try{const j=await getJSON('/api/aircraft?ocean='+oceanK());AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,'ocean');AC.oPt=j.pt||null;AC.wSrc.ocean=j.source;AC.wGot.ocean=Date.now();AC.wN.ocean=j.ac.length;AC.wErr.ocean=''}
+    catch(e){if(!retry&&e.j&&isFinite(e.j.k)){AC.kOff=e.j.k*O_PERIOD+O_PERIOD/2-Date.now();AC.busy.ocean=false;return fetchOcean(true)} // this device's clock is off: use the server's window
+      AC.wErr.ocean=e.message||String(e);console.warn('aircraft ocean',AC.wErr.ocean)}
+    finally{AC.busy.ocean=false;AC.lastUI=0}
+  }
   async function fetchArea(){
     if(!AC.on||AC.busyA)return;const p=areaPoint(),k=areaKeyOf(p);AC.busyA=true;AC.reqArea=Date.now();AC.areaKey=k;AC.areaPt={lat:half(p.lat),lon:half(p.lon)};AC.areaName=p.name;
     try{const j=await getJSON('/api/aircraft?'+k);AC.fetches++;if(!AC.on)return;
@@ -2555,15 +2595,18 @@ registerPlugin({name:'sats',
       if(AC.trail.length>TRAIL_MAX)AC.trail.splice(0,AC.trail.length-TRAIL_MAX);try{sessionStorage.setItem(SS,JSON.stringify(AC.trail))}catch(e){}}
     AC.folLast={lat:f.lat,lon:f.lon,t:f.tP,alt:f.alt_baro};try{localStorage.setItem(LS,JSON.stringify(AC.folLast))}catch(e){}
   }
-  function stop(){clearTimeout(AC.tA);clearTimeout(AC.tH);AC.tA=AC.tH=null}
+  function stop(){for(const k of ['tA','tH','tW','tJ','tO']){clearTimeout(AC[k]);AC[k]=null}}
   function start(){stop();if(!AC.on||document.hidden)return;
-    const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)},loopH=()=>{fetchHex();AC.tH=setTimeout(loopH,PERIOD)};
-    loopA();AC.tH=setTimeout(loopH,PERIOD/2)} // six seconds apart
-  function refetchArea(){if(!AC.on||document.hidden)return;clearTimeout(AC.tA);const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
+    const loopH=()=>{fetchHex();AC.tH=setTimeout(loopH,PERIOD)};AC.tH=setTimeout(loopH,PERIOD/2); // six seconds after the first area/world request
+    if(AC.mode==='world'){ // long-haul now, other jets 30 s later, an ocean-corridor circle every 20 s from 3 s on
+      const loopW=()=>{fetchWorld('long');AC.tW=setTimeout(loopW,W_PERIOD)},loopJ=()=>{fetchWorld('jets');AC.tJ=setTimeout(loopJ,W_PERIOD)},loopO=()=>{fetchOcean();AC.tO=setTimeout(loopO,O_PERIOD)};
+      loopW();AC.tJ=setTimeout(loopJ,AC.W.size?W_PERIOD/2:1500);AC.tO=setTimeout(loopO,3000);return}
+    const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
+  function refetchArea(){if(!AC.on||document.hidden||AC.mode==='world')return;clearTimeout(AC.tA);const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
   // --- positions now (dead reckoning while the map is live) ---
   function posNow(a){
     if(!st.live||!isFinite(a.gs)||!isFinite(a.track)||a.alt_baro==='ground'||a.gs<30)return [a.lat,a.lon];
-    const dt=Math.min(60,(Date.now()-a.tP)/1000);if(dt<=0)return [a.lat,a.lon];return dest(a.lat,a.lon,a.track,a.gs*dt/3600*NM_DEG)}
+    const dt=Math.min(a.g==='ocean'?O_KEEP/1000:a.g?150:60,(Date.now()-a.tP)/1000);if(dt<=0)return [a.lat,a.lon];return dest(a.lat,a.lon,a.track,a.gs*dt/3600*NM_DEG)}
   function heading(la,lo,x,y,trk){if(!isFinite(trk))return null;const [la2,lo2]=dest(la,lo,trk,0.1),[x2,y2]=proj(la2,lo2);
     if(!isFinite(x2)||Math.hypot(x2-x,y2-y)>W/4)return null;return Math.atan2(x2-x,-(y2-y))}
   const SHAPE=[[0,-1],[.12,-.62],[.12,-.16],[1,.16],[1,.32],[.12,.16],[.09,.62],[.4,.84],[.4,.98],[0,.9],[-.4,.98],[-.4,.84],[-.09,.62],[-.12,.16],[-1,.32],[-1,.16],[-.12,-.16],[-.12,-.62]];
@@ -2581,21 +2624,79 @@ registerPlugin({name:'sats',
   // drawn set: nearest CAP aircraft to the area point (phone frame time), the followed one always
   function drawnList(){const L=AC.list.filter(a=>a.hex!==FOLLOW.hex);if(L.length<=CAP||!AC.areaPt)return L;
     const c=AC.areaPt;return L.map(a=>[gcDeg(c,a),a]).sort((p,q)=>p[0]-q[0]).slice(0,CAP).map(p=>p[1])}
+  // --- open ocean: not on land at the plane and about 90 nm north, south, east and west of it (LAND outlines, 0.5° cells cached) ---
+  let LB=null;const CELL=new Map();
+  function landAt(la,lo){la=Math.max(-89.5,Math.min(89.5,la));const ky=Math.round(la*2),kx=Math.round(wrap(lo)*2),key=ky*1000+kx;let v=CELL.get(key);if(v!==undefined)return v;
+    if(!LB)LB=LAND.map(r=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<r.length;i+=2){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1])}return [x0,y0,x1,y1]});
+    const qa=ky/2,qo=kx/2;v=false;for(let i=0;i<LAND.length;i++){const q=LB[i];if(qo<q[0]||qo>q[2]||qa<q[1]||qa>q[3])continue;if(pip(qo,qa,LAND[i])){v=true;break}}CELL.set(key,v);return v}
+  function openOcean(la,lo){if(landAt(la,lo))return false;const d=1.5,k=d/Math.max(0.2,Math.cos(la*D2R));return !landAt(la+d,lo)&&!landAt(la-d,lo)&&!landAt(la,lo+k)&&!landAt(la,lo-k)}
+  // rough ocean boxes (marginal seas count with their ocean); null = an inland sea
+  function oceanName(la,lo){
+    if(la>=66)return 'Arctic Ocean';if(la<=-60)return 'Southern Ocean';
+    if((lo>=20&&lo<100&&la<31)||(lo>=100&&lo<147&&la<-8))return 'Indian Ocean';
+    if(la>=8){if(lo>=-98&&lo<45&&(la>=18||lo>=-84))return 'North Atlantic';if(lo<-98||lo>=100)return 'North Pacific';return null}
+    if(lo>=-69&&lo<20)return la>=0?'North Atlantic':'South Atlantic';return la>=0?'North Pacific':'South Pacific'}
+  const OCEANS=['North Atlantic','South Atlantic','North Pacific','South Pacific','Indian Ocean','Arctic Ocean','Southern Ocean'];
+  function classify(){ // time-sliced: up to 2,500 planes a call (four calls a second); a plane is checked again after it moves 0.5°
+    let n=0;const cnt={};let tot=0;
+    for(const a of AC.list){const [la,lo]=posNow(a);
+      if(a.oc===undefined||!a.ocAt||Math.abs(a.ocAt[0]-la)>0.5||Math.abs(a.ocAt[1]-lo)>0.5){if(n>=2500){if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}continue}n++;
+        a.oc=a.alt_baro!=='ground'&&openOcean(la,lo)?oceanName(la,lo):null;a.ocAt=[la,lo]}
+      if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}}
+    AC.oc=cnt;AC.ocN=tot;if(n)AC.ver++}
+  // --- 🌍 World drawing: batched Path2D per color, rebuilt at most once a second or when the view changes ---
+  const SM=[[0,-1],[.16,-.25],[1,.2],[1,.34],[.14,.3],[.1,.72],[.42,.95],[0,.86],[-.42,.95],[-.1,.72],[-.14,.3],[-1,.34],[-1,.2],[-.16,-.25]]; // small glyph (14 points)
+  const NB=9,BCOL=[...Array(NB)].map((_,k)=>altCol(k/(NB-1)*40000)).concat([altCol('ground'),altCol(undefined)]);
+  const bucketOf=al=>al==='ground'?NB:typeof al!=='number'?NB+1:Math.max(0,Math.min(NB-1,Math.round(al/40000*(NB-1))));
+  function addGlyph(P,sh,x,y,ang,s,kx){const ca=Math.cos(ang),sa=Math.sin(ang);for(let i=0;i<sh.length;i++){const u=sh[i][0],v=sh[i][1]; // as glyph()
+    const px=x+(u*ca-v*sa)*s*kx,py=y+(u*sa+v*ca)*s;i?P.lineTo(px,py):P.moveTo(px,py)}P.closePath()}
+  const WB={main:null,tex:null};
+  function buildWorld(tex){
+    const t0=performance.now(),sm=tex?4.2*TXS:mk(4.6),lg=tex?7*TXS:mk(7.6);
+    const x0=VZ.x,y0=VZ.y,x1=VZ.x+W/VZ.z,y1=VZ.y+H/VZ.z,mg=lg*2,Lc=[],Oc=[];
+    for(const a of AC.list){if(a.hex===FOLLOW.hex)continue;const [la,lo]=posNow(a);if(!visible(la))continue;const [x,y]=proj(la,lo);if(!isFinite(x)||!isFinite(y))continue;
+      if(!tex&&(x<x0-mg||x>x1+mg||y<y0-mg||y>y1+mg))continue;(a.L?Lc:Oc).push([x,y,a,la,lo])}
+    let sel=Lc.slice(0,CAPW);const room=CAPW-sel.length;
+    if(room>0){if(Oc.length<=room)sel=sel.concat(Oc);else{const st_=Oc.length/room;for(let i=0;i<room;i++)sel.push(Oc[Math.floor(i*st_)])}} // spread evenly
+    const B=BCOL.map(()=>new Path2D()),LP=new Path2D(),OP=new Path2D(),hits=[];
+    for(const h of sel){const [x,y,a,la,lo]=h,big=a.L,s=big?lg:sm,P=big?LP:B[bucketOf(a.alt_baro)];
+      const kx=tex?1/Math.max(0.05,Math.cos(la*D2R)):1;let ang=null;
+      if(isFinite(a.track))ang=tex?a.track*D2R:heading(la,lo,x,y,a.track);
+      if(ang===null){P.moveTo(x+s*0.45*kx,y);P.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7)}else addGlyph(P,big?SHAPE:SM,x,y,ang,s,kx);
+      if(AC.oceanOn&&a.oc){const r=s*1.45;OP.moveTo(x+r*kx,y);OP.ellipse(x,y,r*kx,r,0,0,7)}
+      hits.push(h)}
+    return {B,LP,OP,hits,n:sel.length,cand:Lc.length+Oc.length,t:performance.now(),ms:performance.now()-t0}}
+  function drawWorld(c,tex){
+    const sig=tex?`t|${TXS.toFixed(4)}|${AC.longOnly}|${AC.oceanOn}`:`${st.proj}|${st.frame}|${VZ.z}|${VZ.x}|${VZ.y}|${W}|${H}|${isRoute()?RC.key:''}|${AC.longOnly}|${AC.oceanOn}|${TXS}`;
+    const k=tex?'tex':'main',now=performance.now();let w=WB[k];
+    if(!w||w.sig!==sig||(w.ver!==AC.ver&&now-w.t>250)||now-w.t>1000||Math.abs(ROT-w.rot)>0.05){w=WB[k]=buildWorld(tex);w.sig=sig;w.ver=AC.ver;w.rot=ROT;AC.msB=w.ms}
+    const z=tex?1:VZ.z,u=tex?TXS:1;c.lineJoin='round';
+    if(AC.oceanOn){c.lineWidth=1.6*u/z;c.strokeStyle=OCEAN_COL;c.stroke(w.OP)}
+    c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=0.7*u/z;
+    for(let i=0;i<w.B.length;i++){c.fillStyle=BCOL[i];c.fill(w.B[i]);c.stroke(w.B[i])}
+    c.fillStyle=LONG_COL;c.fill(w.LP);c.lineWidth=1*u/z;c.strokeStyle='rgba(255,255,255,.95)';c.stroke(w.LP);
+    AC.drawn=w.n;AC.cand=w.cand;return w.hits.slice()}
   function draw(c){
     if(!AC.on)return;const t0=performance.now(),tex=c.canvas!==cv;c.save();AC.tex=tex; // tex: drawing the 🌐 Globe texture (globeEq), sizes from TXS (units per CSS px there)
     if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+    let hits;
+    if(AC.mode==='world'){
+      // the ocean-corridor circle being scanned
+      if(AC.oceanOn&&AC.oPt){c.setLineDash([6,5]);c.lineWidth=1.4;c.strokeStyle='rgba(12,133,153,.7)';ringPath(c,AC.oPt.lat,AC.oPt.lon,AC.oPt.dist*NM_DEG);c.stroke();c.setLineDash([])}
+      hits=drawWorld(c,tex)}
+    else{
     // area circle
     if(AC.areaPt&&AC.got){c.setLineDash([6,5]);c.lineWidth=1.4;c.strokeStyle='rgba(29,36,48,.45)';ringPath(c,AC.areaPt.lat,AC.areaPt.lon,AC.dist*NM_DEG);c.stroke();c.setLineDash([])}
-    const s=tex?6*TXS:mk(6.5),lw=tex?TXS*0.8:1;c.lineJoin='round';const hits=[];
+    const s=tex?6*TXS:mk(6.5),lw=tex?TXS*0.8:1;c.lineJoin='round';hits=[];
     const L=drawnList();AC.drawn=L.length;
     for(const a of L){const [la,lo]=posNow(a);if(!visible(la))continue;const [x,y]=proj(la,lo);if(!isFinite(x)||!isFinite(y))continue;
       plane(c,la,lo,x,y,a.track,s,tex);
-      c.fillStyle=altCol(a.alt_baro);c.fill();c.lineWidth=lw;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();hits.push([x,y,a,la,lo])}
+      c.fillStyle=altCol(a.alt_baro);c.fill();c.lineWidth=lw;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();hits.push([x,y,a,la,lo])}}
     // selected (tapped) aircraft: a ring
     if(AC.sel){const a=AC.sel.hex===FOLLOW.hex&&AC.fol?AC.fol:AC.list.find(q=>q.hex===AC.sel.hex)||AC.sel,[la,lo]=posNow(a);
       if(visible(la)){const [x,y]=proj(la,lo),r=tex?13*TXS:mk(13);c.beginPath();tex?c.ellipse(x,y,r/Math.max(0.05,Math.cos(la*D2R)),r,0,0,7):c.arc(x,y,r,0,7);c.lineWidth=tex?2.4*TXS:2.4;c.strokeStyle='#c2255c';c.stroke()}}
     drawFollow(c,tex,hits);
-    c.restore();if(!tex)AC.hits=hits;else AC.texHits=hits.length;AC.ms=performance.now()-t0;AC.frames++;
+    c.restore();const ms=performance.now()-t0;if(!tex){AC.hits=hits;AC.ms=ms;AC.msAvg=AC.msAvg?AC.msAvg*0.9+ms*0.1:ms;AC.msMax=Math.max(AC.msMax||0,ms);AC.frames++}else{AC.texHits=hits.length;AC.msTex=ms}
   }
   function drawFollow(c,tex,hits){
     const tr=AC.trail,jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;
@@ -2625,20 +2726,27 @@ registerPlugin({name:'sats',
       `<div><span>Tail</span> <b>${esc(a.r||'—')}</b> · <span>Callsign</span> <b>${esc(a.flight||'—')}</b> · <span>Type</span> <b>${esc(a.t||'—')}</b></div>`+
       `<div><b>${altTxt(a.alt_baro)}</b>${typeof a.alt_baro==='number'?' <span>(barometric)</span>':''} · <b>${sp}</b> · <b>${tk}</b></div>`+
       `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?' <span>(carried forward)</span>':''} · <span>position</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${esc(a.hex.toUpperCase())}</div>`+
+      (a.L||a.oc?`<div>${a.L?'<b>Long-haul</b> <span>(wide-body type)</span>':''}${a.L&&a.oc?' · ':''}${a.oc?`<span>over open ocean:</span> <b>${a.oc}</b>`:''}</div>`:'')+
       `<div class="acS">Data: ${srcLink(a.src||AC.src)} · free community ADS-B network, non-commercial use</div>`;
     if(el._h!==h){el._h=h;el.innerHTML=h;el.querySelector('.acX').onclick=()=>{AC.sel=null;card()}}el.hidden=false;
   }
   function info(){
     if(!AC.on)return;const now=performance.now();if(now-AC.lastUI<250)return;AC.lastUI=now;
     // the area point moved (pan, zoom, view switch): fetch the new area soon
-    if(AC.got||AC.err){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>6000)refetchArea()}
+    if(AC.mode!=='world'&&(AC.got||AC.err)){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>6000)refetchArea()}
+    if(AC.mode==='world'){worldList();if(AC.oceanOn)classify()}
     const s=$('acStat');if(s){const p=AC.areaPt;let h='';
-      if(!AC.got&&!AC.err)h='Loading live aircraft…';
+      if(AC.mode==='world')h=worldStat();
+      else if(!AC.got&&!AC.err)h='Loading live aircraft…';
       else{h=`<div><span>Area</span> ${AC.dist} nm around ${esc(AC.areaName)}${p?` · ${fmtPt(p.lat,p.lon)}`:''}</div>`;
         h+=AC.got?`<div><span>Aircraft</span> <b>${AC.list.length}</b>${AC.list.length>AC.drawn+1?` (nearest ${AC.drawn} drawn)`:''} · updated ${ago(Date.now()-AC.got)} · Data: ${srcLink(AC.src)} (non-commercial)</div>`:'';
         if(AC.err)h+=`<div class="acErr">Live data unavailable right now (${esc(AC.err)}). Trying again every 12 s.</div>`}
       if(!st.live)h+=`<div class="acErr">Aircraft are shown where they are now, not at the map's time. Tap Live to line them up.</div>`;
       if(s._h!==h){s._h=h;s.innerHTML=h}}
+    const o=$('acOc');if(o){let h='';
+      if(AC.mode==='world'&&AC.oceanOn&&AC.oc){h=`<div><span>Over open ocean</span> <b>${AC.ocN.toLocaleString()}</b>${AC.longOnly?' long-haul':''} aircraft</div><div class="acOcL">`+
+        OCEANS.map(n=>`<span><b>${(AC.oc[n]||0).toLocaleString()}</b> ${n}</span>`).join('')+'</div>'}
+      o.hidden=!h;if(o._h!==h){o._h=h;o.innerHTML=h}}
     const f=$('acFol');if(f){const F=AC.fol;let h;
       if(F){const [la,lo]=posNow(F);h=`<b>${FOLLOW.reg}</b> — ${altTxt(F.alt_baro)}${isFinite(F.gs)?` · ${Math.round(F.gs)} kt`:''}${isFinite(F.track)?` · ${Math.round(F.track)}°`:''} · ${fmtPt(la,lo)} · position ${ago(Date.now()-F.tP)}`}
       else{const L=AC.folLast;h=`<b>${FOLLOW.reg}</b> — ${AC.folChk||AC.got?'not currently broadcasting':'checking…'}${L?` · last seen ${new Date(L.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} (${ago(Date.now()-L.t)}) at ${fmtPt(L.lat,L.lon)}`:''}`}
@@ -2647,6 +2755,18 @@ registerPlugin({name:'sats',
       const b=$('acCtr');if(b)b.disabled=!(AC.fol||AC.folLast)}
     card();
   }
+  function worldStat(){
+    const n=AC.list.length,L=AC.list.reduce((k,a)=>k+(a.L?1:0),0),g=AC.wGot,any=g.long||g.jets||g.ocean;
+    if(!any&&!AC.wErr.long&&!AC.wErr.jets)return 'Loading aircraft worldwide…';
+    const up=k=>g[k]?ago(Date.now()-g[k]):'—';
+    let h=`<div><span>World</span> <b>${n.toLocaleString()}</b> aircraft · <b>${L.toLocaleString()}</b> long-haul${AC.cand>AC.drawn?` · ${AC.drawn.toLocaleString()} drawn (of ${AC.cand.toLocaleString()} in view; long-haul first)`:''}</div>`;
+    h+=`<div><span>Updated</span> long-haul ${up('long')}${AC.longOnly?'':` · other jets ${up('jets')}`}${AC.oceanOn?` · ocean scan ${up('ocean')}`:''} · Data: ${srcLink(AC.wSrc.long||AC.wSrc.jets||'airplanes.live')} (worldwide, by aircraft type)${AC.oceanOn?`, ${srcLink(AC.wSrc.ocean||'adsb.fi')} (ocean circles)`:''} · non-commercial</div>`;
+    if(AC.oceanOn&&AC.oPt)h+=`<div><span>Ocean scan</span> ${AC.oPt.i+1} of ${AC.oPt.of}: ${esc(AC.oPt.name)} (${AC.wN.ocean||0} aircraft in 250 nm) · a new circle every 20 s, all ${AC.oPt.of} in ${Math.round(AC.oPt.of*O_PERIOD/60e3)} min</div>`;
+    for(const k of ['long','jets','ocean'])if(AC.wErr[k]&&!(k==='jets'&&AC.longOnly)&&!(k==='ocean'&&!AC.oceanOn))h+=`<div class="acErr">${k==='long'?'Long-haul':k==='jets'?'Other jets':'Ocean scan'} unavailable right now (${esc(AC.wErr[k])}). Trying again.</div>`;
+    return h}
+  function setMode(m){if(AC.mode===m)return;AC.mode=m;AC.sel=null;card();setPicking(false);WB.main=WB.tex=null;
+    if(m==='world'){AC.list=[];worldList()}else{AC.list=[];AC.got=0;AC.areaKey='';AC.areaPt=null}
+    try{localStorage.setItem('smm-ac-mode',m)}catch(e){}ui();if(AC.on)start()}
   function centerOn(){
     const q=AC.fol?(()=>{const [la,lo]=posNow(AC.fol);return {lat:la,lon:lo}})():AC.folLast;if(!q)return;
     if(glMode()==='globe'){const G=window.__globe&&window.__globe.G;if(G){G.lat0=Math.max(-85,Math.min(85,q.lat));
@@ -2673,10 +2793,15 @@ registerPlugin({name:'sats',
   }
   function ui(){
     const m=$('acMore');if(!m)return;m.hidden=!AC.on;
+    const wd=AC.mode==='world';$('acMArea').classList.toggle('on',!wd);$('acMWorld').classList.toggle('on',wd);
+    $('acAreaCtl').hidden=wd;$('acWorldCtl').hidden=!wd;$('acLegW').hidden=!wd;$('acLegO').hidden=!(wd&&AC.oceanOn);$('acLongOnly').checked=AC.longOnly;$('acOcean').checked=AC.oceanOn;
+    $('acNote').innerHTML=wd?WNOTE:ANOTE;
     $('acCtrMode').classList.toggle('on',AC.area==='center');$('acPick').classList.toggle('on',AC.picking||AC.area==='pick');
     for(const d of [60,120,250]){const b=$('acD'+d);if(b)b.classList.toggle('on',AC.dist===d)}
     AC.lastUI=0;info();
   }
+  const ANOTE='Tap a plane for its details. Positions update every 12 s from free community ADS-B receivers (airplanes.live, with adsb.fi as the backup; both for non-commercial use). Planes out of receiver range, or not broadcasting, don\'t show.';
+  const WNOTE='🌍 World: every wide-body jet the <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a> network sees, worldwide, and its common narrow-body and regional jets, each list once a minute; with 🌊 Ocean crossings, a 250 nm circle along an ocean route every 20 s from <a href="https://adsb.fi/" target="_blank" rel="noopener">adsb.fi</a> (airplanes.live as the backup). Both are free community networks for non-commercial use. Small planes, other types and planes beyond receiver range (mid-ocean has no ground receivers) don\'t show; planes seen in an ocean circle are carried forward along their track for up to 15 min. Tap a plane for its details.';
   function init(){
     const host=$('plugins');if(!host)return;
     const css=document.createElement('style');css.textContent=`
@@ -2689,6 +2814,8 @@ registerPlugin({name:'sats',
 #acStat div,#acFol{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#acStat span{color:var(--mute)}
 #acFol .acSub{color:var(--mute);font-size:12px}.acErr{color:#a61e4d}
 #acNote{color:var(--mute);font-size:12px;margin:4px 0}
+#acOc div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}#acOc span{color:var(--mute)}#acOc .acOcL{display:flex;flex-wrap:wrap;gap:2px 12px}#acOc .acOcL b{color:var(--ink)}
+#acLeg .gl{font-style:normal;display:inline-block;line-height:1;vertical-align:-1px}#acLeg .ring{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid ${OCEAN_COL};vertical-align:-1px;margin-right:3px}
 #acCard{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(360px,calc(100% - 24px));line-height:1.35;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:10px;
   box-shadow:0 3px 14px rgba(0,0,0,.18);padding:8px 10px 6px;font-size:13px;font-variant-numeric:tabular-nums}
 #acCard .acT{font-weight:700;font-size:15px;margin:0 26px 4px 0}#acCard .acT i{font-style:normal;font-weight:600;font-size:12px;color:#8a6200;background:#fff3bf;border-radius:6px;padding:1px 6px}
@@ -2700,18 +2827,26 @@ registerPlugin({name:'sats',
     const b=document.createElement('div');b.id='acBox';
     b.innerHTML=`<div class="act"><label><input type="checkbox" id="acOn"> ✈ Live aircraft</label></div>
 <div id="acMore" hidden>
-<div class="row"><div class="seg"><button id="acCtrMode">Map center</button><button id="acPick">📌 Pick a spot</button></div>
+<div class="row"><div class="seg"><button id="acMArea">📍 Area</button><button id="acMWorld">🌍 World</button></div></div>
+<div class="row" id="acAreaCtl"><div class="seg"><button id="acCtrMode">Map center</button><button id="acPick">📌 Pick a spot</button></div>
 <div class="seg"><button id="acD60">60 nm</button><button id="acD120">120 nm</button><button id="acD250">250 nm</button></div></div>
-<div id="acLeg"><span><i style="background:rgb(134,142,150)"></i>ground</span><span>0 <span class="bar" style="background:${grad}"></span> 40,000+ ft</span></div>
+<div class="row" id="acWorldCtl" hidden><label><input type="checkbox" id="acLongOnly"> Long-haul only</label><label><input type="checkbox" id="acOcean" checked> 🌊 Ocean crossings</label></div>
+<div id="acLeg"><span><i style="background:rgb(134,142,150)"></i>ground</span><span>0 <span class="bar" style="background:${grad}"></span> 40,000+ ft</span>
+<span id="acLegW" hidden><b class="gl" style="color:${LONG_COL};font-size:17px">✈</b> long-haul (wide-body) · <b class="gl" style="color:rgb(28,126,214);font-size:11px">✈</b> other airliners</span><span id="acLegO" hidden><i class="ring"></i>over open ocean</span></div>
 <div id="acStat"></div>
+<div id="acOc" hidden></div>
 <div id="acFol"></div>
 <div class="row"><button class="solo" id="acCtr">⌖ Center on ${FOLLOW.reg}</button></div>
-<div id="acNote">Tap a plane for its details. Positions update every 12 s from free community ADS-B receivers (airplanes.live, with adsb.fi as the backup; both for non-commercial use). Planes out of receiver range, or not broadcasting, don't show.</div>
+<div id="acNote"></div>
 </div>`;
     host.appendChild(b);
+    try{if(localStorage.getItem('smm-ac-mode')==='world')AC.mode='world'}catch(e){}
     const cd=document.createElement('div');cd.id='acCard';cd.hidden=true;cd.setAttribute('role','dialog');cd.setAttribute('aria-label','Aircraft details');
     const stage=cv.parentNode;stage.appendChild(cd);
     $('acOn').onchange=e=>{AC.on=e.target.checked;if(AC.on)start();else{stop();setPicking(false);AC.sel=null;card()}ui()};
+    $('acMArea').onclick=()=>setMode('area');$('acMWorld').onclick=()=>setMode('world');
+    $('acLongOnly').onchange=e=>{AC.longOnly=e.target.checked;worldList();AC.ver++;ui();if(!AC.longOnly&&AC.on&&AC.mode==='world'&&!AC.wGot.jets)fetchWorld('jets')};
+    $('acOcean').onchange=e=>{AC.oceanOn=e.target.checked;AC.ver++;ui();if(AC.oceanOn&&AC.on&&AC.mode==='world')fetchOcean()};
     $('acCtrMode').onclick=()=>{AC.area='center';AC.pick=null;setPicking(false);ui();refetchArea()};
     $('acPick').onclick=()=>setPicking(!AC.picking);
     for(const d of [60,120,250])$('acD'+d).onclick=()=>{AC.dist=d;ui();refetchArea()};
@@ -2732,7 +2867,7 @@ registerPlugin({name:'sats',
   }
   registerPlugin({name:'aircraft',init,draw,info});
   // test hook
-  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList};
+  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB};
 })();
 
 }
