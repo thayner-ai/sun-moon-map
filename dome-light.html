@@ -298,7 +298,7 @@ function syncUI(){
 }
 const segH=(id,attr,fn,noScore)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>{fn(b.dataset[attr]);changed(false,!!noScore)}));
 segH('hseg','h',v=>{if(v==='custom'){$('H').focus();return}const keep=Math.abs(M.alpha-Math.atan(8794/M.H)/D)<0.05;M.H=+v;if(keep)M.alpha=Math.atan(8794/M.H)/D});
-segH('eseg','e',v=>M.emit=v);segH('mseg','m',v=>M.mode=v,true); // every column is scored from the same settings, so switching the shown model needs no rescoresegH('gseg','g',v=>M.albedo=+v);segH('vseg','v',v=>{st.view=v});
+segH('eseg','e',v=>M.emit=v);segH('mseg','m',v=>M.mode=v,true);/* every column is scored from the same settings, so switching the shown model needs no rescore */segH('gseg','g',v=>M.albedo=+v);segH('vseg','v',v=>{st.view=v},true);
 segH('rpseg','p',v=>{Object.assign(M,L.reflDefaults(v),{rD:M.rD,rHide:M.rHide,rGap:M.rGap})});segH('bleseg','b',v=>M.bLE=v);
 $('rF').addEventListener('input',()=>{M.rF=+$('rF').value;changed(true)});$('rR').addEventListener('input',()=>{M.rR=+$('rR').value;changed(true)});$('bQ').addEventListener('input',()=>{M.bQ=+$('bQ').value;changed(true)});
 $('rHide').addEventListener('change',()=>{M.rHide=$('rHide').checked;changed()});$('bFit').addEventListener('click',()=>{if(st.bFit){M.bR=st.bFit.bR;changed()}});
