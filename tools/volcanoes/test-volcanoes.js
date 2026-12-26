@@ -55,6 +55,15 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
     await press('#vpPick');ok(await pg.evaluate(()=>__volc.VP.picking&&!__aircraft.AC.picking&&!document.getElementById('acPick').classList.contains('on')),vp.name+': Identify turns 📌 Pick a spot off');
     await press('#acPick');ok(await pg.evaluate(()=>__aircraft.AC.picking&&!__volc.VP.picking),vp.name+': 📌 again turns Identify off');
     await press('#vpPick');await press('#acOn');ok(await pg.evaluate(()=>!__aircraft.AC.on&&__volc.VP.picking),vp.name+': aircraft off, Identify back on');
+    // exclusivity with magnetic 📍 Field at a point, both directions, plus 📌 ↔ 📍 while Identify is in play
+    await press('#mgOn');ok(await pg.evaluate(()=>__magnetic.MG.on),vp.name+': magnetic layer on');
+    await press('#mgPt');ok(await pg.evaluate(()=>__magnetic.MG.ptOn&&!__volc.VP.picking),vp.name+': 📍 Field at a point turns Identify off');
+    await press('#vpPick');ok(await pg.evaluate(()=>__volc.VP.picking&&!__magnetic.MG.ptOn&&!document.getElementById('mgPt').classList.contains('on')),vp.name+': Identify turns 📍 Field at a point off');
+    await press('#mgPt');ok(await pg.evaluate(()=>__magnetic.MG.ptOn&&!__volc.VP.picking),vp.name+': 📍 again turns Identify off');
+    await press('#acOn');await press('#acPick');ok(await pg.evaluate(()=>__aircraft.AC.picking&&!__magnetic.MG.ptOn&&!__volc.VP.picking),vp.name+': 📌 turns 📍 off (Identify stays off)');
+    await press('#mgPt');ok(await pg.evaluate(()=>__magnetic.MG.ptOn&&!__aircraft.AC.picking&&!__volc.VP.picking),vp.name+': 📍 turns 📌 off');
+    await press('#vpPick');ok(await pg.evaluate(()=>__volc.VP.picking&&!__magnetic.MG.ptOn&&!__aircraft.AC.picking),vp.name+': Identify on, the other two off');
+    await press('#acOn');await press('#mgOn');ok(await pg.evaluate(()=>!__aircraft.AC.on&&!__magnetic.MG.on&&__volc.VP.picking),vp.name+': aircraft and magnetic off, Identify still on');
     // zoom in, labels
     await pg.evaluate(()=>{VZ.z=3;VZ.x=W*0.3;VZ.y=H*0.3});await pg.waitForTimeout(400);await (await pg.$('#c')).screenshot({path:`${OUT}/${vp.name}-zoom3.png`});
     await pg.evaluate(()=>{VZ.z=1;VZ.x=0;VZ.y=0});
