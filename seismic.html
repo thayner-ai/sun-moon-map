@@ -53,6 +53,22 @@ table.ft th{color:var(--mute);font-weight:600}
 ul.srcs{margin:4px 0 0;padding-left:18px;font-size:13px}
 ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
 #read b{font-variant-numeric:tabular-nums}
+.skyctl{margin:8px 0 0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
+.skyctl .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.skyctl button.b{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 11px;border-radius:999px;cursor:pointer;min-height:36px}
+.skyctl button.b[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.skyctl input[type=range]{width:100%;margin:8px 0 2px;height:28px;accent-color:var(--sun)}
+.tscale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.ttime{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin-top:4px;font-variant-numeric:tabular-nums}
+.ttime b{font-weight:700}
+.skyctl[data-off] .tbox{display:none}
+.legend[hidden]{display:none}
+.legend.sky{margin-top:4px}
+.legend.sky i.ln{width:18px;height:0;border-radius:0;border-top:2px dashed;vertical-align:3px}
+table.sk{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.sk th,table.sk td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.sk th{color:var(--mute);font-weight:600;width:38%}
+.lit li{margin:6px 0}
 @media(min-width:760px){#map{aspect-ratio:16/11}}
 </style>
 </head>
@@ -77,11 +93,54 @@ ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
     <button type="button" data-m="f" aria-pressed="false">Flat map (the app's disk)</button>
   </div>
   <div class="stage"><canvas id="map" aria-label="Map of the stations and the predicted shadow ring"></canvas></div>
+  <div class="skyctl" id="skyctl">
+    <div class="row"><button type="button" class="b" id="skyBtn" aria-pressed="true">☀ ☾ Sun &amp; Moon layer: on</button></div>
+    <div class="tbox">
+      <input type="range" id="tsl" min="-1440" max="1440" step="5" value="0" aria-label="Time before or after the quake's origin time, in minutes">
+      <div class="tscale"><span>−24 h</span><span>origin</span><span>+24 h</span></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="b" id="playBtn" aria-pressed="false">▶ Play</button><button type="button" class="b" id="t0Btn">Jump to origin time</button></div>
+      <div class="ttime" id="ttime"></div>
+      <p class="note" id="tnow" style="margin:4px 0 0"></p>
+    </div>
+  </div>
   <div class="legend"><span><i style="background:var(--dir)"></i>direct P recorded</span><span><i style="background:var(--sha)"></i>shadow (Pdif / PKP only)</span><span><i style="border:2px solid var(--bad);background:transparent"></i>wrong side of the ring</span><span>★ epicenter</span></div>
+  <div class="legend sky" id="skyleg"><span>☀ Sun overhead (chosen time)</span><span>☾ Moon overhead (chosen time)</span><span><i style="border:2px solid #1d2430;background:transparent"></i>where they were at the origin time</span><span><i class="ln" style="border-color:#e0a800;border-top-style:dotted;border-top-width:3px"></i>Sun track, origin ± 24 h</span><span><i class="ln" style="border-color:#55617a"></i>Moon track, origin ± 24 h</span><span><i style="background:rgba(43,58,85,.55);border-radius:2px"></i>night (Globe: real terminator; Flat: the app's spotlight)</span></div>
   <p class="lbl">Distance from the quake, same stations</p>
   <div class="stage"><canvas id="strip" aria-label="Station distances with the predicted shadow band"></canvas></div>
   <div class="math" id="read"></div>
 </section>
+
+<details class="card" open id="skycard">
+  <summary><h2>Sun and Moon at the quake</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p class="note" id="skysub"></p>
+    <div class="wrap"><table class="sk" id="skytbl"></table></div>
+    <p class="note" id="skynote"></p>
+  </div>
+</details>
+
+<details class="card" id="tidecard">
+  <summary><h2>Tides and earthquakes: what research shows</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p class="lbl">Tidal phase at each quake</p>
+    <div class="wrap"><table class="ft" id="tidetbl"></table></div>
+    <p class="note" id="tidenote"></p>
+    <p class="lbl">What the studies found</p>
+    <ul class="lit">
+      <li><b>Shallow thrust faults, strong ocean tides: a link.</b> Cochran, Vidale &amp; Tanaka (2004, <i>Science</i>) looked at more than 2,000 earthquakes of magnitude 5.5 and up worldwide, 1977 to 2000, mostly in subduction zones. Quakes struck more often when the tidal stress on the fault favored slip; the authors put the odds of that pattern by chance at under 1 in 10,000. Where tides exceed 2 m, about three-quarters of the quakes came when the tide favored slip, and fewer were linked when tides were small. In Cochran's words, the quakes "would have happened anyway" but could be pushed "sooner or later" by the tides. [1, 2] (The press release says "shallow faults"; the paper's title says shallow thrust faults.)</li>
+      <li><b>Large quakes and high tidal stress: a size effect.</b> Ide, Yabe &amp; Tanaka (2016, <i>Nature Geoscience</i>) rebuilt the tidal stress in the 15 days before each of more than 10,000 quakes of about magnitude 5.5, from records for Japan, California and the whole globe [3, 4]. The share of large quakes among all quakes rose as the tidal stress rose [3, 4]; some of the largest began near high tidal stress: Maule 2010 and Tohoku-oki 2011 [4], and Sumatra 2004 [10]. Small quakes showed no clear link [10]. Ide: the chance of a quake on any given day "remains very low." [4]</li>
+      <li><b>Pushback on that study.</b> Mark Quigley (University of Melbourne) was not convinced: the tidal stress changes are very small (under ±0.3 kPa), the stress changes at a rupture front may be 1,000 to 10,000 times larger, and Tohoku's timing was the opposite of what a full- or new-Moon effect would predict. [5]</li>
+      <li><b>No link for most quakes.</b> Vidale, Agnew, Johnston &amp; Oppenheimer (1998, <i>JGR</i>) checked 13,042 earthquakes on California's San Andreas and Calaveras faults: tidal stresses at quake times were spread the same way as at random times. Quakes were about 2% more common when tides favored failure, which was not statistically significant. [6]</li>
+      <li><b>No preferred Moon phase for great quakes.</b> Hough (2018, <i>Seismological Research Letters</i>) took 204 quakes of magnitude 8 and up back to the 1600s and found no dependence on the Moon's phase or the day of the year; the patterns looked like random data. She noted that solid-Earth tides may add slightly to quake starts, and that the authors who report a weak effect don't claim it can predict quakes. [7, 8]</li>
+    </ul>
+    <p class="lbl">What this does and doesn't show</p>
+    <p>• Shows: across thousands of quakes, some studies find a small, statistical tilt toward times of high tidal stress, mainly for shallow thrust faults and large quakes. Others, on other faults, find none.</p>
+    <p>• Doesn't show: that the Moon or Sun causes any single earthquake, or that tides can predict one. The tidal stress is tiny next to the stress already built up on a fault, so at most it may set the timing a little for a fault that was about to slip anyway.</p>
+    <p>• This page doesn't compute the tidal stress on these three faults: that needs each fault's orientation and the ocean-tide load, as the studies above did. The Moon's hour angle and the days from new or full Moon above only place each quake in the tidal cycle. Spring tides (the largest range) come with new and full Moon; neap tides (the smallest) about seven days later, at the quarter Moons. [9]</p>
+    <p>• These three are deep quakes (598 to 631 km down). The Cochran result is for shallow thrust faults, so it doesn't speak to quakes this deep. Three quakes are far too few to test any tidal effect.</p>
+    <ul class="srcs" id="tidesrcs"></ul>
+  </div>
+</details>
 
 <details class="card" open>
   <summary><h2>How the test works</h2><span class="arr">›</span></summary>
@@ -143,7 +202,172 @@ ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
 </details>
 <a class="back" href="evidence.html#t17">Evidence Test 17 →</a> <a class="back" href="index.html">← Back to the map</a>
 </main>
-<script src="lib/d3-array.min.js"></script><script src="lib/d3-geo.min.js"></script><script src="lib/topojson-client.min.js"></script>
+<script src="lib/d3-array.min.js"></script><script src="lib/astronomy.browser.min.js"></script><script src="lib/d3-geo.min.js"></script><script src="lib/topojson-client.min.js"></script>
+<script>
+// Sun & Moon sky layer for the earthquake map (Sun and Moon paths, day/night, readout, tidal phase).
+// Ephemeris: the vendored astronomy-engine (lib/astronomy.browser.min.js), the same library and the same overhead-point
+// rule (skySub) the main map uses for its compass and eclipses. The main map's own built-in formulas (positions(), copied
+// below) are checked against it at each origin time. Day/night: Globe = the real terminator (Sun's center 0.833° below
+// the horizon, as the main map's sunrise line); Flat = the main map's Flat-Earth spotlight (FE_SUN = 8,794 mi lit radius,
+// FE_MOON = 4,397 mi moonlight radius, 69.09 mi per degree from the North Pole), the same shade() rule as index.html.
+(function(){
+const A=window.Astronomy;if(!A)return;
+const D2R=Math.PI/180,R2D=180/Math.PI,n360=a=>((a%360)+360)%360,w180=a=>((a%360)+540)%360-180;
+const FE_MI=69.09,FE_SUN=8794,FE_MOON=4397,SUN_H0=-0.833,MI_KM=1.609344;
+const feXY=(lat,lon)=>{const r=(90-lat)*FE_MI;return [r*Math.sin(lon*D2R),r*Math.cos(lon*D2R)]};
+const feDist=(a,b)=>{const [x1,y1]=feXY(a.lat,a.lon),[x2,y2]=feXY(b.lat,b.lon);return Math.hypot(x1-x2,y1-y2)};
+function skySub(body,time){const v=A.GeoVector(body,time,true),r=A.RotateVector(A.Rotation_EQJ_EQD(time),v),eq=A.EquatorFromVector(r);
+  return {lat:eq.dec,lon:((eq.ra-A.SiderealTime(time))*15+540)%360-180}}
+// main map's built-in low-precision formulas (index.html positions()), used only for the cross-check line
+function mainPos(ms){const norm=a=>((a%360)+360)%360,n=ms/86400000+2440587.5-2451545.0,eps=23.439-0.0000004*n,G=norm(280.46061837+360.98564736629*n);
+  const ecl=(lam,bet)=>{const l=lam*D2R,b=bet*D2R,e=eps*D2R;return {ra:norm(Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l))*R2D),dec:Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l))*R2D}};
+  const L=norm(280.460+0.9856474*n),g=norm(357.528+0.9856003*n)*D2R,sl=norm(L+1.915*Math.sin(g)+0.020*Math.sin(2*g)),se=ecl(sl,0);
+  const T=n/36525,s=(a,b)=>Math.sin((a+b*T)*D2R);
+  const lam=norm(218.32+481267.881*T+6.29*s(135.0,477198.87)-1.27*s(259.3,-413335.36)+0.66*s(235.7,890534.22)+0.21*s(269.9,954397.74)-0.19*s(357.5,35999.05)-0.11*s(186.5,966404.03));
+  const bet=5.13*s(93.3,483202.02)+0.28*s(228.2,960400.89)-0.28*s(318.3,6003.15)-0.17*s(217.6,-407332.21),me=ecl(lam,bet);
+  return {sun:{lat:se.dec,lon:w180(se.ra-G)},moon:{lat:me.dec,lon:w180(me.ra-G)}}}
+function gcDeg(a,b){const c=Math.sin(a.lat*D2R)*Math.sin(b.lat*D2R)+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((a.lon-b.lon)*D2R);return Math.acos(Math.max(-1,Math.min(1,c)))*R2D}
+// light levels: same tables and rules as index.html (MacInnis et al. 1995 sky light; Krisciunas & Schaefer 1991 Moon)
+const SKY_LG=[758.6,404.6,189.4,79.07,29.93,10.44,3.412,1.086,0.3481,0.1164,0.04211,0.01708,0.008056,0.004557,0.002916,0.002023,0.001443,0.001003,0.000645].map(Math.log10);
+function skyLux(sa){if(sa<=-18)return 0;const x=Math.max(0,-sa),i=Math.min(17,Math.floor(x)),f=x-i;return Math.pow(10,SKY_LG[i]+(SKY_LG[i+1]-SKY_LG[i])*f)}
+function moonPhaseK(elong){const sep=elong<=180?elong:360-elong,a=180-sep;return Math.pow(10,-0.4*(0.026*a+4e-9*a*a*a*a))}
+function moonLux(s,k){if(s<=0)return 0;const X=1/Math.sqrt(1-0.96*(1-s*s));return 0.32*k*s*Math.pow(10,-0.112*(X-1))}
+const LUX_HI=Math.log10(skyLux(-0.833)),LUX_LO=-3;
+const SKY_T=new Float32Array(361).map((_,i)=>Math.max(skyLux(-i*0.05),0.001)),MOON_T=new Float32Array(1001).map((_,i)=>moonLux(i/1000,1));
+const nightTone=E=>Math.min(1,Math.max(0,(LUX_HI-Math.log10(E))/(LUX_HI-LUX_LO)));
+const phaseName=e=>e<6||e>=354?'New':e<84?'Waxing crescent':e<96?'First quarter':e<174?'Waxing gibbous':e<186?'Full':e<264?'Waning gibbous':e<276?'Last quarter':'Waning crescent';
+const COMP16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'],comp=a=>COMP16[Math.round(n360(a)/22.5)%16];
+const TZ={okhotsk:'Asia/Kamchatka',fiji:'Pacific/Fiji',bolivia:'America/La_Paz'};
+const $=id=>document.getElementById(id);
+const f1=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}),f0=v=>Math.round(v).toLocaleString('en-US');
+const sg=v=>(v<0?'−':'')+Math.abs(v).toFixed(1);
+const ll=p=>`${Math.abs(p.lat).toFixed(1)}° ${p.lat>=0?'N':'S'}, ${Math.abs(p.lon).toFixed(1)}° ${p.lon>=0?'E':'W'}`;
+const S={on:true,off:0,play:false,raf:0,last:0,D:null,qi:0,draw:null,cache:{},grid:null};
+function t0(){return Date.parse(S.D.quakes[S.qi].time.replace(' UTC','Z').replace(' ','T'))}
+function now(){return t0()+S.off*60000}
+function look(body,t,o){const ob=new A.Observer(o.lat,o.lon,0),eq=A.Equator(body,t,ob,true,true),h=A.Horizon(t,ob,eq.ra,eq.dec);return {alt:h.altitude,az:n360(h.azimuth),ra:eq.ra}}
+function dayWord(a){return a>SUN_H0?'Day (Sun up)':a>-6?'Civil twilight':a>-12?'Nautical twilight':a>-18?'Astronomical twilight':'Night'}
+function fmtT(ms,tz){return new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZoneName:'short'}).format(new Date(ms))}
+// everything fixed for one quake: tracks (origin ± 24 h, 10 min steps, the slider span), origin positions, apsides, phases
+function prep(i){if(S.cache[i])return S.cache[i];const q=S.D.quakes[i],T0=Date.parse(q.time.replace(' UTC','Z').replace(' ','T')),o={lat:q.lat,lon:q.lon};
+  const tr={sun:[],moon:[]};for(let m=-1440;m<=1440;m+=10){const t=new Date(T0+m*60000);tr.sun.push([m,skySub(A.Body.Sun,t)]);tr.moon.push([m,skySub(A.Body.Moon,t)])}
+  const t=new Date(T0),sun=skySub(A.Body.Sun,t),moon=skySub(A.Body.Moon,t),Ls=look(A.Body.Sun,t,o),Lm=look(A.Body.Moon,t,o);
+  const ill=A.Illumination(A.Body.Moon,t),ph=A.MoonPhase(t),km=A.GeoMoon(t).Length()*A.KM_PER_AU,gst=A.SiderealTime(t);
+  const haM=w180(gst*15+q.lon-Lm.ra*15),haS=w180(gst*15+q.lon-Ls.ra*15);
+  const aps=[];let a=A.SearchLunarApsis(new Date(T0-20*864e5));for(let k=0;k<4;k++){aps.push({kind:a.kind===0?'perigee':'apogee',ms:a.time.date.getTime(),km:a.dist_km});a=A.NextLunarApsis(a)}
+  const near=k=>aps.filter(x=>x.kind===k).reduce((b,x)=>!b||Math.abs(x.ms-T0)<Math.abs(b.ms-T0)?x:b,null);
+  const syz=[];for(const [L,nm] of [[0,'new Moon'],[90,'first quarter'],[180,'full Moon'],[270,'last quarter']]){for(const st of [T0-20*864e5,T0]){const r=A.SearchMoonPhase(L,new Date(st),20);if(r)syz.push({nm,L,ms:r.date.getTime()})}}
+  const nearest=nms=>syz.filter(x=>nms.includes(x.nm)).reduce((b,x)=>!b||Math.abs(x.ms-T0)<Math.abs(b.ms-T0)?x:b,null);
+  const mp=mainPos(T0);
+  return S.cache[i]={q,T0,o,tr,sun,moon,Ls,Lm,ill,ph,km,haM,haS,peri:near('perigee'),apo:near('apogee'),syzN:nearest(['new Moon','full Moon']),quart:nearest(['first quarter','last quarter']),
+    dSun:gcDeg(mp.sun,sun),dMoon:gcDeg(mp.moon,moon),feSun:feDist(o,sun)}}
+// ---- map layers ----
+function under(x,P,path,q,mode,W,H,pxPerMi){if(!S.on)return;const t=new Date(now()),sun=skySub(A.Body.Sun,t),moon=skySub(A.Body.Moon,t),mk=moonPhaseK(A.MoonPhase(t));
+  S.pos={sun,moon,t:t.getTime()};
+  const cs=4,gw=Math.max(1,Math.round(W/cs)),gh=Math.max(1,Math.round(H/cs)),key=[S.qi,mode,gw,gh].join();
+  if(!S.grid||S.grid.key!==key){const n=gw*gh,sl=new Float32Array(n),cl=new Float32Array(n),ln=new Float32Array(n),fx=new Float32Array(n),fy=new Float32Array(n),ok=new Uint8Array(n);
+    for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const k=j*gw+i,g=P.invert([(i+.5)*W/gw,(j+.5)*H/gh]);if(!g||!isFinite(g[0])||!isFinite(g[1]))continue;
+      const pp=P(g);if(!pp||Math.hypot(pp[0]-(i+.5)*W/gw,pp[1]-(j+.5)*H/gh)>1)continue; // outside the map's disk
+      ok[k]=1;sl[k]=Math.sin(g[1]*D2R);cl[k]=Math.cos(g[1]*D2R);ln[k]=g[0];const f=feXY(g[1],g[0]);fx[k]=f[0];fy[k]=f[1]}
+    const cv=document.createElement('canvas');cv.width=gw;cv.height=gh;S.grid={key,gw,gh,sl,cl,ln,fx,fy,ok,cv,cx:cv.getContext('2d'),img:new ImageData(gw,gh)}}
+  const G=S.grid,d=G.img.data,ss=Math.sin(sun.lat*D2R),csn=Math.cos(sun.lat*D2R),sm=Math.sin(moon.lat*D2R),cm=Math.cos(moon.lat*D2R),fe=mode==='f';
+  const [fsx,fsy]=feXY(sun.lat,sun.lon),[fmx,fmy]=feXY(moon.lat,moon.lon);
+  for(let k=0;k<G.ok.length;k++){const o=k*4;if(!G.ok[k]){d[o+3]=0;continue}
+    const sa=fe?(FE_SUN-Math.hypot(G.fx[k]-fsx,G.fy[k]-fsy))/FE_MI:Math.asin(G.sl[k]*ss+G.cl[k]*csn*Math.cos((G.ln[k]-sun.lon)*D2R))*R2D;
+    let r,g,b,a;
+    if(sa>SUN_H0){r=255;g=244;b=214;a=0.30*Math.min(1,Math.max(0.2,0.2+sa/45))} // day tint as the main map but 0.30 (index.html 0.38), lighter so the station dots stay readable
+    else{const ma=fe?(FE_MOON-Math.hypot(G.fx[k]-fmx,G.fy[k]-fmy))/FE_MOON:G.sl[k]*sm+G.cl[k]*cm*Math.cos((G.ln[k]-moon.lon)*D2R);
+      const si=-sa*20,i0=si|0,E0=si>=360?0.001:SKY_T[i0]+(SKY_T[i0+1]-SKY_T[i0])*(si-i0),n=nightTone(ma>0?E0+mk*MOON_T[Math.min(1000,ma*1000|0)]:E0);
+      r=120-77*n;g=140-82*n;b=180-95*n;a=0.6*(0.18+0.68*n)} // night tone as the main map, 60% strength so the station dots stay readable
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=a*255}
+  G.cx.putImageData(G.img,0,0);x.save();x.beginPath();path({type:'Sphere'});x.clip();x.imageSmoothingEnabled=true;x.drawImage(G.cv,0,0,W,H);
+  // sunrise/sunset line
+  x.strokeStyle='rgba(176,92,0,.9)';x.lineWidth=1.6;x.beginPath();
+  if(fe){const c=P([sun.lon,sun.lat]);x.arc(c[0],c[1],(FE_SUN-SUN_H0*FE_MI)*pxPerMi,0,7)}else path(d3.geoCircle().center([sun.lon,sun.lat]).radius(90-SUN_H0).precision(1)());
+  x.stroke();
+  // ground tracks, origin ± 24 h
+  const c=prep(S.qi),lim=Math.max(W,H)/3;
+  for(const [b,col,dash] of [['moon','#55617a',[6,4]],['sun','#e0a800',[1.5,3.5]]]){x.strokeStyle=col;x.lineWidth=b==='sun'?2.4:1.8;x.lineCap='round';x.setLineDash(dash);x.beginPath();let pv=null;
+    for(const [,p] of c.tr[b]){const pt=P([p.lon,p.lat]);if(!pt){pv=null;continue}if(!pv||Math.hypot(pt[0]-pv[0],pt[1]-pv[1])>lim)x.moveTo(pt[0],pt[1]);else x.lineTo(pt[0],pt[1]);pv=pt}
+    x.stroke();x.setLineDash([]);x.fillStyle=col;
+    for(const [m,p] of c.tr[b])if(m%180===0&&m){const pt=P([p.lon,p.lat]);if(pt){x.beginPath();x.arc(pt[0],pt[1],2.2,0,7);x.fill()}}} // a tick every 3 h
+  x.restore();
+}
+function sunIcon(x,X,Y,r){x.save();x.translate(X,Y);x.strokeStyle='#1d2430';x.lineWidth=1.6;for(let i=0;i<8;i++){const a=i*Math.PI/4;x.beginPath();x.moveTo(r*1.35*Math.cos(a),r*1.35*Math.sin(a));x.lineTo(r*1.95*Math.cos(a),r*1.95*Math.sin(a));x.stroke()}
+  x.beginPath();x.arc(0,0,r,0,7);x.fillStyle='#f2a516';x.fill();x.stroke();x.restore()}
+function moonIcon(x,X,Y,r,elong){const k=Math.cos(elong*D2R),s=elong<180?1:-1;x.save();x.beginPath();x.arc(X,Y,r,0,7);x.fillStyle='#3a4558';x.fill();x.beginPath();
+  for(let t=-90;t<=90;t+=6){const th=t*D2R;x.lineTo(X+s*r*Math.cos(th),Y+r*Math.sin(th))}for(let t=90;t>=-90;t-=6){const th=t*D2R;x.lineTo(X+s*k*r*Math.cos(th),Y+r*Math.sin(th))}
+  x.closePath();x.fillStyle='#f4f1e6';x.fill();x.beginPath();x.arc(X,Y,r,0,7);x.strokeStyle='#1d2430';x.lineWidth=1.3;x.stroke();x.restore()}
+function over(x,P,q,mode){if(!S.on||!S.pos)return;const c=prep(S.qi);
+  // origin-time positions: hollow rings
+  for(const p of [c.sun,c.moon]){const pt=P([p.lon,p.lat]);if(!pt)continue;x.strokeStyle='#1d2430';x.lineWidth=1.8;x.beginPath();x.arc(pt[0],pt[1],10,0,7);x.stroke();x.strokeStyle='#fff';x.lineWidth=.8;x.beginPath();x.arc(pt[0],pt[1],11.6,0,7);x.stroke()}
+  const ps=P([S.pos.sun.lon,S.pos.sun.lat]),pm=P([S.pos.moon.lon,S.pos.moon.lat]);
+  if(pm)moonIcon(x,pm[0],pm[1],6.5,A.MoonPhase(new Date(S.pos.t)));if(ps)sunIcon(x,ps[0],ps[1],6);
+  const H=x.canvas.height/(x.getTransform().d||1);x.font='12px system-ui';x.textAlign='left';x.textBaseline='bottom';
+  const lbl=(S.off===0?'Origin time':`Origin ${S.off>0?'+':'−'}${hm(Math.abs(S.off))}`)+' · '+fmtT(S.pos.t,'UTC');
+  x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.9)';x.strokeText(lbl,8,H-6);x.fillStyle='#1d2430';x.fillText(lbl,8,H-6);
+}
+const hm=m=>`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0')+' m':''}`;
+// ---- text ----
+function timeUI(){const q=S.D.quakes[S.qi],t=now(),tz=TZ[q.id],o={lat:q.lat,lon:q.lon};
+  const lmst=n360(((t/36e5)%24)*15+q.lon)/15,hh=Math.floor(lmst),mm=Math.floor((lmst-hh)*60);
+  $('ttime').innerHTML=`<b>${S.off===0?'Origin time':'Origin '+(S.off>0?'+':'−')+hm(Math.abs(S.off))}</b><br>UTC: ${fmtT(t,'UTC')}<br>Local: ${fmtT(t,tz)} (${tz})<br>Local mean solar time: ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+  const d=new Date(t),Ls=look(A.Body.Sun,d,o),Lm=look(A.Body.Moon,d,o),sun=skySub(A.Body.Sun,d),fd=feDist(o,sun);
+  $('tnow').textContent=`At the epicenter now: Sun ${sg(Ls.alt)}° up, az ${Math.round(Ls.az)}° ${comp(Ls.az)} (${dayWord(Ls.alt)}); Moon ${sg(Lm.alt)}° up, az ${Math.round(Lm.az)}° ${comp(Lm.az)}. Flat model: ${fd<FE_SUN?'inside':'outside'} the spotlight (${f0(fd)} mi from the Sun's spot; lit within ${f0(FE_SUN)} mi).`;
+}
+function readout(){const c=prep(S.qi),q=c.q,tz=TZ[q.id],dd=ms=>{const v=(ms-c.T0)/864e5;return `${Math.abs(v).toFixed(1)} days ${v<0?'before':'after'} the quake`};
+  const pa=c.ph,el=pa,lmst=n360(((c.T0/36e5)%24)*15+q.lon)/15;
+  $('skysub').textContent=`${q.name} · epicenter ${ll(c.o)} · origin ${fmtT(c.T0,'UTC')} = ${fmtT(c.T0,tz)} local. Altitude and azimuth are seen from the epicenter at sea level, with no refraction (as the main map's compass).`;
+  const row=(k,v)=>`<tr><th>${k}</th><td>${v}</td></tr>`;
+  $('skytbl').innerHTML=
+   row('Sun',`altitude <b>${sg(c.Ls.alt)}°</b>, azimuth <b>${c.Ls.az.toFixed(1)}° ${comp(c.Ls.az)}</b><br>overhead at ${ll(c.sun)}`)+
+   row('Day or night (globe)',`<b>${dayWord(c.Ls.alt)}</b> · local mean solar time ${String(Math.floor(lmst)).padStart(2,'0')}:${String(Math.floor(lmst%1*60)).padStart(2,'0')}`)+
+   row('Flat model (spotlight)',`<b>${c.feSun<FE_SUN?'Lit':'Dark'}</b>: ${f0(c.feSun)} mi from the Sun's spot on the disk; lit within ${f0(FE_SUN)} mi`)+
+   row('Moon',`altitude <b>${sg(c.Lm.alt)}°</b>, azimuth <b>${c.Lm.az.toFixed(1)}° ${comp(c.Lm.az)}</b><br>overhead at ${ll(c.moon)}`)+
+   row('Moon phase',`<b>${phaseName(el)}</b>, <b>${(c.ill.phase_fraction*100).toFixed(1)}%</b> lit (phase angle ${el.toFixed(1)}°: 0 new, 90 first quarter, 180 full)`)+
+   row('Lunar distance',`<b>${f0(c.km)} km</b> (${f0(c.km/MI_KM)} mi), center to center`)+
+   row('Perigee / apogee',`nearest perigee ${fmtT(c.peri.ms,'UTC').replace(/:\d\d UTC/,' UTC')}, ${f0(c.peri.km)} km, ${dd(c.peri.ms)}<br>nearest apogee ${fmtT(c.apo.ms,'UTC').replace(/:\d\d UTC/,' UTC')}, ${f0(c.apo.km)} km, ${dd(c.apo.ms)}<br>${c.km<(c.peri.km+c.apo.km)/2?'closer than':'farther than'} the midpoint (${f0((c.peri.km+c.apo.km)/2)} km)`);
+  $('skynote').textContent=`Positions: astronomy-engine (vendored, the library the main map uses for its compass and eclipses). The main map's built-in quick formulas put the Sun's overhead point ${c.dSun.toFixed(2)}° and the Moon's ${c.dMoon.toFixed(2)}° from these at this time.`;
+}
+function tides(){const rows=S.D.quakes.map((q,i)=>{const c=prep(i),dd=ms=>{const v=(ms-c.T0)/864e5;return `${Math.abs(v).toFixed(1)} d ${v<0?'after':'before'}`};
+    const h=c.haM,hu=h/14.49,hl=w180(h-180)/14.49,ba=v=>`${Math.abs(v).toFixed(1)} h ${v<0?'before':'after'}`; // the Moon's hour angle grows about 14.49° per hour (one lunar day = 24.84 h)
+    return `<tr><td>${q.name}<br><span class="note">${q.depth} km deep</span></td><td>${sg(h)}°<br><span class="note">${ba(hu)} the Moon's upper transit; ${ba(hl)} its lower transit</span></td>
+      <td>${sg(c.haS)}°</td><td>${phaseName(c.ph)}, ${(c.ill.phase_fraction*100).toFixed(0)}% lit<br><span class="note">${dd(c.syzN.ms)} ${c.syzN.nm}; ${dd(c.quart.ms)} ${c.quart.nm}</span></td>
+      <td>${f0(c.km)} km<br><span class="note">${dd(c.peri.ms)} perigee; ${dd(c.apo.ms)} apogee</span></td></tr>`});
+  $('tidetbl').innerHTML=`<tr><th>Quake</th><th>Moon hour angle at the epicenter</th><th>Sun hour angle</th><th>Phase</th><th>Moon distance</th></tr>`+rows.join('');
+  const C=S.D.quakes.map((q,i)=>prep(i));
+  $('tidenote').textContent=`Hour angle: how far the sky has turned since the body crossed the local meridian (0° = upper transit, the Moon on the local meridian at its highest; ±180° = lower transit, on the meridian below the horizon; − = still east of the meridian, + = past it; the Moon's hour angle grows about 14.5° per hour). The Moon's two tidal bulges sit roughly under and opposite it, so its hour angle sets the timing of the twice-a-day tide (ocean tides lag that by local amounts). ${C.map(c=>{const a=Math.abs((c.syzN.ms-c.T0)/864e5),b=Math.abs((c.quart.ms-c.T0)/864e5);return `${c.q.name.split(',')[0]}: ${a<=b?a.toFixed(1)+' d from '+c.syzN.nm+' (spring-tide side of the month)':b.toFixed(1)+' d from '+c.quart.nm+' (neap-tide side)'}`}).join('; ')}. Positions from astronomy-engine.`;
+  const L=[['[1] Cochran, Vidale & Tanaka (2004), "Earth Tides Can Trigger Shallow Thrust Fault Earthquakes," Science 306(5699):1164–1166, doi:10.1126/science.1103961 (record: GSJ GEOLIS)','https://gbank.gsj.jp/geolis/geolis_link/200429343/en'],
+   ['[2] UCLA news release, "Strong Earth Tides Can Trigger Earthquakes" (ScienceDaily, Oct 22, 2004)','https://sciencedaily.com/releases/2004/10/041022103948.htm'],
+   ['[3] Ide, Yabe & Tanaka (2016), "Earthquake potential revealed by tidal influence on earthquake size–frequency statistics," Nature Geoscience 9(11):834–837, doi:10.1038/ngeo2796 (record: GSJ GEOLIS)','https://gbank.gsj.jp/geolis/geolis_link/201601995/en'],
+   ['[4] Witze, "Moon\'s pull can trigger big earthquakes," Nature news (2016), doi:10.1038/nature.2016.20551','https://www.nature.com/articles/nature.2016.20551'],
+   ['[5] Scimex expert reaction, "Large earthquakes may be associated with high tides" (Mark Quigley)','https://www.scimex.org/newsfeed/large-earthquakes-may-be-associated-with-high-tides'],
+   ['[6] Vidale, Agnew, Johnston & Oppenheimer (1998), "Absence of earthquake correlation with Earth tides: An indication of high preseismic fault stress rate," JGR Solid Earth, doi:10.1029/98JB00594 (USGS record)','https://www.usgs.gov/publications/absence-earthquake-correlation-earth-tides-indication-high-preseismic-fault-stress'],
+   ['[7] Hough (2018), "Do large (magnitude ≥8) global earthquakes occur on preferred days of the calendar year or lunar cycle?" Seismological Research Letters, doi:10.1785/0220170154 (USGS record)','https://www.usgs.gov/publications/do-large-magnitude-8-global-earthquakes-occur-preferred-days-calendar-year-or-lunar'],
+   ['[8] Seismological Society of America news release on Hough (2018) (ScienceDaily, Jan 16, 2018)','https://www.sciencedaily.com/releases/2018/01/180116131319.htm'],
+   ['[9] NOAA Ocean Service, "What is a spring tide?"','https://oceanservice.noaa.gov/facts/springtide.html'],
+   ['[10] Phys.org (AFP), "Odds of mega-quake higher at high tide" (Sep 2016)','https://phys.org/news/2016-09-odds-mega-quake-high-tide.html'],
+   ['Moon phase check: NASA GSFC (Espenak), Phases of the Moon 1901–2000 and 2001–2100','https://eclipse.gsfc.nasa.gov/phase/phasecat.html']];
+  $('tidesrcs').innerHTML=L.map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a></li>`).join('');
+}
+// ---- controls ----
+function redraw(){timeUI();S.draw&&S.draw()}
+function setOff(v){S.off=Math.max(-1440,Math.min(1440,Math.round(v)));$('tsl').value=S.off;redraw()}
+function stop(){S.play=false;cancelAnimationFrame(S.raf);$('playBtn').textContent='▶ Play';$('playBtn').setAttribute('aria-pressed','false')}
+function tick(ts){if(!S.play)return;const dt=S.last?Math.min(100,ts-S.last):16;S.last=ts;S.fo=(S.fo??S.off)+dt*0.24; // 4 h of sky per second
+  if(S.fo>1440)S.fo=-1440;S.off=Math.round(S.fo/5)*5;$('tsl').value=S.off;redraw();S.raf=requestAnimationFrame(tick)}
+window.__sky={under,over,
+  init(D,qi,draw){S.D=D;S.qi=qi;S.draw=draw;
+    $('tsl').oninput=e=>{stop();setOff(+e.target.value)};
+    $('t0Btn').onclick=()=>{stop();setOff(0)};
+    $('playBtn').onclick=()=>{if(S.play){stop();return}if(!S.on)return;S.play=true;S.last=0;S.fo=S.off>=1440?-1440:S.off;$('playBtn').textContent='❚❚ Pause';$('playBtn').setAttribute('aria-pressed','true');S.raf=requestAnimationFrame(tick)};
+    $('skyBtn').onclick=()=>{S.on=!S.on;const b=$('skyBtn');b.setAttribute('aria-pressed',S.on);b.innerHTML=`☀ ☾ Sun &amp; Moon layer: ${S.on?'on':'off'}`;
+      if(!S.on){stop();$('skyctl').setAttribute('data-off','')}else $('skyctl').removeAttribute('data-off');$('skyleg').hidden=!S.on;redraw()};
+    timeUI();readout();tides()},
+  quake(i){stop();S.qi=i;S.off=0;$('tsl').value=0;timeUI();readout()},
+  state:()=>({on:S.on,off:S.off,play:S.play,pos:S.pos})};
+})();
+</script>
 <script>
 (function(){
 const SRC=[
@@ -165,7 +389,7 @@ Promise.all([fetch('data/seismic.json').then(r=>r.json()),fetch('data/land-110m.
   const tol=D.meta.tol_deg,tm=D.meta.tol_mi,fg=D.fit.g,ff=D.fit.f;
   const Q=D.quakes;
   $('qseg').innerHTML=Q.map((q,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===qi}">${q.name}${q.role==='fit'?' (fit)':''}</button>`).join('');
-  $('qseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;qi=+b.dataset.i;[...$('qseg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
+  $('qseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;qi=+b.dataset.i;[...$('qseg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(window.__sky)__sky.quake(qi);draw()};
   $('mseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('mseg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
   const tq=Q.filter(q=>q.role==='test');
   const vf=tq.every(q=>q.score.f.verdict==='ok')?'ok':'bad',vg=tq.every(q=>q.score.g.verdict==='ok')?'ok':'bad';
@@ -187,6 +411,7 @@ Globe angle:   cos Δ = sin φ₁ sin φ₂ + cos φ₁ cos φ₂ cos Δλ  (φ 
    <td>${fmt(q.flat.last_direct)} mi, ${fmt(q.flat.first_shadow)} mi<br><span class="note">best split ${fmt(q.flat.best)} mi (${q.flat.best_mis} wrong)</span></td>
    <td>${q.role==='fit'?chip('np','Fit point'):chip(q.score.f.verdict,q.score.f.verdict==='ok'?'Match':'Miss')}<br><span class="note">${q.score.f.far_direct+q.score.f.near_shadow} wrong side</span></td></tr>`).join('');
   $('resnote').textContent=`"Best split" lets each quake have its own radius, a looser test than the scored one. On the globe one angle still splits every quake with 0 stations wrong. On the flat map even a radius fitted to Fiji alone leaves ${Q[1].flat.best_mis} stations wrong, and to Bolivia alone ${Q[2].flat.best_mis}.`;
+  if(window.__sky)__sky.init(D,qi,draw);
   draw();addEventListener('resize',draw);
 }).catch(e=>{$('read').textContent='Could not load the station data.'});
 
@@ -202,6 +427,7 @@ function draw(){
   const path=d3.geoPath(P,x),k=P.scale(),pxPerMi=k/(180/Math.PI*MI);
   x.fillStyle='#e9f0f7';x.beginPath();path({type:'Sphere'});x.fill();
   x.fillStyle='#d9d4c3';x.beginPath();path(LAND);x.fill();
+  if(window.__sky)__sky.under(x,P,path,q,mode,W,H,pxPerMi);
   x.strokeStyle='#9aa4b2';x.lineWidth=.6;x.beginPath();path({type:'Sphere'});x.stroke();
   // shadow band
   const E=P([q.lon,q.lat]);
@@ -220,6 +446,7 @@ function draw(){
     x.fillStyle=s.dir?'#2f6fd6':'#d9822b';x.beginPath();x.arc(p[0],p[1],2.6,0,7);x.fill();
     if(pass){x.strokeStyle='#c23b33';x.lineWidth=1.6;x.beginPath();x.arc(p[0],p[1],5.2,0,7);x.stroke()}}
   x.fillStyle='#1d2430';x.font='bold 18px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText('★',E[0],E[1]);
+  if(window.__sky)__sky.over(x,P,q,mode);
   x.font='12px system-ui';x.textAlign='left';x.textBaseline='top';x.fillStyle='#1d2430';
   x.fillText(mode==='g'?`Globe, centered on the quake · ring ${fg}° ± ${tol}°`:`Flat disk (North Pole at center) · ring ${fmt(ff)} ± ${fmt(tm)} mi`,8,8);
   // strip
