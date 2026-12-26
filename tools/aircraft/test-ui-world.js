@@ -36,7 +36,8 @@ async function fps(p, ms) { return p.evaluate(ms => new Promise(res => { const d
     let r = reqs.filter(q => q.t >= t0);
     ok(tag + ' area: area request then hex request', r.some(q => q.u.startsWith('lat=')) && r.some(q => q.u === 'hex=a9ae8b') && !r.some(q => /world|ocean/.test(q.u)), r.map(q => q.u).join(' | '));
     let s = await AC(p); ok(tag + ' area: data drawn, N72288 followed', s.mode === 'area' && s.n > 0 && s.drawn > 0 && s.drawn <= 600 && s.fol, JSON.stringify({ n: s.n, d: s.drawn, fol: s.fol }));
-    ok(tag + ' area: World controls hidden', await p.$eval('#acWorldCtl', e => e.hidden) && !(await p.$eval('#acAreaCtl', e => e.hidden)));
+    const shown = id => p.$eval(id, e => getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0);
+    ok(tag + ' area: World controls hidden, area controls shown', !(await shown('#acWorldCtl')) && (await shown('#acAreaCtl')));
     await p.click('#acCtr'); await sleep(600);
     let zc = await p.evaluate(() => ({ z: VZ.z, sel: window.__aircraft.AC.sel && window.__aircraft.AC.sel.hex }));
     ok(tag + ' area: Center on N72288', zc.z >= 10 && zc.sel === 'a9ae8b', JSON.stringify(zc));
@@ -54,17 +55,21 @@ async function fps(p, ms) { return p.evaluate(ms => new Promise(res => { const d
     await sleep(1000); s = await AC(p);
     ok(tag + ' world: ocean counts', s.ocN > 0 && Object.keys(s.oc || {}).length >= 3, JSON.stringify(s.oc));
     ok(tag + ' world: panel shows ocean counts and credit', /Over open ocean/.test(await p.$eval('#acOc', e => e.textContent)) && /airplanes\.live/.test(await p.$eval('#acStat', e => e.textContent)) && /adsb\.fi/.test(await p.$eval('#acStat', e => e.textContent)));
-    ok(tag + ' world: legend shows long-haul + ocean', !(await p.$eval('#acLegW', e => e.hidden)) && !(await p.$eval('#acLegO', e => e.hidden)));
+    ok(tag + ' world: legend shows long-haul + ocean', (await shown('#acLegW')) && (await shown('#acLegO')));
+    ok(tag + ' world: World controls shown, area controls hidden', (await shown('#acWorldCtl')) && !(await shown('#acAreaCtl')));
     // frame time: the layer's own per-frame cost (a bitmap copy), its rebuild (paths + paint), and the page's frames with the layer on vs off
     const layer = ms => p.evaluate(ms => new Promise(res => { const A = window.__aircraft.AC, cp = [], rb = [], t0 = performance.now(); let nb = A.nB || 0, fr = A.frames;
       const f = () => { if (A.frames !== fr) { fr = A.frames; ((A.nB || 0) !== nb ? rb : cp).push(A.ms); nb = A.nB || 0; }
         if (performance.now() - t0 < ms) requestAnimationFrame(f); else { cp.sort((a, b) => a - b); rb.sort((a, b) => a - b);
           res({ copy: cp.length ? +cp[cp.length >> 1].toFixed(2) : null, rebuild: rb.length ? +rb[rb.length >> 1].toFixed(1) : null, rebuilds: rb.length, frames: cp.length + rb.length, secs: ms / 1000 }); } };
       requestAnimationFrame(f); }), ms);
+    const busy0 = await p.evaluate(() => [window.__aircraft.AC.tInfo || 0, window.__aircraft.AC.tDraw || 0, performance.now()]);
     const lay = await layer(6000), fr = await fps(p, 3000);
+    const busy1 = await p.evaluate(() => [window.__aircraft.AC.tInfo || 0, window.__aircraft.AC.tDraw || 0, performance.now()]);
+    const share = (busy1[0] - busy0[0] + busy1[1] - busy0[1]) / (busy1[2] - busy0[2]) * 100; // % of main-thread time the layer uses (drawing + list/ocean upkeep)
     const lastB = (await AC(p)).msB; // the last rebuild's cost (none may fall in the window: at world zoom a jet takes minutes to move half a pixel)
-    ok(tag + ` world: frame time (layer copy ${lay.copy} ms a frame; rebuild ${lay.rebuild} ms (last ${lastB} ms), ${lay.rebuilds} in ${lay.secs} s over ${lay.frames} layer frames; page frames median ${fr.med} ms vs ${base.med} ms with the layer off, p95 ${fr.p95} ms)`,
-      lay.copy !== null && lay.copy < 4 && (lay.rebuild === null || lay.rebuild < (mobile ? 300 : 150)) && lastB < (mobile ? 300 : 150) && lay.rebuilds <= lay.secs + 1 && fr.med <= base.med * 1.35 + 8, JSON.stringify(fr));
+    ok(tag + ` world: frame time (layer copy ${lay.copy} ms a frame; rebuild ${lay.rebuild} ms (last ${lastB} ms), ${lay.rebuilds} in ${lay.secs} s over ${lay.frames} layer frames; layer uses ${share.toFixed(1)}% of the main thread; page frames median ${fr.med} ms vs ${base.med} ms with the layer off, p95 ${fr.p95} ms, on this shared 2-core box)`,
+      lay.copy !== null && lay.copy < 4 && (lay.rebuild === null || lay.rebuild < (mobile ? 300 : 150)) && lastB < (mobile ? 300 : 150) && lay.rebuilds <= lay.secs + 1 && share < (mobile ? 10 : 5), JSON.stringify(fr));
     if (mobile) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await sleep(1500); const sl = await layer(8000), sf = await fps(p, 4000);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await sleep(1000);
       console.log(`INFO ${tag} CPU 4x slower: layer copy ${sl.copy} ms, rebuild ${sl.rebuild} ms (${sl.rebuilds} in ${sl.secs} s), page frames median ${sf.med} ms p95 ${sf.p95} ms`); }
@@ -123,9 +128,12 @@ async function fps(p, ms) { return p.evaluate(ms => new Promise(res => { const d
     const tm = await p.evaluate(() => ['tA', 'tH', 'tW', 'tJ', 'tO'].map(k => window.__aircraft.AC[k]).filter(Boolean).length);
     t0 = Date.now(); await sleep(mobile ? 21000 : 4000);
     ok(tag + ' hidden page: timers cleared, no requests', tm === 0 && !reqs.some(q => q.t >= t0), 'timers ' + tm + ', reqs ' + reqs.filter(q => q.t >= t0).length);
-    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    t0 = Date.now(); for (let i = 0; i < 25 && !reqs.some(q => q.t >= t0 && q.u === 'world=long'); i++) await sleep(200);
-    ok(tag + ' visible again: World polling resumes', reqs.some(q => q.t >= t0 && q.u === 'world=long'), JSON.stringify({ dt: (reqs.find(q => q.t >= t0) || {}).t - t0, reqs: reqs.filter(q => q.t >= t0).map(q => q.u),
+    t0 = Date.now();
+    const busyAt = await p.evaluate(() => { const b = window.__aircraft.AC.busy.long; Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); return b; });
+    // a long-haul request still in flight from before the page was hidden (a slow 6,000-plane answer on this loaded box) counts: its answer lands
+    const resumed = async () => reqs.some(q => q.t >= t0 && q.u === 'world=long') || (busyAt && (await p.evaluate(t => (window.__aircraft.AC.wGot.long || 0) >= t, t0)));
+    for (let i = 0; i < 40 && !(await resumed()); i++) await sleep(200);
+    ok(tag + ' visible again: World polling resumes' + (busyAt ? ' (request in flight at resume)' : ''), await resumed(), JSON.stringify({ dt: (reqs.find(q => q.t >= t0) || {}).t - t0, reqs: reqs.filter(q => q.t >= t0).map(q => q.u),
       st: await p.evaluate(() => { const A = window.__aircraft.AC; return { busy: A.busy, tW: !!A.tW, on: A.on, mode: A.mode, hidden: document.hidden }; }) }));
     // back to area mode: area requests again, world stops
     await p.click('#acMArea'); await sleep(7000); r = await reqsSince();

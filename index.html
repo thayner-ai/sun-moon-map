@@ -2639,7 +2639,7 @@ registerPlugin({name:'sats',
     if(la>=8){if(lo>=-98&&lo<45&&(la>=18||lo>=-84))return 'North Atlantic';if(lo<-98||lo>=100)return 'North Pacific';return null}
     if(lo>=-69&&lo<20)return la>=0?'North Atlantic':'South Atlantic';return la>=0?'North Pacific':'South Pacific'}
   const OCEANS=['North Atlantic','South Atlantic','North Pacific','South Pacific','Indian Ocean','Arctic Ocean','Southern Ocean'];
-  function classify(){ // time-sliced: up to 2,500 planes a call (four calls a second); a plane is checked again after it moves 0.5°
+  function classify(){ // time-sliced: up to 2,500 planes a call (once a second); a plane is checked again after it moves 0.5°
     let n=0,ch=0,tot=0;const cnt={};
     for(const a of AC.list){const [la,lo]=posNow(a);
       if(a.oc===undefined||!a.ocAt||Math.abs(a.ocAt[0]-la)>0.5||Math.abs(a.ocAt[1]-lo)>0.5){if(n>=2500){if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}continue}n++;
@@ -2721,7 +2721,7 @@ registerPlugin({name:'sats',
     if(AC.sel){const a=AC.sel.hex===FOLLOW.hex&&AC.fol?AC.fol:AC.list.find(q=>q.hex===AC.sel.hex)||AC.sel,[la,lo]=posNow(a);
       if(visible(la)){const [x,y]=proj(la,lo),r=tex?13*TXS:mk(13);c.beginPath();tex?c.ellipse(x,y,r/Math.max(0.05,Math.cos(la*D2R)),r,0,0,7):c.arc(x,y,r,0,7);c.lineWidth=tex?2.4*TXS:2.4;c.strokeStyle='#c2255c';c.stroke()}}
     drawFollow(c,tex,hits);
-    c.restore();const ms=performance.now()-t0;if(!tex){AC.hits=hits;AC.ms=ms;AC.msAvg=AC.msAvg?AC.msAvg*0.9+ms*0.1:ms;AC.msMax=Math.max(AC.msMax||0,ms);AC.frames++}else{AC.texHits=hits.length;AC.msTex=ms}
+    c.restore();const ms=performance.now()-t0;AC.tDraw=(AC.tDraw||0)+ms;if(!tex){AC.hits=hits;AC.ms=ms;AC.msAvg=AC.msAvg?AC.msAvg*0.9+ms*0.1:ms;AC.msMax=Math.max(AC.msMax||0,ms);AC.frames++}else{AC.texHits=hits.length;AC.msTex=ms}
   }
   function drawFollow(c,tex,hits){
     const tr=AC.trail,jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;
@@ -2759,7 +2759,8 @@ registerPlugin({name:'sats',
     if(!AC.on)return;const now=performance.now();if(now-AC.lastUI<250)return;AC.lastUI=now;
     // the area point moved (pan, zoom, view switch): fetch the new area soon
     if(AC.mode!=='world'&&(AC.got||AC.err)){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>6000)refetchArea()}
-    if(AC.mode==='world'){worldList();if(AC.oceanOn)classify()}
+    if(AC.mode==='world'){if(now-(AC.tList||0)>5000){AC.tList=now;worldList()}if(AC.oceanOn&&now-(AC.tCls||0)>1000){AC.tCls=now;classify()} // merges rebuild the list themselves; here only expiry (5 s) and the ocean check (1 s)
+      AC.tInfo=(AC.tInfo||0)+performance.now()-now} // tInfo: total ms spent here (test hook)
     const s=$('acStat');if(s){const p=AC.areaPt;let h='';
       if(AC.mode==='world')h=worldStat();
       else if(!AC.got&&!AC.err)h='Loading live aircraft…';
@@ -2839,6 +2840,7 @@ registerPlugin({name:'sats',
 #acStat div,#acFol{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#acStat span{color:var(--mute)}
 #acFol .acSub{color:var(--mute);font-size:12px}.acErr{color:#a61e4d}
 #acNote{color:var(--mute);font-size:12px;margin:4px 0}
+#acAreaCtl[hidden],#acWorldCtl[hidden],#acLegW[hidden],#acLegO[hidden]{display:none}
 #acOc div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}#acOc span{color:var(--mute)}#acOc .acOcL{display:flex;flex-wrap:wrap;gap:2px 12px}#acOc .acOcL b{color:var(--ink)}
 #acLeg .gl{font-style:normal;display:inline-block;line-height:1;vertical-align:-1px}#acLeg .ring{display:inline-block;width:12px;height:12px;border-radius:50%;background:${OCEAN_HALO};vertical-align:-1px;margin-right:3px}
 #acCard{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(360px,calc(100% - 24px));line-height:1.35;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:10px;
