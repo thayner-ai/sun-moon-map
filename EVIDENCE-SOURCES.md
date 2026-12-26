@@ -144,3 +144,10 @@ Model numbers: λ = 632.8 nm; R = 6,371 km = 3,440.06 nmi; g = 9.80665; Schuler 
 - Global lightning daily swing 35%: Mach, Blakeslee, Bateman & Bailey (2011), XIV ICAE, Rio de Janeiro (NTRS 20110016037).
 - Measured modes 7.8, 14.1, 20.3, 26.3, 32.5 Hz and ideal 10.6, 18.4, 26.0 Hz: Madden & Thomson (1965) as quoted by Beamish & Tzanis (1986), JATP 48, 187–203 (also the ~63 km dividing line between lowering and raising the notes). Lightning file: its history attribute names V2.3.2014, converted with NCO in 2016; total checked against Cecil 2014.
 - D-region heights ~70 km day / ~90 km night: Wikipedia, "Earth–ionosphere waveguide".
+
+## Live aircraft layer (index.html plugin 48-aircraft.js, relay api/aircraft.js; accessed 2026-12-26)
+- Primary: airplanes.live REST API, https://airplanes.live/api-guide — `/v2/point/{lat}/{lon}/{radius}` (max 250 nm), `/v2/hex/{hex}`; 1 request per second; "No SLA, No Uptime Guarantee, Non-Commercial Use". Credited on the map card and panel ("Data: airplanes.live").
+- Fallback: adsb.fi open data, https://github.com/adsbfi/opendata — `/api/v3/lat/{lat}/lon/{lon}/dist/{dist}` (max 250 nm; v2 lat/lon is deprecated), `/api/v2/hex/{hex}`; 1 request per second; "personal, non-commercial use only"; must cite adsb.fi and link to its home page (the card links https://adsb.fi/).
+- Field meanings (both are ADS-B Exchange v2 compatible): https://www.adsbexchange.com/?p=1897 — hex, flight (callsign), r (registration), t (ICAO type), lat/lon, alt_baro (feet or "ground"), gs (knots), track (true, degrees), seen_pos (seconds), lastPosition when lat/lon are over 60 s old.
+- Followed aircraft: N72288, 1969 Cessna TU206D, Idaho Falls, ID, Mode S hex A9AE8B (FAA aircraft registry).
+- Not verified from the build environment: the live endpoints themselves (outside hosts are blocked there); the relay was tested with mocked responses built from the documented format.
