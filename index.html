@@ -163,6 +163,7 @@ body.gl-only #proj button.on{background:var(--card);color:var(--ink)}
 <p class="evlink"><a href="line-of-sight.html">Line of sight: how much of a distant landmark the horizon should hide, globe vs flat →</a></p>
 <p class="evlink"><a href="flight-instruments.html">Flight instruments: gyros, inertial systems and compasses on a turning globe vs a flat plane →</a></p>
 <p class="evlink"><a href="faa-charts.html">Real FAA charts on one flat table: do the sheets join, and whose miles do they print? →</a></p>
+<p class="evlink"><a href="earth-generator.html">Earth as a generator: globe dynamo, flat battery and dome, with the numbers →</a></p>
 <p class="evlink"><a href="corrected-map.html">Globe-corrected flat map: the same disk, lit and measured on a globe →</a></p>
 <p class="evlink"><a href="fit-3d.html">3D map from measurements only: places, Sun and Moon fitted to the data →</a></p>
 <p class="evlink"><a href="shapes.html">Any-shape map: plane, bowl, torus, hollow shell and free 3D scored on the same data →</a></p>
@@ -2481,6 +2482,257 @@ registerPlugin({name:'sats',
   registerPlugin({name:'compass',init,draw,info});
   // test hook (accuracy check)
   window.__compass={calc,wmmDecl,observer,state:CP};
+})();
+
+}
+{/* plugin 48-aircraft.js */
+// Plugin "aircraft": ✈ Live aircraft (off by default), like globe.adsbexchange.com but for one area at a time.
+// Data: the app's own /api/aircraft relay (api/aircraft.js): airplanes.live first, adsb.fi open data as the fallback; both are free community
+// ADS-B/MLAT networks for non-commercial use, credited on the map card and in the panel. Two requests, each every 12 s while the layer is on
+// and the page is visible (six seconds apart, so the relay never asks a network twice in the same second):
+//   1. every aircraft within 60, 120 or 250 nm of the area point: the map's center when zoomed in (the 🌐 Globe's center on the Globe),
+//      the Route true view's center, else 📍 My location or Idaho Falls; or a spot picked on the map. Rounded to 0.5° so users share responses.
+//   2. the followed aircraft by its Mode S code wherever it is: N72288, a 1969 Cessna TU206D based in Idaho Falls, ICAO hex A9AE8B (FAA registry).
+// Drawing: a plane glyph at each position with proj(), so it is right on every view (and the 🌐 Globe texture); its nose points along the true
+// track, found by projecting a point 0.1° ahead along the great circle (so it is right where the map stretches or turns). Color = barometric
+// altitude. While the map shows real time, positions are carried forward by ground speed and track (dead reckoning, at most 60 s).
+// N72288: larger, outlined in gold, labeled, with a trail of the positions seen while the app is open (kept for this browser tab in sessionStorage).
+(function(){
+  const FOLLOW={hex:'a9ae8b',reg:'N72288',type:'Cessna TU206D (1969)',home:'Idaho Falls, ID'};
+  const HOME={lat:43.5146,lon:-112.0708,name:'Idaho Falls'}; // KIDA
+  const PERIOD=12e3,CAP=600,TRAIL_MAX=3000,NM_DEG=1/60;
+  const AC={on:false,area:'center',pick:null,picking:false,dist:250,list:[],fol:null,folLast:null,trail:[],src:'',now:0,got:0,err:'',
+    areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0};
+  const SS='smm-ac-trail-'+FOLLOW.hex,LS='smm-ac-last-'+FOLLOW.hex;
+  try{const t=JSON.parse(sessionStorage.getItem(SS)||'[]');if(Array.isArray(t))AC.trail=t.filter(q=>q&&isFinite(q.lat)&&isFinite(q.lon)&&isFinite(q.t)).slice(-TRAIL_MAX)}catch(e){}
+  try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&isFinite(l.lat)&&isFinite(l.t))AC.folLast=l}catch(e){}
+  const glMode=()=>{try{return GL.mode}catch(e){return ''}}; // GL (🌐 Globe) is defined after the plugins
+  const wrap=v=>((v%360)+540)%360-180;
+  function dest(lat,lon,brg,d){const la=lat*D2R,b=brg*D2R,dd=d*D2R; // d in degrees of arc
+    const la2=Math.asin(Math.sin(la)*Math.cos(dd)+Math.cos(la)*Math.sin(dd)*Math.cos(b));
+    const lo2=lon*D2R+Math.atan2(Math.sin(b)*Math.sin(dd)*Math.cos(la),Math.cos(dd)-Math.sin(la)*Math.sin(la2));
+    return [la2/D2R,wrap(lo2/D2R)]}
+  const gcDeg=(a,b)=>gcAngle(a,b)/D2R;
+  // --- altitude colors (feet, barometric): ground gray, then orange → yellow → green → blue → violet → magenta at 40,000 ft and up ---
+  const ALT=[[0,[232,89,12]],[4000,[245,159,0]],[8000,[116,184,22]],[20000,[28,126,214]],[30000,[112,72,232]],[40000,[194,37,92]]];
+  function altCol(a){if(a==='ground')return 'rgb(134,142,150)';if(typeof a!=='number')return 'rgb(173,181,189)';
+    if(a<=0)return `rgb(${ALT[0][1]})`;for(let i=1;i<ALT.length;i++)if(a<ALT[i][0]){const [a0,c0]=ALT[i-1],[a1,c1]=ALT[i],f=(a-a0)/(a1-a0);return `rgb(${c0.map((v,k)=>Math.round(v+(c1[k]-v)*f))})`}
+    return `rgb(${ALT[ALT.length-1][1]})`}
+  // --- the area point ---
+  function areaPoint(){
+    if(AC.area==='pick'&&AC.pick)return {lat:AC.pick.lat,lon:AC.pick.lon,name:'picked spot'};
+    if(glMode()==='globe'){const G=window.__globe&&window.__globe.G;if(G&&isFinite(G.lat0)&&isFinite(G.vlon))return {lat:G.lat0,lon:wrap(G.vlon),name:'Globe center'}}
+    if(VZ.z>1.01){const m=vzMid(),q=unproj(m.x,m.y);if(q&&!(isFit()&&q.lat<-60))return {lat:q.lat,lon:q.lon,name:'map center'}}
+    if(isRoute())return {lat:RC.lat,lon:RC.lon,name:'Route true center'};
+    if(me.pos)return {lat:me.pos.lat,lon:me.pos.lon,name:'My location'};
+    return {lat:HOME.lat,lon:HOME.lon,name:HOME.name+' (zoom in to use the map center)'};
+  }
+  const half=v=>Math.round(v*2)/2;
+  function areaKeyOf(p){let lo=half(p.lon);if(lo>=180)lo=-180;return `lat=${half(p.lat)}&lon=${lo}&dist=${AC.dist}`}
+  // --- fetching ---
+  async function getJSON(u){const r=await fetch(u,{cache:'no-store'});let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok)throw new Error((j&&j.error)||('HTTP '+r.status));if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
+  async function fetchArea(){
+    if(!AC.on||AC.busyA)return;const p=areaPoint(),k=areaKeyOf(p);AC.busyA=true;AC.reqArea=Date.now();AC.areaKey=k;AC.areaPt={lat:half(p.lat),lon:half(p.lon)};AC.areaName=p.name;
+    try{const j=await getJSON('/api/aircraft?'+k);AC.fetches++;if(!AC.on)return;
+      const tR=Date.now(),base=Math.min(tR,j.now||tR);AC.list=j.ac.map(a=>({...a,tR,tP:base-(a.seen_pos||0)*1000}));AC.src=j.source||'';AC.now=j.now||tR;AC.got=tR;AC.err='';
+      const f=AC.list.find(a=>a.hex===FOLLOW.hex);if(f)setFollow(f);
+      if(AC.sel){const s=AC.list.find(a=>a.hex===AC.sel.hex);if(s)AC.sel=s}}
+    catch(e){AC.err=e.message||String(e);console.warn('aircraft',AC.err)}
+    finally{AC.busyA=false;AC.lastUI=0}
+  }
+  async function fetchHex(){
+    if(!AC.on||AC.busyH)return;AC.busyH=true;AC.reqHex=Date.now();
+    try{const j=await getJSON('/api/aircraft?hex='+FOLLOW.hex);AC.fetches++;if(!AC.on)return;const tR=Date.now(),base=Math.min(tR,j.now||tR),f=j.ac.find(a=>a.hex===FOLLOW.hex);
+      if(f)setFollow({...f,tR,tP:base-(f.seen_pos||0)*1000,src:j.source});else if(AC.fol&&tR-AC.fol.tP>90e3)AC.fol=null;AC.folChk=tR;if(!AC.src)AC.src=j.source||''}
+    catch(e){AC.errH=e.message||String(e)}
+    finally{AC.busyH=false;AC.lastUI=0}
+  }
+  function setFollow(f){
+    if(AC.fol&&f.tP<AC.fol.tP)return;AC.fol=f;
+    const L=AC.trail[AC.trail.length-1];
+    if(!L||Math.abs(L.lat-f.lat)>1e-4||Math.abs(L.lon-f.lon)>1e-4){AC.trail.push({lat:f.lat,lon:f.lon,t:f.tP,alt:f.alt_baro});
+      if(AC.trail.length>TRAIL_MAX)AC.trail.splice(0,AC.trail.length-TRAIL_MAX);try{sessionStorage.setItem(SS,JSON.stringify(AC.trail))}catch(e){}}
+    AC.folLast={lat:f.lat,lon:f.lon,t:f.tP,alt:f.alt_baro};try{localStorage.setItem(LS,JSON.stringify(AC.folLast))}catch(e){}
+  }
+  function stop(){clearTimeout(AC.tA);clearTimeout(AC.tH);AC.tA=AC.tH=null}
+  function start(){stop();if(!AC.on||document.hidden)return;
+    const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)},loopH=()=>{fetchHex();AC.tH=setTimeout(loopH,PERIOD)};
+    loopA();AC.tH=setTimeout(loopH,PERIOD/2)} // six seconds apart
+  function refetchArea(){if(!AC.on||document.hidden)return;clearTimeout(AC.tA);const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
+  // --- positions now (dead reckoning while the map is live) ---
+  function posNow(a){
+    if(!st.live||!isFinite(a.gs)||!isFinite(a.track)||a.alt_baro==='ground'||a.gs<30)return [a.lat,a.lon];
+    const dt=Math.min(60,(Date.now()-a.tP)/1000);if(dt<=0)return [a.lat,a.lon];return dest(a.lat,a.lon,a.track,a.gs*dt/3600*NM_DEG)}
+  function heading(la,lo,x,y,trk){if(!isFinite(trk))return null;const [la2,lo2]=dest(la,lo,trk,0.1),[x2,y2]=proj(la2,lo2);
+    if(!isFinite(x2)||Math.hypot(x2-x,y2-y)>W/4)return null;return Math.atan2(x2-x,-(y2-y))}
+  const SHAPE=[[0,-1],[.12,-.62],[.12,-.16],[1,.16],[1,.32],[.12,.16],[.09,.62],[.4,.84],[.4,.98],[0,.9],[-.4,.98],[-.4,.84],[-.09,.62],[-.12,.16],[-1,.32],[-1,.16],[-.12,-.16],[-.12,-.62]];
+  function glyph(c,x,y,ang,s,kx=1){const ca=Math.cos(ang),sa=Math.sin(ang);c.beginPath(); // kx: east-west stretch (🌐 Globe texture: 1/cos(lat), undone by the sphere)
+    SHAPE.forEach(([u,v],i)=>{const px=x+(u*ca-v*sa)*s*kx,py=y+(u*sa+v*ca)*s;i?c.lineTo(px,py):c.moveTo(px,py)});c.closePath()}
+  // one plane at (la, lo): glyph turned to its track, or a dot when there is no track. On the Globe's equirectangular texture the sphere squeezes
+  // east-west by cos(lat), so the glyph is drawn pre-stretched and turned by the true track (local north is straight up there)
+  function plane(c,la,lo,x,y,trk,s,tex){
+    if(tex){const kx=1/Math.max(0.05,Math.cos(la*D2R));if(!isFinite(trk)){c.beginPath();c.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7);return}glyph(c,x,y,trk*D2R,s,kx);return}
+    const h=heading(la,lo,x,y,trk);if(h===null){c.beginPath();c.arc(x,y,s*0.45,0,7)}else glyph(c,x,y,h,s)}
+  const visible=la=>!(isFit()&&la<-60);
+  function ringPath(c,la0,lo0,radDeg){const jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;let px=null,py=null;c.beginPath();
+    for(let i=0;i<=360;i++){const [la,lo]=dest(la0,lo0,i,radDeg);if(!visible(la)){px=null;continue}const [x,y]=proj(la,lo);
+      if(!isFinite(x)||!isFinite(y)){px=null;continue}if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}}
+  // drawn set: nearest CAP aircraft to the area point (phone frame time), the followed one always
+  function drawnList(){const L=AC.list.filter(a=>a.hex!==FOLLOW.hex);if(L.length<=CAP||!AC.areaPt)return L;
+    const c=AC.areaPt;return L.map(a=>[gcDeg(c,a),a]).sort((p,q)=>p[0]-q[0]).slice(0,CAP).map(p=>p[1])}
+  function draw(c){
+    if(!AC.on)return;const t0=performance.now(),tex=c.canvas!==cv;c.save();AC.tex=tex; // tex: drawing the 🌐 Globe texture (globeEq), sizes from TXS (units per CSS px there)
+    if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+    // area circle
+    if(AC.areaPt&&AC.got){c.setLineDash([6,5]);c.lineWidth=1.4;c.strokeStyle='rgba(29,36,48,.45)';ringPath(c,AC.areaPt.lat,AC.areaPt.lon,AC.dist*NM_DEG);c.stroke();c.setLineDash([])}
+    const s=tex?6*TXS:mk(6.5),lw=tex?TXS*0.8:1;c.lineJoin='round';const hits=[];
+    const L=drawnList();AC.drawn=L.length;
+    for(const a of L){const [la,lo]=posNow(a);if(!visible(la))continue;const [x,y]=proj(la,lo);if(!isFinite(x)||!isFinite(y))continue;
+      plane(c,la,lo,x,y,a.track,s,tex);
+      c.fillStyle=altCol(a.alt_baro);c.fill();c.lineWidth=lw;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();hits.push([x,y,a,la,lo])}
+    // selected (tapped) aircraft: a ring
+    if(AC.sel){const a=AC.sel.hex===FOLLOW.hex&&AC.fol?AC.fol:AC.list.find(q=>q.hex===AC.sel.hex)||AC.sel,[la,lo]=posNow(a);
+      if(visible(la)){const [x,y]=proj(la,lo),r=tex?13*TXS:mk(13);c.beginPath();tex?c.ellipse(x,y,r/Math.max(0.05,Math.cos(la*D2R)),r,0,0,7):c.arc(x,y,r,0,7);c.lineWidth=tex?2.4*TXS:2.4;c.strokeStyle='#c2255c';c.stroke()}}
+    drawFollow(c,tex,hits);
+    c.restore();if(!tex)AC.hits=hits;else AC.texHits=hits.length;AC.ms=performance.now()-t0;AC.frames++;
+  }
+  function drawFollow(c,tex,hits){
+    const tr=AC.trail,jump=st.proj==='flat'?W/3:isRoute()?R/2:Math.max(W,H)/5;
+    if(tr.length>1){c.beginPath();let px=null,py=null;
+      for(const q of tr){if(!visible(q.lat)){px=null;continue}const [x,y]=proj(q.lat,q.lon);if(!isFinite(x)||!isFinite(y)){px=null;continue}if(px===null||Math.hypot(x-px,y-py)>jump)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+      if(AC.fol){const [la,lo]=posNow(AC.fol),[x,y]=proj(la,lo);if(px!==null&&Math.hypot(x-px,y-py)<=jump)c.lineTo(x,y)}
+      const k=tex?TXS:1;c.lineWidth=4.5*k;c.strokeStyle='rgba(255,255,255,.85)';c.stroke();c.lineWidth=2.4*k;c.strokeStyle='#e8a400';c.stroke()}
+    const f=AC.fol;if(!f)return;const [la,lo]=posNow(f);if(!visible(la))return;const [x,y]=proj(la,lo);if(!isFinite(x))return;
+    const s=tex?10*TXS:mk(11),kx=tex?1/Math.max(0.05,Math.cos(la*D2R)):1;
+    c.beginPath();c.ellipse(x,y,s*1.35*kx,s*1.35,0,0,7);c.fillStyle='rgba(255,212,59,.45)';c.fill();
+    plane(c,la,lo,x,y,f.track,s,tex);
+    c.fillStyle=altCol(f.alt_baro);c.fill();c.lineWidth=tex?2*TXS:2.2;c.strokeStyle='#1d2430';c.stroke();
+    const fs=tex?12*TXS:fpx(13,12);c.font=`700 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='top';
+    haloText(c,`${FOLLOW.reg} · ${altTxt(f.alt_baro)}`,x,y+s*1.4+fs*0.2,'#1d2430',fs*0.3,'rgba(255,255,255,.95)');
+    hits.push([x,y,f,la,lo,1]);
+  }
+  // --- text ---
+  const altTxt=a=>a==='ground'?'on ground':typeof a==='number'?`${Math.round(a).toLocaleString()} ft`:'alt —';
+  const ago=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<90?`${s} s ago`:s<5400?`${Math.round(s/60)} min ago`:s<172800?`${(s/3600).toFixed(s<36000?1:0)} h ago`:`${Math.round(s/86400)} days ago`};
+  const srcLink=s=>s==='adsb.fi'?'<a href="https://adsb.fi/" target="_blank" rel="noopener">adsb.fi</a>':s==='airplanes.live'?'<a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a>':(s||'—');
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  function card(){
+    const el=$('acCard');if(!el)return;const a0=AC.sel;if(!a0||!AC.on){el.hidden=true;return}
+    const a=a0.hex===FOLLOW.hex&&AC.fol?AC.fol:AC.list.find(q=>q.hex===a0.hex)||a0,[la,lo]=posNow(a);
+    const sp=isFinite(a.gs)?`${Math.round(a.gs)} kt (${Math.round(a.gs*1.15078)} mph)`:'speed —',tk=isFinite(a.track)?`track ${Math.round(a.track)}° true (${comp(a.track)})`:'track —';
+    const h=`<button type="button" class="acX" aria-label="Close">×</button><div class="acT">✈ ${esc(a.r||a.flight||a.hex.toUpperCase())}${a.hex===FOLLOW.hex?' <i>followed</i>':''}</div>`+
+      `<div><span>Tail</span> <b>${esc(a.r||'—')}</b> · <span>Callsign</span> <b>${esc(a.flight||'—')}</b> · <span>Type</span> <b>${esc(a.t||'—')}</b></div>`+
+      `<div><b>${altTxt(a.alt_baro)}</b>${typeof a.alt_baro==='number'?' <span>(barometric)</span>':''} · <b>${sp}</b> · <b>${tk}</b></div>`+
+      `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?' <span>(carried forward)</span>':''} · <span>position</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${esc(a.hex.toUpperCase())}</div>`+
+      `<div class="acS">Data: ${srcLink(a.src||AC.src)} · free community ADS-B network, non-commercial use</div>`;
+    if(el._h!==h){el._h=h;el.innerHTML=h;el.querySelector('.acX').onclick=()=>{AC.sel=null;card()}}el.hidden=false;
+  }
+  function info(){
+    if(!AC.on)return;const now=performance.now();if(now-AC.lastUI<250)return;AC.lastUI=now;
+    // the area point moved (pan, zoom, view switch): fetch the new area soon
+    if(AC.got||AC.err){const k=areaKeyOf(areaPoint());if(k!==AC.areaKey&&!AC.busyA&&Date.now()-AC.reqArea>6000)refetchArea()}
+    const s=$('acStat');if(s){const p=AC.areaPt;let h='';
+      if(!AC.got&&!AC.err)h='Loading live aircraft…';
+      else{h=`<div><span>Area</span> ${AC.dist} nm around ${esc(AC.areaName)}${p?` · ${fmtPt(p.lat,p.lon)}`:''}</div>`;
+        h+=AC.got?`<div><span>Aircraft</span> <b>${AC.list.length}</b>${AC.list.length>AC.drawn+1?` (nearest ${AC.drawn} drawn)`:''} · updated ${ago(Date.now()-AC.got)} · Data: ${srcLink(AC.src)} (non-commercial)</div>`:'';
+        if(AC.err)h+=`<div class="acErr">Live data unavailable right now (${esc(AC.err)}). Trying again every 12 s.</div>`}
+      if(!st.live)h+=`<div class="acErr">Aircraft are shown where they are now, not at the map's time. Tap Live to line them up.</div>`;
+      if(s._h!==h){s._h=h;s.innerHTML=h}}
+    const f=$('acFol');if(f){const F=AC.fol;let h;
+      if(F){const [la,lo]=posNow(F);h=`<b>${FOLLOW.reg}</b> — ${altTxt(F.alt_baro)}${isFinite(F.gs)?` · ${Math.round(F.gs)} kt`:''}${isFinite(F.track)?` · ${Math.round(F.track)}°`:''} · ${fmtPt(la,lo)} · position ${ago(Date.now()-F.tP)}`}
+      else{const L=AC.folLast;h=`<b>${FOLLOW.reg}</b> — ${AC.folChk||AC.got?'not currently broadcasting':'checking…'}${L?` · last seen ${new Date(L.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} (${ago(Date.now()-L.t)}) at ${fmtPt(L.lat,L.lon)}`:''}`}
+      h+=` <span class="acSub">(${FOLLOW.type}, ${FOLLOW.home} · Mode S ${FOLLOW.hex.toUpperCase()}${AC.trail.length>1?` · trail ${AC.trail.length} points`:''})</span>`;
+      if(f._h!==h){f._h=h;f.innerHTML=h}
+      const b=$('acCtr');if(b)b.disabled=!(AC.fol||AC.folLast)}
+    card();
+  }
+  function centerOn(){
+    const q=AC.fol?(()=>{const [la,lo]=posNow(AC.fol);return {lat:la,lon:lo}})():AC.folLast;if(!q)return;
+    if(glMode()==='globe'){const G=window.__globe&&window.__globe.G;if(G){G.lat0=Math.max(-85,Math.min(85,q.lat));
+      if(st.frame==='sun')G.dlon=wrap(q.lon-positions(st.t).sun.lon);else G.lon0=q.lon}}
+    else{const [x,y]=proj(q.lat,q.lon);if(!isFinite(x))return;const z=Math.max(VZ.z,10);VZ.z=z;VZ.x=x-W/z/2;VZ.y=y-H/z/2;vzClamp();vzUI()}
+    if(AC.area==='pick'){AC.area='center';AC.pick=null;ui()}
+    AC.sel=AC.fol||null;AC.lastUI=0;setTimeout(()=>{AC.lastUI=0;info()},50);
+  }
+  // --- tap tools ---
+  const OTHER=['wpPtBtn','ofPtBtn','gvPick'];
+  function otherToolOn(){if(meas.on)return true;for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))return true}
+    return !!(window.__schumann&&window.__schumann.SR.picking)}
+  function setPicking(v){
+    if(v){if(meas.on)$('meas').click();for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
+      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false)} // one tap tool at a time
+    AC.picking=v;const b=$('acPick');if(b){b.classList.toggle('on',v||AC.area==='pick');b.textContent=v?'Tap the map…':'📌 Pick a spot'}
+  }
+  function hit(e){ // nearest drawn aircraft to the tap: within 16 CSS px on the map, or 16 px of the Globe's radius on the Globe
+    if(GTAP){const G=window.__globe&&window.__globe.G,thr=16/Math.max(60,(G&&G.rpx)||200)/D2R;let best=null,bd=thr;
+      const L=[...AC.list.filter(a=>a.hex!==FOLLOW.hex),...(AC.fol?[AC.fol]:[])];
+      for(const a of L){const [la,lo]=posNow(a),d=gcDeg(GTAP,{lat:la,lon:lo});if(d<bd||(d<bd*1.6&&a.hex===FOLLOW.hex)){bd=d;best=a}}return best}
+    if(!AC.hits||!AC.hits.length)return null;const m=mapPt(e),thr=16*TXS/VZ.z;let best=null,bd=thr;
+    for(const h of AC.hits){const d=Math.hypot(h[0]-m.x,h[1]-m.y)-(h[5]?thr*0.4:0);if(d<bd){bd=d;best=h[2]}}return best;
+  }
+  function ui(){
+    const m=$('acMore');if(!m)return;m.hidden=!AC.on;
+    $('acCtrMode').classList.toggle('on',AC.area==='center');$('acPick').classList.toggle('on',AC.picking||AC.area==='pick');
+    for(const d of [60,120,250]){const b=$('acD'+d);if(b)b.classList.toggle('on',AC.dist===d)}
+    AC.lastUI=0;info();
+  }
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#acBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#acBox .act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#acBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#acBox input{width:18px;height:18px}
+#acBox .act>label:first-child{font-weight:600}
+#acMore .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0}
+#acLeg{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;color:var(--mute);margin:4px 0}#acLeg .bar{display:inline-block;width:150px;max-width:40vw;height:10px;border-radius:2px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.2)}
+#acLeg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+#acStat div,#acFol{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#acStat span{color:var(--mute)}
+#acFol .acSub{color:var(--mute);font-size:12px}.acErr{color:#a61e4d}
+#acNote{color:var(--mute);font-size:12px;margin:4px 0}
+#acCard{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(360px,calc(100% - 24px));line-height:1.35;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 3px 14px rgba(0,0,0,.18);padding:8px 10px 6px;font-size:13px;font-variant-numeric:tabular-nums}
+#acCard .acT{font-weight:700;font-size:15px;margin:0 26px 4px 0}#acCard .acT i{font-style:normal;font-weight:600;font-size:12px;color:#8a6200;background:#fff3bf;border-radius:6px;padding:1px 6px}
+#acCard div{padding:1px 0;overflow-wrap:anywhere}@media (max-width:600px){#acCard{left:8px;bottom:8px;font-size:12.5px;padding:6px 8px 4px}#acCard .acT{font-size:14px}}#acCard span{color:var(--mute)}#acCard .acS{color:var(--mute);font-size:12px;margin-top:4px;border-top:1px solid var(--line);padding-top:4px}
+#acCard .acX{position:absolute;right:4px;top:2px;border:0;background:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;color:var(--ink)}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#acBox{margin:4px 0;padding:2px 10px}}`;
+    document.head.appendChild(css);
+    const grad=`linear-gradient(90deg,${ALT.map(([a,c])=>`rgb(${c}) ${a/40000*100}%`).join(',')})`;
+    const b=document.createElement('div');b.id='acBox';
+    b.innerHTML=`<div class="act"><label><input type="checkbox" id="acOn"> ✈ Live aircraft</label></div>
+<div id="acMore" hidden>
+<div class="row"><div class="seg"><button id="acCtrMode">Map center</button><button id="acPick">📌 Pick a spot</button></div>
+<div class="seg"><button id="acD60">60 nm</button><button id="acD120">120 nm</button><button id="acD250">250 nm</button></div></div>
+<div id="acLeg"><span><i style="background:rgb(134,142,150)"></i>ground</span><span>0 <span class="bar" style="background:${grad}"></span> 40,000+ ft</span></div>
+<div id="acStat"></div>
+<div id="acFol"></div>
+<div class="row"><button class="solo" id="acCtr">⌖ Center on ${FOLLOW.reg}</button></div>
+<div id="acNote">Tap a plane for its details. Positions update every 12 s from free community ADS-B receivers (airplanes.live, with adsb.fi as the backup; both for non-commercial use). Planes out of receiver range, or not broadcasting, don't show.</div>
+</div>`;
+    host.appendChild(b);
+    const cd=document.createElement('div');cd.id='acCard';cd.hidden=true;cd.setAttribute('role','dialog');cd.setAttribute('aria-label','Aircraft details');
+    const stage=cv.parentNode;stage.appendChild(cd);
+    $('acOn').onchange=e=>{AC.on=e.target.checked;if(AC.on)start();else{stop();setPicking(false);AC.sel=null;card()}ui()};
+    $('acCtrMode').onclick=()=>{AC.area='center';AC.pick=null;setPicking(false);ui();refetchArea()};
+    $('acPick').onclick=()=>setPicking(!AC.picking);
+    for(const d of [60,120,250])$('acD'+d).onclick=()=>{AC.dist=d;ui();refetchArea()};
+    $('acCtr').onclick=centerOn;
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(AC.on)start()});
+    // any other tap tool or a route pick cancels a pending pick
+    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    $('route').addEventListener('change',()=>{if(AC.picking)setPicking(false)});
+    // map taps (and 🌐 Globe taps, which run cv.onclick with GTAP set): a pick, or a tap on a plane opens its card; anything else goes on as before
+    const prevClick=cv.onclick;
+    cv.onclick=e=>{
+      if(AC.on&&AC.picking){const m=GTAP?null:mapPt(e),q=GTAP?{lat:GTAP.lat,lon:GTAP.lon}:unproj(m.x,m.y);setPicking(false);
+        if(q&&!(isFit()&&q.lat<-60)){AC.pick={lat:q.lat,lon:q.lon};AC.area='pick';ui();refetchArea()}return}
+      if(AC.on&&!otherToolOn()){const a=hit(e);if(a){AC.sel=a;card();return}}
+      return prevClick&&prevClick(e);
+    };
+    ui();
+  }
+  registerPlugin({name:'aircraft',init,draw,info});
+  // test hook
+  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList};
 })();
 
 }
