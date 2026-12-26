@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Dome Light: a Local Sun Under a Dome, Traced and Scored</title>
+<style>
+/* Dome light: a local Sun under a mirror, snow-globe or refracting sky, ray traced in 3D and scored against measurements */
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 4px 8px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--ink)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0}
+h3{font-size:15px;margin:10px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.read{border-left:4px solid #d99a1a;background:#fff8e8}
+details.card{padding:0}
+details.card>summary{list-style:none;cursor:pointer;padding:12px;display:flex;gap:8px;align-items:flex-start}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary .n{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+details.card>summary h2{flex:1 1 auto;line-height:1.3;padding-top:2px}
+details.card>summary .arr{flex:0 0 auto;color:var(--mute);transition:transform .15s;padding-top:2px}
+details[open]>summary .arr{transform:rotate(90deg)}
+details.card>.b{padding:0 12px 12px}
+.fld{margin:8px 0}
+.fld>label,.lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:3px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+input[type=number],input[type=date],select{font:16px system-ui,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+input[type=number]{width:130px}
+input[type=range]{flex:1 1 160px;min-width:120px;height:30px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.seg button,.btn{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 11px;border-radius:999px;cursor:pointer;touch-action:manipulation}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.met{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute)}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--card2)}
+.fig{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;margin:6px 0}
+#side{display:block;width:100%;height:auto;background:#0b1220;border-radius:8px}
+#topw{position:relative;width:100%;max-width:640px;margin:0 auto;aspect-ratio:1}
+#top{display:block;width:100%;height:100%;border-radius:8px;background:#0b1220;touch-action:manipulation;cursor:crosshair}
+#day{display:block;width:100%;height:360px}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+.key i.sw{height:10px;border:0;width:12px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;font-family:inherit;text-align:left;line-height:1.3}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-ns{background:rgba(163,175,192,.12);color:var(--np);border-color:rgba(163,175,192,.35)}
+.test{border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+.test>.h{background:var(--card2);padding:8px 10px;font-weight:600;font-size:14px}
+.test>.m{padding:6px 10px;font-size:13px}
+.grid6{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px 8px}
+.grid6 .cell{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tot div{background:var(--card2);border-radius:8px;padding:6px 8px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.srcs{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
+.srcs li{margin:4px 0;word-break:break-word}
+.warn{color:var(--bad);font-size:13px;font-weight:600}
+@media(min-width:700px){.grid6{grid-template-columns:repeat(3,1fr)}.tot{grid-template-columns:repeat(3,1fr)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="alt-maps.html">Non-globe maps</a><a class="back" href="line-of-sight.html">Line of sight</a>
+<h1>Dome light: a local Sun under a dome, traced and scored</h1>
+<p class="sub">Built 12/26/2026 on request: "Is it possible that an atmospheric reflection and/or local sun cause a distorted light array around the world due to the dome or firmament? Can that be mapped?" and "Like a snow globe maybe?" This page builds each version the way its proponents describe it, traces the light in 3D, maps where it lands, and scores every model against the same measurements with the same rule.</p>
+
+<div class="card read"><b>Read first.</b> The flat disk is the app's own: the North Pole at the center, each place (90 − latitude) × 69.09 mi out, the rim (South Pole) at 180 × 69.09 = 12,436 mi. A Sun of the chosen height sits over the point where the real Sun is overhead (astronomy-engine). The dome is a shell meeting the rim. Three optics are offered: a <b>mirror</b> dome, a <b>snow-globe</b> shell (glass with air or water inside, real refraction, Fresnel reflection and total internal reflection), and <b>air refraction only</b>. Everything below updates as you change the controls. The scorecard (card 5) runs every model through the same seven tests and the same tolerances, written down before the flat columns were computed.</div>
+
+<details class="card" id="c1" open><summary><span class="n">1</span><h2>Model controls</h2><span class="arr">▸</span></summary><div class="b">
+  <div class="fld"><span class="lbl">Date and time (UTC)</span>
+    <div class="row"><input type="date" id="dt" aria-label="Date (UTC)"><button class="btn" id="now" type="button">Now</button></div>
+    <div class="row" style="margin-top:4px"><input type="range" id="tm" min="0" max="1439" value="720" aria-label="Time of day, UTC"><span class="met" id="tmL" style="min-width:80px">12:00 UTC</span></div>
+    <div class="seg" id="dseg"><button type="button" data-d="dec">Dec solstice 2026</button><button type="button" data-d="mar">Mar equinox 2027</button><button type="button" data-d="jun">Jun solstice 2027</button></div>
+    <div class="met" id="subL"></div></div>
+  <div class="fld"><span class="lbl">Sun height above the disk</span>
+    <div class="seg" id="hseg"><button type="button" data-h="3000">3,000 mi (Rowbotham; Voliva)</button><button type="button" data-h="3295">3,295 mi (this app's Evidence fit)</button><button type="button" data-h="custom">Custom</button></div>
+    <div class="row" style="margin-top:6px"><input id="H" type="number" inputmode="decimal" min="50" max="20000" step="any" value="3000" aria-label="Sun height in miles"><span>mi</span></div></div>
+  <div class="fld"><span class="lbl">Sun diameter</span>
+    <div class="row"><input id="dS" type="number" inputmode="decimal" min="0.1" max="2000" step="any" value="32" aria-label="Sun diameter in miles"><span>mi</span><span class="met">32 mi: Voliva; the Flat Earth Society model</span></div></div>
+  <div class="fld"><span class="lbl">How the Sun sends out light</span>
+    <div class="seg" id="eseg"><button type="button" data-e="cone">Spotlight cone (downward)</button><button type="button" data-e="iso">All directions (a lamp)</button></div>
+    <div class="row" style="margin-top:6px" id="coneRow"><input type="range" id="al" min="5" max="89.9" step="0.1" value="71.2" aria-label="Spotlight half-angle"><span class="met" id="alL"></span><button class="btn" type="button" id="alApp">App spotlight (8,794 mi)</button></div>
+    <p class="note" id="alN"></p></div>
+  <div class="fld"><span class="lbl">Dome height at the center (it meets the ground at the rim)</span>
+    <div class="row"><input type="range" id="dc" min="3100" max="30000" step="10" value="12436" aria-label="Dome height"><input id="dcN" type="number" inputmode="decimal" min="100" max="30000" step="any" value="12436" aria-label="Dome height in miles"><span>mi</span><button class="btn" type="button" id="dcHemi">Hemisphere (12,436 mi)</button></div>
+    <p class="note">No agreed dome height has been published; this is a free setting. Equal to the rim radius gives a hemisphere; other values give a squashed or tall dome (an ellipsoid).</p></div>
+  <div class="fld"><span class="lbl">Dome optics (used by the map, side view and town card)</span>
+    <div class="seg" id="mseg"><button type="button" data-m="none">No dome effect</button><button type="button" data-m="mirror">(a) Mirror dome</button><button type="button" data-m="snow">(b) Snow-globe shell</button><button type="button" data-m="refr">(c) Air refraction only</button></div>
+    <div class="opt" id="pMirror" hidden><span class="lbl">Mirror reflectivity</span><div class="row"><input type="range" id="R" min="0" max="1" step="0.01" value="0.9" aria-label="Mirror reflectivity"><span class="met" id="RL"></span></div><p class="note">Specular (mirror-like) reflection: angle in = angle out about the dome's surface normal. Reflectivity is the fraction of light returned.</p></div>
+    <div class="opt" id="pSnow" hidden>
+      <div class="row"><label class="lbl" for="shell" style="margin:0">Shell</label><select id="shell"><option value="glass">Crown glass, n = 1.50</option><option value="silica">Fused silica, n = 1.458</option><option value="ice">Ice, n = 1.31</option></select></div>
+      <div class="row" style="margin-top:6px"><label class="lbl" for="inside" style="margin:0">Inside (our air)</label><select id="inside"><option value="air">Air, n = 1.000273</option><option value="water">Water, n = 1.333 (a true snow globe)</option></select></div>
+      <div class="row" style="margin-top:6px"><label class="lbl" for="outside" style="margin:0">Beyond the shell</label><select id="outside"><option value="vac">Vacuum, n = 1.000</option><option value="water">Water, n = 1.333 ("waters above the firmament")</option></select></div>
+      <div class="row" style="margin-top:6px"><label class="lbl" for="tS" style="margin:0">Shell thickness</label><input id="tS" type="number" inputmode="decimal" min="0.1" max="500" step="any" value="1"><span>mi</span></div>
+      <div class="math" id="snowM"></div></div>
+    <div class="opt" id="pRefr" hidden><span class="lbl">Refraction coefficient k (light bends down by k ÷ 3,959 mi per mile, the surveyors' convention)</span>
+      <div class="seg" id="kseg"><button type="button" data-k="0">None (0)</button><button type="button" data-k="0.13">Standard (0.13)</button><button type="button" data-k="0.5">Strong inversion (0.5)</button><button type="button" data-k="custom">Custom</button></div>
+      <div class="row" style="margin-top:6px"><input id="k" type="number" inputmode="decimal" step="any" value="0.13" aria-label="k"><span class="met">negative k: light bends up, as over hot ground</span></div>
+      <div class="row" style="margin-top:6px"><label class="lbl" for="hL" style="margin:0">Layer thickness</label><input id="hL" type="number" inputmode="decimal" min="0.1" max="2000" step="any" placeholder="auto" aria-label="Layer thickness in miles"><span>mi</span><button class="btn" type="button" id="hLauto">Auto</button></div>
+      <div class="math" id="refrM"></div></div></div>
+  <div class="fld"><span class="lbl">Ground reflects light back up</span>
+    <div class="seg" id="gseg"><button type="button" data-g="0">No</button><button type="button" data-g="0.294">Yes: Earth's measured albedo, 0.294</button></div>
+    <p class="note">Real ground, sea and cloud send back 29.4% of sunlight (NASA). With a dome, that light can come back down on the night side.</p></div>
+  <p class="warn" id="warn" hidden></p>
+</div></details>
+
+<details class="card" id="c2" open><summary><span class="n">2</span><h2>Side view: dome, Sun and ray paths</h2><span class="arr">▸</span></summary><div class="b">
+  <p class="note">A slice through the center of the disk and the Sun. Rays in this slice stay in it (the dome is round), so these paths are exact. Drawn to scale.</p>
+  <div class="fig"><svg id="side" viewBox="0 0 1000 560" role="img" aria-label="Side view of the dome, Sun and rays"></svg></div>
+  <div class="key"><span><i style="border-color:#f2c14e"></i>Sunlight to the ground</span><span><i style="border-color:#ff5fa2"></i>After a dome reflection</span><span><i style="border-color:#8a94a6"></i>Leaves through the shell</span><span><i style="border-color:#7fd1ff;border-top-style:dashed"></i>Town's line of sight</span></div>
+</div></details>
+
+<details class="card" id="c3" open><summary><span class="n">3</span><h2>Top view: where the light lands</h2><span class="arr">▸</span></summary><div class="b">
+  <div class="seg" id="vseg"><button type="button" data-v="all">All light</button><button type="button" data-v="dir">Straight from the Sun</button><button type="button" data-v="ind">Returned by the dome or ground</button></div>
+  <div id="topw" style="margin-top:8px"><canvas id="top" width="900" height="900" aria-label="Top view of the disk with traced brightness; tap a place to pick a town"></canvas></div>
+  <div class="key"><span><i class="sw" style="background:linear-gradient(90deg,#000,#123a8a,#c04a8a,#f29d38,#fff)"></i>Brightness, 1 millionth → 1 × the Sun overhead (log scale)</span><span><i style="border-color:#fff;border-top-style:dotted"></i>Globe's real day/night line now</span><span><i style="border-color:#7fd1ff"></i>Picked town</span></div>
+  <p class="met" id="trS"></p>
+  <p class="note">Tap the map to pick any place for card 4.</p>
+</div></details>
+
+<details class="card" id="c4" open><summary><span class="n">4</span><h2>A town over the day</h2><span class="arr">▸</span></summary><div class="b">
+  <div class="row"><select id="town" aria-label="Town"></select></div>
+  <p class="met" id="townL"></p>
+  <div class="fig"><canvas id="day" width="900" height="420" aria-label="Sun elevation, size and brightness over the day"></canvas></div>
+  <div class="key"><span><i style="border-color:#2f6fd6"></i>Globe (astronomy-engine)</span><span><i style="border-color:#e0892a"></i>Flat model (Sun visible)</span><span><i style="border-color:#e0892a;border-top-style:dotted"></i>Flat model (light not reaching the town)</span><span><i style="border-color:#c23b33"></i>Time set above</span></div>
+  <div class="tw"><table id="evT"></table></div>
+  <h3>At the time set above</h3>
+  <div class="tw"><table id="nowT"></table></div>
+  <div id="ghT"></div>
+</div></details>
+
+<details class="card" id="c5" open><summary><span class="n">5</span><h2>Scorecard: every model, the same tests, the same tolerances</h2><span class="arr">▸</span></summary><div class="b">
+  <p class="note">The flat columns share your Sun height, Sun size, light pattern, dome height and ground reflection; each uses its own optics settings from card 1. Tap any result to see its arithmetic. Not scorable means the model gives no answer to that question.</p>
+  <p class="met" id="scS"></p>
+  <div class="tot" id="tot"></div>
+  <div id="tests"></div>
+</div></details>
+
+<details class="card" id="c6"><summary><span class="n">6</span><h2>Why the light rule matches everything</h2><span class="arr">▸</span></summary><div class="b">
+  <p>The <a href="alt-maps.html">Non-globe maps</a> page keeps a flat sheet and adds rules: rulers stretch toward the edge, and <b>light travels on circles</b>. With those rules every angle, time and size in the sky comes out exactly as on the globe. So it scores a Match on every test here, by construction.</p>
+  <p>That is also why it can't be told apart from the globe: the rules are the globe's geometry written onto a flat drawing. Take any globe measurement, apply the rules, and you get it back. A model that bends light by exactly as much as needed to copy the globe is the globe redrawn, with extra rules added. No dome, mirror or glass is needed in it.</p>
+  <p>The dome models on this page are different: they keep straight light inside the dome (or bend it by a measured amount of air) and only add what a real mirror, glass or water would add. That gives them predictions of their own, which the scorecard checks.</p>
+</div></details>
+
+<details class="card" id="c7"><summary><span class="n">7</span><h2>What a dome can and can't do to the light</h2><span class="arr">▸</span></summary><div class="b">
+  <p><b>The Sun itself.</b> If the Sun and the town are both inside the dome, the straight line between them runs through the same air (or water). A shell above them doesn't touch that line, so a mirror or glass dome can't move the Sun's direction, its rise and set times, or its size. It can only <b>add</b> light: reflected images ("ghost suns") and light sent back onto the night side.</p>
+  <p><b>Like a snow globe?</b> A snow globe bends your view of things <b>outside</b> the glass, seen from inside, or of things inside, seen from outside. Inside the water, a figure and a light bulb next to it see each other straight. The glass also reflects: about 4% at each glass face facing air or vacuum, and 100% (total internal reflection) for light hitting the outer face at a slant past the critical angle. Card 1 shows those angles for the materials you choose.</p>
+  <p><b>Air.</b> Real air bends light down a little (k ≈ 0.13). On a flat disk that lifts the Sun slightly; it can't bring a 3,000 mi high Sun down to the horizon. The air's whole refractivity, n − 1 = 0.000273, caps the lift at about 1.3° even for a grazing ray. A reversed, much stronger gradient (negative k, as over hot ground) can make a Sun drop to the horizon in the model; you can try it, and the scorecard shows what else changes.</p>
+  <p class="note">Simplifications, stated: the Sun is a sphere of uniform brightness with a hard-edged cone; the shell has no absorption; at each glass face the ray is reflected or passed at random in proportion to the Fresnel reflectance for unpolarized light; ground-reflected light leaves in all directions (Lambert) and is traced straight; the glass shell's outer face is an ellipsoid with semi-axes larger by the thickness. Ghost images are found by searching the dome for points where angle in = angle out, with a thin-shell reflectance for the snow globe.</p>
+</div></details>
+
+<details class="card" id="c8"><summary><span class="n">8</span><h2>Sources</h2><span class="arr">▸</span></summary><div class="b">
+<ul class="srcs">
+<li>Sun height 3,000 mi (Rowbotham) and Sun diameter 32 mi (Flat Earth Society model), and a dome over the plane (Davidson): <a href="https://en.wikipedia.org/wiki/Modern_flat_Earth_beliefs" target="_blank" rel="noopener">Wikipedia, "Modern flat Earth beliefs"</a></li>
+<li>Voliva: "The sun is only 32 miles across and not more than 3,000 miles from the earth": <a href="https://en.wikipedia.org/wiki/Wilbur_Glenn_Voliva" target="_blank" rel="noopener">Wikipedia, "Wilbur Glenn Voliva"</a>; the heights implied by Rowbotham's and Voliva's own examples (2,606 to 3,820 mi): <a href="https://www.nmsr.org/wp-content/uploads/2026/07/Height-of-Sun-FE.pdf" target="_blank" rel="noopener">NMSR, "Height of Sun FE" (PDF)</a></li>
+<li>3,295 mi: this app's least-squares fit to measured noon Sun angles (Evidence page, Test 8); spotlight radius 8,794 mi: the app's Flat-Earth view</li>
+<li>Firmament as "the vast solid dome" of the Genesis narrative: <a href="https://en.wikipedia.org/wiki/Firmament" target="_blank" rel="noopener">Wikipedia, "Firmament"</a>; "the waters which were above the firmament": Genesis 1:7 (KJV)</li>
+<li>Refractive indices (sodium D line, 589 nm): air 1.000273, water 1.333, crown glass 1.50–1.54, fused silica 1.458, ice 1.31: <a href="https://en.wikipedia.org/wiki/List_of_refractive_indices" target="_blank" rel="noopener">Wikipedia, "List of refractive indices"</a></li>
+<li>Refraction coefficient k = 0.13 (Gauss value): <a href="https://ddfe.curtin.edu.au/models/ERTM2160/pdf/Hirt2010_JGR_D21102_refraction_av.pdf" target="_blank" rel="noopener">Hirt et al. 2010, J. Geophys. Res. 115, D21102</a></li>
+<li>Earth's Bond albedo 0.294; Sun radius 695,700 km; apparent diameter 1,887″ to 1,952″ over the year (1,919″ at 1 AU): <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html" target="_blank" rel="noopener">NASA Earth fact sheet</a>, <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noopener">NASA Sun fact sheet</a></li>
+<li>Sun size at sunset, Ostia, Feb 2, 2011: sunset took 190 ± 1 s, vertical diameter 1,970 ± 10″ (ephemeris 1,947.6″): <a href="https://arxiv.org/pdf/1106.2201" target="_blank" rel="noopener">Sigismondi, arXiv:1106.2201</a></li>
+<li>Sun filmed at 11°, 47° and 66° altitude on one day with no change in size (Dave Greg, New Zealand, Feb 12, 2016; no numbers given): <a href="https://www.metabunk.org/goto/post?id=188043" target="_blank" rel="noopener">Metabunk</a></li>
+<li>Setting Sun: horizontal width stays 32′ while refraction squashes the vertical: <a href="https://arxiv.org/pdf/physics/0204060" target="_blank" rel="noopener">Néda &amp; Volkán, "Flatness of the setting Sun"</a>; sunset is the moment the upper limb disappears below the horizon: <a href="https://en.wikipedia.org/wiki/Sunset" target="_blank" rel="noopener">Wikipedia, "Sunset"</a></li>
+<li>Equinox: "The sun rises due east and sets due west … no matter where you live on Earth (except at the North and South Poles)": <a href="https://earthsky.org/tonight/equinox-sun-rises-due-east-and-sets-due-west" target="_blank" rel="noopener">EarthSky, Sep 20, 2026</a></li>
+<li>South Pole: "just one sunrise and one sunset per year", "the sun circling overhead the entire summer": <a href="https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness" target="_blank" rel="noopener">NOAA (Apr 4, 2024)</a>; December "Up all day", 23.5° at solar noon Dec 21: <a href="https://www.timeanddate.com/sun/antarctica/south-pole?month=12" target="_blank" rel="noopener">timeanddate (computed table)</a>; 24-hour Sun time-lapse, Dec 20, 2018: <a href="https://usap.gov/news/4603" target="_blank" rel="noopener">USAP</a></li>
+<li>Sunrise/sunset Dec 21, 2025 (computed tables): timeanddate for Sydney, Buenos Aires, Cape Town, New York; NAOJ for Tokyo; listed with links in EVIDENCE-SOURCES.md (Test 2)</li>
+<li>Sun magnitude −26.832, full Moon −12.74, 5 magnitudes = 100×: <a href="https://en.wikipedia.org/wiki/Apparent_magnitude" target="_blank" rel="noopener">Wikipedia, "Apparent magnitude"</a> → Sun ÷ full Moon = 10^((26.832 − 12.74) ÷ 2.5) ≈ 433,500</li>
+<li>Moonless clear night with airglow 0.002 lux; direct sunlight 32,000–100,000 lux: <a href="https://en.wikipedia.org/wiki/Lux" target="_blank" rel="noopener">Wikipedia, "Lux"</a></li>
+<li>The only reported "mock suns" are sun dogs: sunlight through hexagonal ice crystals in cirrus, at 22°: <a href="https://www.metoffice.gov.uk/learning/optics/parhelion" target="_blank" rel="noopener">Met Office, "Parhelion"</a>. No report of a steady second Sun or bright ring from a sky dome was found; that test rests on an absence of reports.</li>
+<li>Ephemeris: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">astronomy-engine</a> (Don Cross, MIT), the app's vendored copy. Checks: tools/dome-light/check.py.</li>
+</ul></div></details>
+</main>
+<script src="lib/astronomy.browser.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="dome-light-core.js"></script>
+<script>
+(()=>{
+'use strict';
+const A=Astronomy,L=DomeLight,D=Math.PI/180,RIM=L.RIM,$=id=>document.getElementById(id);
+const fmt=(x,d=0)=>x==null||!isFinite(x)?'—':x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const M=L.defaults();M.albedo=0;
+const st={day:Date.UTC(2026,11,21),min:720,view:'all',town:'New York',tap:null};
+const TOWNS={...L.CITIES,'Ostia (Rome)':{...L.OSTIA},'South Pole (rim)':{lat:-89.9,lon:0,tz:12},McMurdo:{lat:-77.846,lon:166.676,tz:13},Reykjavik:{lat:64.1466,lon:-21.9426,tz:0},Quito:{lat:-0.1807,lon:-78.4678,tz:-5},Denver:{lat:39.7392,lon:-104.9903,tz:-7},Ushuaia:{lat:-54.8019,lon:-68.303,tz:-3}};
+const tNow=()=>st.day+st.min*6e4;
+// ---------- controls
+function press(seg,attr,val){document.querySelectorAll('#'+seg+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===String(val))))}
+function syncUI(){
+  press('hseg','h',[3000,3295].includes(M.H)?M.H:'custom');$('H').value=M.H;$('dS').value=M.rSun*2;press('eseg','e',M.emit);$('coneRow').style.display=M.emit==='cone'?'':'none';
+  $('al').value=M.alpha;$('alL').textContent=`half-angle ${fmt(M.alpha,1)}°`;
+  $('alN').textContent=M.emit==='cone'?`Lights a circle of radius ${fmt(M.H*Math.tan(M.alpha*D))} mi on the ground: ${fmt(M.H)} × tan ${fmt(M.alpha,1)}°. The app's spotlight is 8,794 mi (12 h of light at the equator on the equinox).`:'Light goes out evenly in every direction, so every place with a straight line to the Sun is lit.';
+  $('dc').value=Math.min(30000,Math.max(3100,M.domeC));$('dcN').value=Math.round(M.domeC);press('mseg','m',M.mode);
+  $('pMirror').hidden=M.mode!=='mirror';$('pSnow').hidden=M.mode!=='snow';$('pRefr').hidden=M.mode!=='refr';$('R').value=M.R;$('RL').textContent=`${fmt(M.R*100)}%`;
+  $('shell').value=M.shell;$('inside').value=M.inside;$('outside').value=M.outside;$('tS').value=M.tShell;
+  press('kseg','k',[0,0.13,0.5].includes(M.k)?M.k:'custom');$('k').value=M.k;$('hL').value=M.hL==null?'':M.hL;press('gseg','g',M.albedo);
+  const nI=L.N[M.inside],nS=L.N[M.shell],nO=L.N[M.outside],r0=((nS-nI)/(nS+nI))**2,r1=((nS-nO)/(nS+nO))**2,tot=L.shellR(M,1).R;
+  const crit=nI>nO?Math.asin(nO/nI)/D:null,critIn=nI>nS?Math.asin(nS/nI)/D:null;
+  $('snowM').textContent=`Straight-on reflection, inner face: ((${nS} − ${nI}) ÷ (${nS} + ${nI}))² = ${(r0*100).toFixed(2)}%\nOuter face: ((${nS} − ${nO}) ÷ (${nS} + ${nO}))² = ${(r1*100).toFixed(2)}%\nBoth faces with repeat bounces: ${(tot*100).toFixed(2)}%\n`+
+    (crit?`Total internal reflection past ${crit.toFixed(2)}° from straight-on (sin θ = ${nO} ÷ ${nI}, Snell's law through the shell)`:`No total internal reflection at the outer face (inside index ${nI} ≤ beyond ${nO})`)+(critIn?`\nInner face also reflects totally past ${critIn.toFixed(2)}° (${nS} ÷ ${nI})`:'');
+  const hl=L.hLayer(M),nt=L.nTop(M),g=L.gradOf(M),lo=Math.acos(Math.min(1,Math.min(L.N.air,nt)/L.N.air))/D;
+  $('refrM').textContent=`Ground index n₀ = 1.000273; gradient dn/dz = −k ÷ 3,959 mi = ${(-M.k/L.R_E).toExponential(3)} per mi\nLayer ${fmt(hl,2)} mi thick${M.hL==null?' (auto: 0.000273 ÷ |gradient|, where the air runs out of refractivity)':''}; index at its top ${nt.toFixed(6)}\nEffective k in the layer = ${(-g*L.R_E).toFixed(3)}\nLowest ray that leaves the layer: ${lo.toFixed(3)}° up (cos e = n_top ÷ n₀)`;
+  const w=[];if(M.H>=M.domeC*0.98)w.push('The Sun is at or above the dome top: raise the dome.');if(M.mode==='refr'&&hl>=M.H-1)w.push('The layer reaches the Sun: it was capped just below it.');
+  $('warn').hidden=!w.length;$('warn').textContent=w.join(' ');
+  const d=new Date(st.day);$('dt').value=d.toISOString().slice(0,10);$('tm').value=st.min;$('tmL').textContent=`${String(Math.floor(st.min/60)).padStart(2,'0')}:${String(st.min%60).padStart(2,'0')} UTC`;
+  const s=L.subsolar(A,new Date(tNow())),p=L.feXY(s.lat,s.lon);$('subL').textContent=`Sun overhead at ${fmt(Math.abs(s.lat),2)}° ${s.lat<0?'S':'N'}, ${fmt(Math.abs(s.lon),2)}° ${s.lon<0?'W':'E'} → on the disk ${fmt(Math.hypot(p[0],p[1]))} mi from the center (astronomy-engine)`;
+}
+const segH=(id,attr,fn)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>{fn(b.dataset[attr]);changed()}));
+segH('hseg','h',v=>{if(v==='custom'){$('H').focus();return}const keep=Math.abs(M.alpha-Math.atan(8794/M.H)/D)<0.05;M.H=+v;if(keep)M.alpha=Math.atan(8794/M.H)/D});
+segH('eseg','e',v=>M.emit=v);segH('mseg','m',v=>M.mode=v);segH('gseg','g',v=>M.albedo=+v);segH('vseg','v',v=>{st.view=v});
+segH('kseg','k',v=>{if(v==='custom'){$('k').focus();return}M.k=+v});
+segH('dseg','d',v=>{const y=v==='dec'?2026:2027,s=A.Seasons(y),t=(v==='dec'?s.dec_solstice:v==='mar'?s.mar_equinox:s.jun_solstice).date;st.day=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate());st.min=t.getUTCHours()*60+t.getUTCMinutes()});
+const num=(id,fn,lo,hi)=>$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(!isFinite(v))return;fn(Math.min(hi,Math.max(lo,v)));changed()});
+num('H',v=>M.H=v,50,20000);num('dS',v=>M.rSun=v/2,0.1,2000);num('dcN',v=>M.domeC=v,100,30000);num('tS',v=>M.tShell=v,0.1,500);num('k',v=>M.k=v,-50,50);
+$('hL').addEventListener('change',()=>{const v=parseFloat($('hL').value);M.hL=isFinite(v)&&v>0?Math.min(2000,v):null;changed()});
+$('hLauto').addEventListener('click',()=>{M.hL=null;changed()});
+$('al').addEventListener('input',()=>{M.alpha=+$('al').value;changed(true)});$('alApp').addEventListener('click',()=>{M.alpha=Math.atan(8794/M.H)/D;changed()});
+$('dc').addEventListener('input',()=>{M.domeC=+$('dc').value;changed(true)});$('dcHemi').addEventListener('click',()=>{M.domeC=RIM;changed()});
+$('R').addEventListener('input',()=>{M.R=+$('R').value;changed(true)});
+['shell','inside','outside'].forEach(id=>$(id).addEventListener('change',()=>{M[id]=$(id).value;changed()}));
+$('dt').addEventListener('change',()=>{const v=$('dt').value;if(!v)return;const [y,m,d]=v.split('-').map(Number);st.day=Date.UTC(y,m-1,d);changed()});
+$('tm').addEventListener('input',()=>{st.min=+$('tm').value;changed(true,true)});
+$('now').addEventListener('click',()=>{const n=new Date();st.day=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());st.min=n.getUTCHours()*60+n.getUTCMinutes();changed()});
+// ---------- land outlines for the top view
+let LAND=null;fetch('data/land-110m.json').then(r=>r.json()).then(t=>{const f=topojson.feature(t,t.objects.land);LAND=[];
+  for(const g of f.features){const polys=g.geometry.type==='Polygon'?[g.geometry.coordinates]:g.geometry.coordinates;for(const p of polys)for(const ring of p)LAND.push(ring.map(([lo,la])=>L.feXY(la,lo)))}drawTop()}).catch(()=>{});
+// ---------- side view (SVG)
+function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode==='snow'?M.tShell:0),M.H)*1.06,sc=W*0.94/(2*RIM),Hh=Math.round(zmax*sc+60);svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+  const X=s=>W/2+s*sc,Y=z=>Hh-30-z*sc,s=L.subsolar(A,new Date(tNow())),sp=L.sun3(M,s);let ang=Math.atan2(sp[1],sp[0]);if(Math.hypot(sp[0],sp[1])<1)ang=0;const ux=Math.cos(ang),uy=Math.sin(ang);
+  const sS=sp[0]*ux+sp[1]*uy;let h=`<rect x="0" y="${Y(0)}" width="${W}" height="30" fill="#2a3b2c"/>`;
+  const ell=(a,cc)=>{let d='';for(let i=0;i<=180;i++){const t=Math.PI-i/180*Math.PI;d+=(i?'L':'M')+X(a*Math.cos(t)).toFixed(1)+' '+Y(cc*Math.sin(t)).toFixed(1)}return d};
+  h+=`<path d="${ell(RIM,c)}" fill="rgba(120,160,255,.05)" stroke="#8fb3ff" stroke-width="2"/>`;if(M.mode==='snow')h+=`<path d="${ell(RIM+M.tShell,c+M.tShell)}" fill="none" stroke="#8fb3ff" stroke-width="1" opacity=".6"/>`;
+  if(M.mode==='refr'){const hl=L.hLayer(M);h+=`<rect x="${X(-RIM)}" y="${Y(Math.max(hl,60))}" width="${X(RIM)-X(-RIM)}" height="${Y(0)-Y(Math.max(hl,60))}" fill="rgba(127,209,255,.18)"/><text x="${X(-RIM)+6}" y="${Y(Math.max(hl,60))-4}" fill="#7fd1ff" font-size="13">refracting layer (${fmt(hl,1)} mi; drawn at least 60 mi thick)</text>`}
+  const sp2=L.sidePaths(M,s,M.emit==='iso'?48:28);
+  for(const p of sp2.paths){let seg='',col='#f2c14e',ex=false;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],sa=a[0]*ux+a[1]*uy,sb=b[0]*ux+b[1]*uy;
+      if(i>=2)col='#ff5fa2';if(p.exit&&i===p.length-1)col='#8a94a6';h+=`<line x1="${X(sa).toFixed(1)}" y1="${Y(a[2]).toFixed(1)}" x2="${X(sb).toFixed(1)}" y2="${Y(b[2]).toFixed(1)}" stroke="${col}" stroke-width="1.3" opacity=".8"/>`}}
+  if(M.emit==='cone'){const r=M.H*Math.tan(M.alpha*D);h+=`<line x1="${X(sS)}" y1="${Y(M.H)}" x2="${X(sS-r)}" y2="${Y(0)}" stroke="#f2c14e" stroke-dasharray="6 5" opacity=".5"/><line x1="${X(sS)}" y1="${Y(M.H)}" x2="${X(sS+r)}" y2="${Y(0)}" stroke="#f2c14e" stroke-dasharray="6 5" opacity=".5"/>`}
+  h+=`<circle cx="${X(sS)}" cy="${Y(M.H)}" r="${Math.max(7,M.rSun*sc)}" fill="#f2a516" stroke="#fff" stroke-width="1.5"/>`;
+  const tw=townObj(),tp=L.feXY(tw.lat,tw.lon),tS=tp[0]*ux+tp[1]*uy,off=Math.abs(-tp[0]*uy+tp[1]*ux);
+  h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#7fd1ff" stroke-dasharray="5 5" stroke-width="1.5"/><circle cx="${X(tS)}" cy="${Y(0)}" r="6" fill="#7fd1ff"/>`;
+  const gh=L.ghosts(M,sp,L.obs3(tw.lat,tw.lon));for(const g of gh.slice(0,3)){const gs=g.P[0]*ux+g.P[1]*uy;h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(gs)}" y2="${Y(g.P[2])}" stroke="#ff5fa2" stroke-dasharray="3 4"/><line x1="${X(gs)}" y1="${Y(g.P[2])}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#ff5fa2" stroke-dasharray="3 4"/><circle cx="${X(gs)}" cy="${Y(g.P[2])}" r="5" fill="#ff5fa2"/>`}
+  h+=`<text x="${X(-RIM)}" y="${Hh-10}" fill="#cfd8e6" font-size="14">rim (South Pole)</text><text x="${X(0)-30}" y="${Hh-10}" fill="#cfd8e6" font-size="14">North Pole</text><text x="${X(RIM)-120}" y="${Hh-10}" fill="#cfd8e6" font-size="14">rim (South Pole)</text>`;
+  h+=`<text x="${Math.min(W-200,X(sS)+12)}" y="${Y(M.H)-10}" fill="#f2c14e" font-size="14">Sun, ${fmt(M.H)} mi up</text><text x="12" y="20" fill="#cfd8e6" font-size="14">Dome ${fmt(c)} mi high · ${{none:'no dome effect',mirror:'mirror, '+fmt(M.R*100)+'%',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</text>`;
+  h+=`<text x="12" y="40" fill="#7fd1ff" font-size="13">${tw.name}${off>200?` (shown ${fmt(off)} mi off this slice, moved onto it)`:''}${gh.length?` · ${gh.length} reflected image${gh.length>1?'s':''} (pink)`:''}</text>`;
+  svg.innerHTML=h}
+// ---------- top view: progressive Monte Carlo
+const top=$('top'),tg=top.getContext('2d');let TR=null,raf=0,target=0;
+function startTrace(){cancelAnimationFrame(raf);const s=L.subsolar(A,new Date(tNow()));TR=new L.Tracer({...M},s,150);TR.sun=s;target=matchMedia('(max-width:700px)').matches?150000:300000;raf=requestAnimationFrame(stepTrace)}
+function stepTrace(){const t0=performance.now();let n=0;while(performance.now()-t0<9&&TR.n<target){TR.run(1500);n++}drawTop();if(TR.n<target)raf=requestAnimationFrame(stepTrace)}
+const ramp=[[0,0,0],[18,58,138],[192,74,138],[242,157,56],[255,255,255]];
+function col(v){if(!(v>0))return null;let t=(Math.log10(v)+6)/6;if(t<0)return null;t=Math.min(1,t)*(ramp.length-1);const i=Math.min(ramp.length-2,Math.floor(t)),f=t-i;return ramp[i].map((c,k)=>c+(ramp[i+1][k]-c)*f)}
+let img=null;
+function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+x*sc,cy-y*sc];tg.fillStyle='#0b1220';tg.fillRect(0,0,W,W);
+  if(TR&&TR.n){const G=TR.G;if(!img||img.width!==G)img=new ImageData(G,G);const d=img.data;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const k=j*G+i,x=-RIM+(i+0.5)*2*RIM/G,y=-RIM+(j+0.5)*2*RIM/G,o=((G-1-j)*G+i)*4;
+      if(Math.hypot(x,y)>RIM){d[o+3]=0;continue}const v=st.view==='dir'?TR.rel(TR.dir,k):st.view==='ind'?TR.rel(TR.ind,k):TR.rel(TR.dir,k)+TR.rel(TR.ind,k);const c=col(v);
+      if(c){d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}else{d[o]=10;d[o+1]=14;d[o+2]=26;d[o+3]=255}}
+    const oc=document.createElement('canvas');oc.width=G;oc.height=G;oc.getContext('2d').putImageData(img,0,0);tg.save();tg.beginPath();tg.arc(cx,cy,RIM*sc,0,7);tg.clip();tg.imageSmoothingEnabled=true;
+    const s0=P(-RIM,RIM);tg.drawImage(oc,s0[0],s0[1],2*RIM*sc,2*RIM*sc);tg.restore()}
+  tg.strokeStyle='rgba(255,255,255,.55)';tg.lineWidth=1.2;if(LAND){tg.beginPath();for(const r of LAND){r.forEach((p,i)=>{const q=P(p[0],p[1]);i?tg.lineTo(q[0],q[1]):tg.moveTo(q[0],q[1])})}tg.stroke()}
+  tg.strokeStyle='rgba(255,255,255,.25)';tg.setLineDash([3,6]);for(const la of [23.44,0,-23.44]){tg.beginPath();tg.arc(cx,cy,(90-la)*L.MI*sc,0,7);tg.stroke()}tg.setLineDash([]);
+  tg.strokeStyle='#8fb3ff';tg.lineWidth=2;tg.beginPath();tg.arc(cx,cy,RIM*sc,0,7);tg.stroke();
+  // the globe's real day/night line (Sun's center 0.833° below the horizon)
+  const s=L.subsolar(A,new Date(tNow()));tg.fillStyle='#fff';const sd=Math.sin(s.lat*D),cd=Math.cos(s.lat*D),h0=Math.sin(-0.833*D);
+  for(let lo=-180;lo<180;lo+=1.5){let prev=null;for(let la=-90;la<=90;la+=0.5){const v=Math.sin(la*D)*sd+Math.cos(la*D)*cd*Math.cos((lo-s.lon)*D)-h0;if(prev!==null&&(v>0)!==(prev>0)){const q=P(...L.feXY(la-0.25,lo));tg.fillRect(q[0]-1.2,q[1]-1.2,2.4,2.4)}prev=v}}
+  const sp=P(...L.feXY(s.lat,s.lon));tg.fillStyle='#f2a516';tg.beginPath();tg.arc(sp[0],sp[1],9,0,7);tg.fill();tg.strokeStyle='#fff';tg.lineWidth=2;tg.stroke();
+  if(M.emit==='cone'){tg.strokeStyle='rgba(242,193,78,.8)';tg.setLineDash([8,6]);tg.beginPath();tg.arc(sp[0],sp[1],M.H*Math.tan(M.alpha*D)*sc,0,7);tg.stroke();tg.setLineDash([])}
+  const tw=townObj(),tq=P(...L.feXY(tw.lat,tw.lon));tg.strokeStyle='#7fd1ff';tg.lineWidth=3;tg.beginPath();tg.arc(tq[0],tq[1],10,0,7);tg.stroke();
+  if(TR){const tot=TR.n;let lit=0,cells=0,indSum=0;const G=TR.G,A_=Math.pow(2*RIM/G,2);for(let k=0;k<G*G;k++){if(TR.dir[k]+TR.ind[k]>0){const v=TR.rel(TR.dir,k)+TR.rel(TR.ind,k);if(v>1e-3)lit++}}
+    for(let k=0;k<G*G;k++)indSum+=TR.ind[k];let dirSum=0;for(let k=0;k<G*G;k++)dirSum+=TR.dir[k];
+    $('trS').textContent=`Rays traced: ${fmt(tot)}${tot<target?' (refining…)':''} · reached the ground straight: ${fmt(dirSum/tot*100,1)}% · came back down after the dome or ground: ${fmt(indSum/tot*100,2)}% · hit the dome: ${fmt(TR.toDome/tot*100,1)}% · area brighter than 1/1,000 of overhead: ${fmt(lit*A_/1e6,1)} million sq mi of ${fmt(Math.PI*RIM*RIM/1e6,1)} million`}}
+top.addEventListener('click',e=>{const r=top.getBoundingClientRect(),sc=r.width/2/RIM*0.98,x=(e.clientX-r.left-r.width/2)/sc,y=-(e.clientY-r.top-r.height/2)/sc,rr=Math.hypot(x,y);if(rr>RIM)return;
+  st.tap={lat:90-rr/L.MI,lon:Math.atan2(x,y)/D};st.town='tap';buildTownSel();drawSide();drawTop();drawTown()});
+// ---------- town card
+function townObj(){if(st.town==='tap'&&st.tap)return {...st.tap,tz:Math.round(st.tap.lon/15),name:`Tapped point ${fmt(Math.abs(st.tap.lat),2)}° ${st.tap.lat<0?'S':'N'}, ${fmt(Math.abs(st.tap.lon),2)}° ${st.tap.lon<0?'W':'E'}`};const t=TOWNS[st.town];return {...t,name:st.town}}
+function buildTownSel(){const s=$('town');s.innerHTML=Object.keys(TOWNS).map(k=>`<option value="${k}">${k}</option>`).join('')+(st.tap?`<option value="tap">Tapped point</option>`:'');s.value=st.town}
+$('town').addEventListener('change',()=>{st.town=$('town').value;drawSide();drawTop();drawTown()});
+const hm=(ms,tz)=>L.hm(ms,tz);
+function drawTown(){const tw=townObj(),tz=tw.tz,t0=Date.UTC(new Date(st.day).getUTCFullYear(),new Date(st.day).getUTCMonth(),new Date(st.day).getUTCDate(),-tz);
+  $('townL').textContent=`${tw.name}: ${fmt(Math.abs(tw.lat),3)}° ${tw.lat<0?'S':'N'}, ${fmt(Math.abs(tw.lon),3)}° ${tw.lon<0?'W':'E'} · clock UTC${tz>=0?'+':'−'}${Math.abs(tz)} · on the disk ${fmt((90-tw.lat)*L.MI)} mi from the center`;
+  const fd=L.flatDay(A,{...M},tw.lat,tw.lon,t0,6),gs=[];for(let m=0;m<=1440;m+=6)gs.push({t:t0+m*6e4,...L.globeView(A,new Date(t0+m*6e4),tw.lat,tw.lon)});
+  const cv=$('day'),g=cv.getContext('2d'),W=cv.width,Hc=cv.height;g.clearRect(0,0,W,Hc);const pad=46,pw=W-pad-10,panels=[{k:'el',lo:-30,hi:90,lab:'Elevation (°)'},{k:'diam',lo:0,hi:null,lab:'Size (°)'},{k:'bright',lo:0,hi:1,lab:'Brightness'}];
+  let dmax=0.6;for(const q of fd.samples)dmax=Math.max(dmax,q.diam);for(const q of gs)dmax=Math.max(dmax,q.diam);panels[1].hi=Math.ceil(dmax*10)/10;
+  const ph=(Hc-30)/3;g.font='13px system-ui';g.textBaseline='middle';
+  panels.forEach((p,i)=>{const y0=6+i*ph,y1=y0+ph-18,Y=v=>y1-(Math.max(p.lo,Math.min(p.hi,v))-p.lo)/(p.hi-p.lo)*(y1-y0),X=ms=>pad+(ms-t0)/864e5*pw;
+    g.strokeStyle='#d5dbe3';g.lineWidth=1;g.strokeRect(pad,y0,pw,y1-y0);g.fillStyle='#5d6878';g.fillText(p.lab,pad+4,y0+9);
+    for(const v of [p.lo,(p.lo+p.hi)/2,p.hi]){g.fillText(p.k==='diam'?v.toFixed(2):fmt(v,p.k==='bright'?1:0),4,Y(v))}
+    if(p.k==='el'){g.strokeStyle='#9aa5b4';g.beginPath();g.moveTo(pad,Y(0));g.lineTo(pad+pw,Y(0));g.stroke()}
+    g.strokeStyle='#2f6fd6';g.lineWidth=2;g.beginPath();gs.forEach((q,j)=>{const v=p.k==='bright'?q.bright:q[p.k];j?g.lineTo(X(q.t),Y(v)):g.moveTo(X(q.t),Y(v))});g.stroke();
+    let last=null;g.lineWidth=2.2;for(const q of fd.samples){const v=p.k==='el'?(q.el==null?null:q.el):q[p.k];if(v==null){last=null;continue}
+      if(last){g.strokeStyle='#e0892a';g.setLineDash(q.vis&&last.vis?[]:[2,4]);g.beginPath();g.moveTo(X(last.t),Y(last.v));g.lineTo(X(q.t),Y(v));g.stroke()}last={t:q.t,v,vis:q.vis}}
+    g.setLineDash([]);const xn=X(tNow());if(xn>=pad&&xn<=pad+pw){g.strokeStyle='#c23b33';g.beginPath();g.moveTo(xn,y0);g.lineTo(xn,y1);g.stroke()}
+    if(i===2){g.fillStyle='#5d6878';for(let h=0;h<=24;h+=6)g.fillText(`${String(h).padStart(2,'0')}:00`,X(t0+h*3600e3)-18,y1+11)}});
+  const ge=L.globeEvents(A,tw.lat,tw.lon,new Date(t0));const ev=(e)=>e?`${hm(e.t,tz)} · az ${fmt(e.az,1)}°`:'—';
+  const fe=e=>e?`${hm(e.t,tz)} · az ${fmt(e.az,1)}° · Sun ${fmt(e.el,1)}° up when ${e.cause==='cone'?'the spotlight edge passes':'it crosses the horizon'}`:(fd.always?'up all day':fd.never?'never up':'—');
+  $('evT').innerHTML=`<tr><th></th><th>Globe (computed)</th><th>Flat model: ${{none:'no dome effect',mirror:'mirror dome',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</th></tr>
+   <tr><td>Sunrise</td><td>${ge.rise&&ge.rise.t<t0+864e5?ev(ge.rise):(gs.every(q=>q.vis)?'up all day':gs.every(q=>!q.vis)?'never up':'—')}</td><td>${fe(fd.rise)}</td></tr>
+   <tr><td>Sunset</td><td>${ge.set&&ge.set.t<t0+864e5?ev(ge.set):(gs.every(q=>q.vis)?'up all day':gs.every(q=>!q.vis)?'never up':'—')}</td><td>${fe(fd.set)}</td></tr>
+   <tr><td>Size range over the day</td><td>${fmt(Math.min(...gs.map(q=>q.diam)),4)}° to ${fmt(Math.max(...gs.map(q=>q.diam)),4)}°</td><td>${(()=>{const v=fd.samples.filter(q=>q.vis);return v.length?`${fmt(Math.min(...v.map(q=>q.diam)),3)}° to ${fmt(Math.max(...v.map(q=>q.diam)),3)}° while lit`:'—'})()}</td></tr>`;
+  const s=L.subsolar(A,new Date(tNow())),dv=L.directView({...M},s,tw.lat,tw.lon),gv=L.globeView(A,new Date(tNow()),tw.lat,tw.lon);
+  $('nowT').innerHTML=`<tr><th></th><th>Elevation</th><th>Azimuth</th><th>Size</th><th>Brightness</th></tr>
+   <tr><td>Globe</td><td>${fmt(gv.el,2)}°</td><td>${fmt(gv.az,1)}°</td><td>${fmt(gv.diam,4)}° (${fmt(gv.diam*3600)}″)</td><td>${fmt(gv.bright,3)}</td></tr>
+   <tr><td>Flat${dv.vis?'':' (light not reaching the town)'}</td><td>${dv.el==null?'no ray path':fmt(dv.el,2)+'°'}</td><td>${fmt(dv.az,1)}°</td><td>${fmt(dv.diam,3)}° = 2·atan(${fmt(M.rSun,1)} ÷ ${fmt(dv.L)})</td><td>${fmt(dv.bright,3)}</td></tr>`;
+  const gh=L.ghosts({...M},L.sun3(M,s),L.obs3(tw.lat,tw.lon));
+  $('ghT').innerHTML=(M.mode==='mirror'||M.mode==='snow')?(gh.length?`<p class="note"><b>Reflected Sun images seen from here now (ghost suns):</b></p><div class="tw"><table><tr><th>Elevation</th><th>Azimuth</th><th>Size</th><th>Reflectance</th><th>Brightness vs the Sun overhead</th></tr>${gh.map(q=>`<tr><td>${fmt(q.el,1)}°</td><td>${fmt(q.az,1)}°</td><td>${fmt(q.diam,3)}°</td><td>${fmt(q.R*100,2)}%${q.tir?' (total internal reflection)':''} at ${fmt(q.incidence,1)}°</td><td>${q.flux.toExponential(2)} (${fmt(q.flux*L.MOON_SUN)} × full Moon)</td></tr>`).join('')}</table></div>`:`<p class="note">No reflected Sun image reaches this town now${M.emit==='cone'?' (the spotlight sends no light to the part of the dome that would reflect it here)':''}.</p>`):'<p class="note">This optics setting has no reflecting dome, so no reflected Sun images.</p>'}
+// ---------- scorecard
+const MODELS=[['globe','Globe'],['none','Flat, local Sun'],['mirror','Mirror dome'],['snow','Snow globe'],['refr','Refraction'],['rule','Light rule']];
+const TESTS=[['T1','Sun stays the same size from noon to sunset','Ostia, Feb 2, 2011: sunset diameter 1,970 ± 10″ vs 1,947.6″ from the ephemeris (ratio 1.011); filmed at 11°, 47° and 66° with no change (NZ, 2016). Rule: size at sunset ÷ size at noon between 0.95 and 1.05.'],
+ ['T2','Equinox: rises due east, sets due west, both hemispheres','EarthSky: true everywhere except the poles. Mar 20, 2027, Sydney, Buenos Aires, Cape Town, New York, Tokyo. Rule: within 1.5° of 90° and 270°.'],
+ ['T3','December: 24-hour Sun at the South Pole','NOAA: one sunrise and one sunset a year; timeanddate: "Up all day" in December, 23.5° at noon Dec 21. Rule: up at every moment of Dec 21, 2025.'],
+ ['T4','Sunrise and sunset times, north and south','Dec 21, 2025, timeanddate (Sydney 5:40–8:05 pm, Buenos Aires 5:37–8:06 pm, Cape Town 5:31–7:57 pm, New York 7:16 am–4:31 pm) and NAOJ (Tokyo 6:47–16:31): computed tables. Rule: within 10 min.'],
+ ['T5','Sunset is bottom-first, below the horizon','The Sun is cut off by the horizon (sunset = upper limb gone); Ostia, Feb 2, 2011: lower limb to upper limb took 190 ± 1 s. Rule: the disk crosses the horizon and takes 171–209 s (±10%).'],
+ ['T6','No second Sun or bright ring from the sky','None reported; the only "mock suns" are sun dogs from ice crystals, at 22° (Met Office). Absence of reports. Rule: no reflected image brighter than the full Moon (1 ÷ 433,500 of the Sun) at local noon, Dec 21, 2025, five cities.'],
+ ['T7','Night is dark','Moonless clear night 0.002 lux vs direct sun 32,000–100,000 lux (≈ 2e-8 to 6e-8). Rule: light at local midnight, Dec 21, 2025 ≤ 1e-6 of the Sun overhead, five cities.']];
+let SC={},globeSC=null,scTok=0;
+const chipCls={ok:'c-ok',bad:'c-bad',ns:'c-ns'},chipTxt={ok:'Match',bad:'Miss',ns:'Not scorable'};
+function renderScore(){const tot=$('tot');tot.innerHTML=MODELS.map(([k,n])=>{const r=SC[k];if(!r)return `<div><b>${n}</b><br>…</div>`;const c={ok:0,bad:0,ns:0};for(const t of TESTS)c[r[t[0]].s]++;return `<div><b>${n}</b><br>${c.ok} Match · ${c.bad} Miss${c.ns?` · ${c.ns} Not scorable`:''}</div>`}).join('');
+  $('tests').innerHTML=TESTS.map(([id,h,m])=>`<div class="test"><div class="h">${id}. ${h}</div><div class="m">${m}</div><div class="grid6">${MODELS.map(([k,n])=>{const r=SC[k]&&SC[k][id];return `<div class="cell">${n}${r?`<button class="chip ${chipCls[r.s]}" type="button" data-t="${id}" data-k="${k}">${chipTxt[r.s]}: ${r.v}</button>`:'<span>…</span>'}</div>`}).join('')}</div><div class="math" id="mx-${id}" hidden></div></div>`).join('')}
+$('tests').addEventListener('click',e=>{const b=e.target.closest('button.chip');if(!b)return;const r=SC[b.dataset.k][b.dataset.t],box=$('mx-'+b.dataset.t);const name=MODELS.find(x=>x[0]===b.dataset.k)[1];
+  const same=box.dataset.k===b.dataset.k&&!box.hidden;box.hidden=same;box.dataset.k=b.dataset.k;box.textContent=`${name}\n${r.m}`});
+function runScore(){const tok=++scTok;$('scS').textContent='Scoring…';if(!globeSC)globeSC=L.scoreGlobe(A);SC={globe:globeSC};
+  const rule={};for(const [id] of TESTS)rule[id]={s:'ok',v:globeSC[id].v,m:'Same numbers as the globe, by construction: light travels on circles so every local angle and time is the globe\'s (Non-globe maps page).\nGlobe arithmetic:\n'+globeSC[id].m};
+  SC.rule=rule;renderScore();const modes=['none','mirror','snow','refr'];let i=0;
+  const next=()=>{if(tok!==scTok)return;if(i>=modes.length){$('scS').textContent=`Scored with Sun ${fmt(M.H)} mi up, ${fmt(M.rSun*2,1)} mi wide, ${M.emit==='cone'?`spotlight ${fmt(M.alpha,1)}°`:'light in all directions'}, dome ${fmt(M.domeC)} mi, ground albedo ${M.albedo}.`;return}
+    const mode=modes[i++],MM={...M,mode};const ni={};if(mode==='mirror'||mode==='snow')for(const [k,c] of Object.entries(L.CITIES))ni[k]=L.nightReturned(A,MM,Date.UTC(2025,11,21,-c.tz),30000).mean;
+    SC[mode]=L.scoreFlat(A,MM,{nightInd:ni});renderScore();setTimeout(next,0)};setTimeout(next,30)}
+// ---------- update plumbing
+let tSide=0,tScore=0;
+function changed(light,timeOnly){syncUI();clearTimeout(tSide);tSide=setTimeout(()=>{drawSide();startTrace();drawTown()},light?60:0);if(!timeOnly){clearTimeout(tScore);tScore=setTimeout(runScore,light?500:150)}}
+buildTownSel();syncUI();drawSide();startTrace();drawTown();runScore();
+window.__dome={M,st,L,SC:()=>SC,changed};
+})();
+</script>
+</body>
+</html>

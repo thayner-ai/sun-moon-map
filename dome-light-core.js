@@ -229,8 +229,9 @@ function scoreFlat(A,M,opt){opt=opt||{};const out={};
      const er=Math.abs(d.rise.az-90),es=Math.abs(d.set.az-270);if(er>TOL.eqAz||es>TOL.eqAz)ok=false;rows.push(`${k}: rise ${f1(d.rise.az)}°, set ${f1(d.set.az)}° (off by ${f1(er)}°, ${f1(es)}°)`)}
    out.T2={s:ok?'ok':'bad',v:ok?'all within 1.5°':'off',m:rows.join('\n')+'\nRule: rise within 1.5° of 90°, set within 1.5° of 270°, every city'}}
   // T3 South Pole, Dec 21 2025: up all 24 h
-  {const d=flatDay(A,M,-89.9,0,Date.UTC(2025,11,21),4);out.T3={s:d.always?'ok':'bad',v:d.always?'up 24 h':`up ${Math.round(d.samples.filter(q=>q.vis).length/d.samples.length*24)} h`,
-     m:`Rim point (89.9° S) ${(12436-6.9).toLocaleString()} mi from center; Sun's spot on the 23.44° S ring ${Math.round((90+23.44)*MI).toLocaleString()} mi from center.\nNearest ${Math.round(12429-(90+23.44)*MI).toLocaleString()} mi, farthest ${Math.round(12429+(90+23.44)*MI).toLocaleString()} mi over the day.\n${d.always?'Visible every sample':'Not visible part of the day'}`}}
+  {const d=flatDay(A,M,-89.9,0,Date.UTC(2025,11,21),4),s0=subsolar(A,new Date(Date.UTC(2025,11,21,12))),rr=(90+89.9)*MI,rs=(90-s0.lat)*MI;
+   out.T3={s:d.always?'ok':'bad',v:d.always?'up 24 h':`up ${Math.round(d.samples.filter(q=>q.vis).length/d.samples.length*24)} h`,
+     m:`Rim point (89.9° S): (90 + 89.9) × 69.09 = ${Math.round(rr).toLocaleString()} mi from the center\nSun's spot (${Math.abs(s0.lat).toFixed(2)}° S): (90 + ${Math.abs(s0.lat).toFixed(2)}) × 69.09 = ${Math.round(rs).toLocaleString()} mi\nOver the day the Sun's spot is ${Math.round(rr-rs).toLocaleString()} to ${Math.round(rr+rs).toLocaleString()} mi away\n${M.emit==='cone'?`Spotlight reaches ${Math.round(M.H*Math.tan(M.alpha*D)).toLocaleString()} mi: `:''}${d.always?'lit at every sample':'dark for part of the day'}`}}
   // T4 sunrise and sunset times, Dec 21 2025
   {const rows=[];let ok=true;for(const [k,c] of Object.entries(CITIES)){const t0=Date.UTC(2025,11,21,-c.tz),d=flatDay(A,M,c.lat,c.lon,t0,4);
      if(!d.rise||!d.set){ok=false;rows.push(`${k}: ${d.always?'never sets':'never rises'}`);continue}
