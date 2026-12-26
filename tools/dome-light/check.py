@@ -93,7 +93,16 @@ const out={shellW30:L.shellR(M,Math.cos(30*Math.PI/180)).R,shellAir0:L.shellR({.
  refl:(()=>{const n=L.domeN([6000,0,Math.sqrt(L.RIM**2-6000**2)],L.RIM,L.RIM),d=[6000-7837,0,Math.sqrt(L.RIM**2-6000**2)-3000],l=Math.hypot(...d),u=d.map(x=>x/l),r=L.reflect(u,n);return r})(),
  globe:L.scoreGlobe(A),
  low:(()=>{const M={...L.defaults(),kind:'black',...L.blackDefaults(),bLE:'low'};const g=L.lunarFlat(A,M),r=L.lunarCheck(A,M);return {Mp:g.Mp,o:L.LE26.obs.map(q=>L.feXY(q.lat,q.lon)),ratio:r.detail.ratio,near:L.lunarCheck(A,{...M,bLE:'near'}).detail.ratioP}})(),
- img:(()=>{const M={...L.defaults(),kind:'refl',...L.reflDefaults('apex')},s=L.subsolar(A,new Date(Date.UTC(2025,11,21,12))),G=L.reflGeom(M),S=L.reflSource(M,s),O=L.obs3(40.7128,-74.006),im=L.reflImages(M,S,O,G)[0];return {S,O,P:im.P,a:G.a,c:G.c}})(),
+ img:(()=>{const M={...L.defaults(),kind:'refl',...L.reflDefaults('apex')},s=L.subsolar(A,new Date(Date.UTC(2011,1,2,11))),G=L.reflGeom(M),S=L.reflSource(M,s),O=L.obs3(41.735,12.282),im=L.reflImages(M,S,O,G)[0];return {S,O,P:im.P,a:G.a,c:G.c}})(),
+ refl2:(()=>{const T=[];for(const d0 of [Date.UTC(2025,11,21),Date.UTC(2027,2,20)])for(let h=0;h<24;h+=3)T.push(d0+h*3600e3);const C=Object.values(L.CITIES);
+   const day=o=>{const M={...L.defaults(),kind:'refl',mode:'none',...o},G=L.reflGeom(M);let up=0,n=0,az=[],inn=true;for(const t of T){const s=L.subsolar(A,new Date(t));if(!L.insideEll(L.reflSource(M,s),G.a,G.c))inn=false;
+     for(const c of C){const v=L.directView(M,s,c.lat,c.lon),g=L.globeView(A,new Date(t),c.lat,c.lon);n++;if(v.vis)up++;if(v.vis&&g.el>-0.833&&v.az!=null){let d=Math.abs(v.az-g.az)%360;if(d>180)d=360-d;az.push(d)}}}
+     return {up:up/n,az:az.reduce((a,b)=>a+b,0)/az.length,nAz:az.length,inn}};
+   const b=o=>{let k=0;for(const h of [500,3000,10000,30000])for(const f of [1,1.5,2]){const M={...L.defaults(),kind:'refl',mode:'none',...L.reflDefaults('below'),rH:h,rF:f,...o};
+     for(const t of T){const s=L.subsolar(A,new Date(t));if(C.some(c=>L.directView(M,s,c.lat,c.lon).vis)){k++;break}}}return k};
+   return {def:day(L.reflDefaults('apex')),edge:{...day({...L.reflDefaults('apex'),rH:10500,rF:0.9})},old:day({...L.reflDefaults('apex'),rH:10000,rF:0.8}),old9:day({...L.reflDefaults('apex'),rH:10000,rF:0.9}),g5200:b({rGap:5200}),g5300:b({rGap:5300})}})(),
+ t8:(()=>{const pts=L.gridPts(40);return L.DN_TIMES.map(ms=>{const s=L.subsolar(A,new Date(ms));let best=0;for(let r=500;r<=25000;r+=50){let b=0,e=0;for(const p of pts){const g=L.globeNight(s,p.lat,p.lon),m=L.inDark({bR:r},s,p.lat,p.lon);if(g&&m)b++;if(g||m)e++}best=Math.max(best,b/e)}
+   return {fit:L.dayNight(A,{...L.defaults(),kind:'black',...L.blackDefaults(),bR:8050},ms,40).iou,best}})})(),
  dark:(()=>{const s=L.subsolar(A,new Date(Date.UTC(2027,5,21,12))),M={bR:8050};return {s,iou:L.dayNight(A,{...L.defaults(),kind:'black',...L.blackDefaults(),bR:8050},Date.UTC(2027,5,21,12),40).iou}})()};
 console.log(JSON.stringify(out));
 """
@@ -147,7 +156,7 @@ sep = math.dist(P[0], P[1]); ratio = 1 + sep / (2 * 16 * f)
 print(f"   sight lines {sep:,.0f} mi apart at {h:,.0f} mi up -> edge radius {ratio:.1f} Moon radii")
 check("low body edge radius (hand vs page)", res['low']['ratio'], ratio, 1e-6)
 check("near penumbra (hand vs page)", res['low']['near'], rp / rm, 1e-6)
-print("-- a Reflected Sun image: law of reflection at the found dome point (New York, Dec 21 2025 12:00 UT)")
+print("-- a Reflected Sun image: law of reflection at the found dome point (Ostia, Feb 2 2011 11:00 UT, default source)")
 im = res['img']; Pp, Sv, Ov, aa, cc = im['P'], im['S'], im['O'], im['a'], im['c']
 nn = [Pp[0] / aa ** 2, Pp[1] / aa ** 2, Pp[2] / cc ** 2]; ln = math.sqrt(sum(x * x for x in nn)); nn = [-x / ln for x in nn]  # inward
 u = [Sv[i] - Pp[i] for i in range(3)]; lu = math.sqrt(sum(x * x for x in u)); u = [x / lu for x in u]
@@ -172,5 +181,21 @@ for j in range(40):
         both += gn and m; either += gn or m
 print(f"   overlap {both} / {either} = {both / either:.4f}")
 check("dark-circle overlap (hand vs page)", res['dark']['iou'], both / either, 1e-9)
+print("-- Reflected Sun search (Dec 21 2025 + Mar 20 2027, every 3 h, five cities)")
+r2 = res['refl2']
+check("default 10,500 mi x 0.85: azimuth error", r2['def']['az'], 20.20, 0.01)
+check("default: Sun up share of samples", r2['def']['up'], 0.5375, 1e-9)
+check("default: both-up samples", r2['def']['nAz'], 20, 0)
+check("default: source inside the dome at every sample", 1 if r2['def']['inn'] else 0, 1, 0)
+check("10,500 mi x 0.9 leaves the dome", 0 if r2['edge']['inn'] else 1, 1, 0)
+check("old default 10,000 x 0.8: azimuth error", r2['old']['az'], 28.88, 0.01)
+check("10,000 x 0.9: azimuth error", r2['old9']['az'], 26.93, 0.01)
+check("under the disk, 5,200 mi gap: settings with an image (of 12)", r2['g5200'], 0, 0)
+check("under the disk, 5,300 mi gap: settings with an image (of 12)", r2['g5300'], 8, 0)
+print("-- T8 dark circle: fitted 8,050 mi per date, and a separate best radius per date (500-25,000 mi every 50)")
+t8 = res['t8']
+for q, f, b in zip(t8, (78.7, 68.9, 45.3), (83.2, 74.9, 65.5)):
+    check("fitted overlap %", q['fit'] * 100, f, 0.05); check("best own-radius overlap %", q['best'] * 100, b, 0.05)
+check("max fitted overlap < 80% (verdict same for any threshold above 79%)", 1 if max(q['fit'] for q in t8) < 0.79 else 0, 1, 0)
 check("globe scores 9 Match on T1-T9", sum(1 for k, v in g.items() if v['s'] == 'ok' and k != 'T10'), 9, 0)
 print('FAILS:', fails); sys.exit(1 if fails else 0)

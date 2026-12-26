@@ -211,7 +211,7 @@ function sidePaths(M,s,count){const tr=new Tracer(M,s,8);tr.seed=777;const S=tr.
 // Placements: 'above' (outside the dome; light gets in through a partly reflecting shell, R in, 1 - R through),
 // 'apex' (inside, under the top), 'below' (under the disk; light passes a ring gap between the rim and a closed firmament).
 const SUN_OMEGA=Math.PI*Math.pow(0.2666*D,2); // real Sun: 2 x 0.2666 deg wide (NASA mean, 1,919")
-function reflDefaults(place){const c={above:{rH:14000,rF:1,rR:0.5},apex:{rH:10000,rF:0.8,rR:1},below:{rH:3000,rF:1,rR:1}}[place||'apex'];
+function reflDefaults(place){const c={above:{rH:14000,rF:1,rR:0.5},apex:{rH:10500,rF:0.85,rR:1},below:{rH:3000,rF:1,rR:1}}[place||'apex'];
   return {rPlace:place||'apex',rD:32,rHide:true,rGap:1000,...c}}
 function reflGeom(M){const below=M.rPlace==='below';return {a:below?RIM+M.rGap:RIM,c:M.domeC,below}}
 function reflSource(M,s){const p=feXY(s.lat,s.lon),f=M.rF;return [p[0]*f,p[1]*f,M.rPlace==='below'?-M.rH:M.rH]}
@@ -317,7 +317,7 @@ function lunarFlat(A,M){const t=new Date(LE26.peak),s=subsolar(A,t),m=sublunar(A
   return {s,m,Sp,Mp,dSM,rs,rm}}
 function lunarCheck(A,M){const kind=M.kind;
   if(kind!=='black')return {s:'ns',v:'no shadow body',m:'Nothing in this model casts a shadow on the Moon or covers it, so it gives no eclipse at all. Not scorable.'};
-  const g=lunarFlat(A,M),ruT=LE26.kU*g.rm,rpT=LE26.kP*g.rm,lo=1-TOL9.ratio,hi=1+TOL9.ratio,head=`Flat Sun ${Math.round(M.H).toLocaleString()} mi up over ${f1(Math.abs(g.s.lat))}° ${g.s.lat<0?'S':'N'}; flat Moon (32 mi, same height) over ${f1(Math.abs(g.m.lat))}° ${g.m.lat<0?'S':'N'}, ${f1(Math.abs(g.m.lon))}° ${g.m.lon<0?'W':'E'} at 11:33:40 UT\nSun–Moon distance ${Math.round(g.dSM).toLocaleString()} mi\n`;
+  const g=lunarFlat(A,M),ruT=LE26.kU*g.rm,rpT=LE26.kP*g.rm,lo=1-TOL9.ratio,hi=1+TOL9.ratio,head=`Flat Sun ${Math.round(M.H).toLocaleString()} mi up over ${f1(Math.abs(g.s.lat))}° ${g.s.lat<0?'S':'N'}; flat Moon (32 mi, at the Sun's height [Guessing]; so the Moon can't pass in front of the Sun, Rowbotham's own solar-eclipse cause) over ${f1(Math.abs(g.m.lat))}° ${g.m.lat<0?'S':'N'}, ${f1(Math.abs(g.m.lon))}° ${g.m.lon<0?'W':'E'} at 11:33:40 UT\nSun–Moon distance ${Math.round(g.dSM).toLocaleString()} mi\n`;
   if(M.bLE==='low'){ // Rowbotham: a dark body between the observer and the Moon, "at no great distance above the earth's surface"
     const h=Math.min(M.bLow,M.H*0.999),o=LE26.obs.map(q=>{const p=feXY(q.lat,q.lon);return [p[0],p[1],0]}),f=h/M.H,P=o.map(O=>add(mul(O,1-f),mul(g.Mp,f))),Dsep=len(sub(P[0],P[1])),ratio=1+Dsep/(2*g.rm*f);
     const ok=ratio>=LE26.kU*lo&&ratio<=LE26.kU*hi;
