@@ -78,7 +78,8 @@ KIND = {'SUB': 'convergent', 'OCB': 'convergent', 'CCB': 'convergent', 'OSR': 'd
 steps = []
 for f in S:
     q = f['properties']
-    steps.append(dict(a=(q['STARTLAT'], q['STARTLONG']), b=(q['FINALLAT'], q['FINALLONG']), c=q['STEPCLASS'], pb=q['PLATEBOUND'],
+    # ends rounded to 0.01° (about 1 km) here, as stored in data/volcanoes.json, so the browser's re-check uses the same numbers
+    steps.append(dict(a=(round(q['STARTLAT'], 2), round(q['STARTLONG'], 2)), b=(round(q['FINALLAT'], 2), round(q['FINALLONG'], 2)), c=q['STEPCLASS'], pb=q['PLATEBOUND'],
                       L=q['STEPLENGTH'], v=q['VELOCITYLE'], vaz=q['VELOCITYAZ'], vdiv=q['VELOCITYDI'], vrt=q['VELOCITYRI'], z=q['ELEVATION'],
                       age=q['SEAFLOORAG'], orog=q['OROGEN']))
 NS = len(steps)

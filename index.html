@@ -4101,7 +4101,7 @@ registerPlugin({name:'sats',
 // One tap tool at a time (🔎 Identify turns the others off; they turn it off), as 75-schumann's "Pick a source".
 (function(){
   const VP={on:false,vol:true,bnd:true,trn:true,rdg:true,gps:false,rings:false,color:'set',picking:false,data:null,loading:false,err:'',
-    sel:null,lastUI:0,ms:0,draws:0,check:null,openTest:false};
+    sel:null,lastUI:0,ms:0,draws:0,renders:0,cache:new Map(),check:null,openTest:false};
   const MI=69.09,KMMI=1.609344,FT=3.28084,RKM=6371.0;
   const SETC={subduction:'#e8590c',rift:'#1098ad',intraplate:'#9c36b5',unknown:'#adb5bd'};
   const RECC={'1900':'#e03131',ce:'#f59f00',bce:'#868e96',unknown:'#dee2e6'};
@@ -4112,7 +4112,7 @@ registerPlugin({name:'sats',
     CRB:'continental rift (divergent)',OTF:'oceanic transform fault',CTF:'continental transform fault'};
   const sg=s=>s.startsWith('Subduction')?'subduction':s.startsWith('Rift')?'rift':s.startsWith('Intraplate')?'intraplate':'unknown';
   const n0=v=>Math.round(v).toLocaleString('en-US'),pct=(a,b)=>(a/b*100).toFixed(1)+'%';
-  const ftm=m=>`${n0(m)} m (${n0(m*FT)} ft)`;
+  const ftm=m=>`${n0(m)} m (${n0(m*FT)} ft)`,sg1=v=>(v<0?'−':'')+Math.abs(v).toFixed(1),sq=v=>v<0?`(${sg1(v)})²`:`${sg1(v)}²`;
   // --- data ---
   async function load(){
     if(VP.data||VP.loading)return;VP.loading=true;VP.err='';ui();
@@ -4125,7 +4125,13 @@ registerPlugin({name:'sats',
     const s=j.s.map(r=>({a:[r[0],r[1]],b:[r[2],r[3]],c:j.cls[r[4]],L:r[5],v:r[6],pb:r[7],land:!!r[8]}));
     for(const q of s)q.k=CK[q.c];
     const inT=new Uint8Array(s.length);j.trenches.forEach((t,i)=>{if(t.id!=='factorian')for(const k of t.steps)inT[k]=i+1});
-    VP.data={...j,v,s,inT};ui();
+    // chains of consecutive steps (one step's end = the next one's start) per drawing group, so each group is a few long paths, not 5,824 pieces
+    const chains=f=>{const out=[];let cur=null;for(let i=0;i<s.length;i++){const q=s[i];if(!f(q,i)){cur=null;continue}
+      if(cur&&cur.last===i-1&&cur.pts[cur.pts.length-1][0]===q.a[0]&&cur.pts[cur.pts.length-1][1]===q.a[1]){cur.pts.push(q.b);cur.last=i}
+      else{cur={pts:[q.a,q.b],last:i};out.push(cur)}}return out.map(c=>c.pts)};
+    const CH={landAll:chains(q=>q.land),landDiv:chains(q=>q.land&&q.k==='divergent'),trench:chains((q,i)=>inT[i])};
+    for(const k of ['convergent','divergent','transform'])CH[k]=chains(q=>q.k===k);
+    VP.data={...j,v,s,inT,CH};ui();
   }
   // --- geometry helpers ---
   function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
@@ -4134,9 +4140,9 @@ registerPlugin({name:'sats',
     return [la2/D2R,((lo2/D2R)%360+540)%360-180]}
   const hidden=lat=>isFit()&&lat<-60;
   const jumpOf=()=>st.proj==='flat'?W/2:isRoute()?R/2:Infinity;
-  function seg(c,a,b,J){ // one boundary step as a path piece (skips seams and the Best-fit cut at 60° S)
-    if(hidden(a[0])||hidden(b[0]))return;const p=proj(a[0],a[1]),q=proj(b[0],b[1]);
-    if(!isFinite(p[0])||!isFinite(q[0])||Math.abs(p[0]-q[0])>J||Math.abs(p[1]-q[1])>J)return;c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);
+  function chain(c,pts,J){ // a run of steps as one path, broken at seams, at the Best-fit cut (60° S) and at non-finite points
+    let px=null,py=null;for(const a of pts){if(hidden(a[0])){px=null;continue}const p=proj(a[0],a[1]);if(!isFinite(p[0])){px=null;continue}
+      if(px===null||Math.abs(p[0]-px)>J||Math.abs(p[1]-py)>J)c.moveTo(p[0],p[1]);else c.lineTo(p[0],p[1]);px=p[0];py=p[1]}
   }
   function latRing(c,lat){ // a circle of latitude (on the pole-centered flat maps: a ring r = (90 − lat) × 69.09 mi around the pole)
     const J=jumpOf();let px=null,py=null;c.beginPath();
@@ -4145,8 +4151,24 @@ registerPlugin({name:'sats',
     c.stroke();
   }
   // --- drawing ---
+  // The layer doesn't change with time, so it is drawn once per view into an offscreen canvas the size of the target's backing store
+  // (same transform, same zoom-divided line widths, same rim clip) and copied each frame; it is redrawn when the view, zoom, size or toggles change.
+  const PROTO_STROKE=CanvasRenderingContext2D.prototype.stroke;
   function draw(c,p){
-    if(!VP.on||!VP.data)return;const t0=performance.now(),D=VP.data,J=jumpOf();c.save();
+    if(!VP.on||!VP.data)return;const t0=performance.now(),m=c.getTransform(),tc=c.canvas;
+    const key=[tc.width,tc.height,m.a,m.b,m.c,m.d,m.e,m.f,st.proj,ROT.toFixed(4),W,H,R,CX,CY,isRoute()?RC.key:'',TXS,VZ.z,VZ.x,VZ.y,VP.vol,VP.bnd,VP.trn,VP.rdg,VP.gps,VP.rings,VP.color].join('|');
+    let E=VP.cache.get(tc);if(!E){E={cv:document.createElement('canvas'),k:''};if(VP.cache.size>=3)VP.cache.delete(VP.cache.keys().next().value);VP.cache.set(tc,E)}
+    if(E.k!==key){const o=E.cv.getContext('2d');if(E.cv.width!==tc.width||E.cv.height!==tc.height){E.cv.width=tc.width;E.cv.height=tc.height}
+      o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,E.cv.width,E.cv.height);o.setTransform(m);
+      o.stroke=c.stroke!==PROTO_STROKE?function(q){if(VZ.z===1||q)return PROTO_STROKE.apply(this,arguments);const n=this.getTransform(),z=VZ.z;this.setTransform(n.a/z,n.b/z,n.c/z,n.d/z,n.e,n.f);PROTO_STROKE.call(this);this.setTransform(n)}:PROTO_STROKE;
+      const prev=ctx;ctx=o;try{render(o)}finally{ctx=prev}E.k=key;VP.renders++}
+    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(E.cv,0,0);c.restore();
+    if(VP.sel&&!hidden(VP.sel.lat)){const [x,y]=proj(VP.sel.lat,VP.sel.lon);c.save();c.beginPath();c.arc(x,y,mk(11),0,7);c.lineWidth=2.5;c.strokeStyle='#1d2430';c.stroke();
+      c.beginPath();c.arc(x,y,mk(11)+2,0,7);c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke();c.restore()}
+    VP.ms=performance.now()-t0;VP.draws++;
+  }
+  function render(c){ // the whole layer, on an offscreen copy of the target (global ctx points at it, for rimPath())
+    const D=VP.data,J=jumpOf();c.save();
     if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
     c.lineCap='round';c.lineJoin='round';
     if(VP.rings){c.setLineDash([6,6]);c.strokeStyle='rgba(8,96,92,.75)';c.lineWidth=1.6;
@@ -4154,13 +4176,13 @@ registerPlugin({name:'sats',
     const showB=VP.bnd,showR=VP.rdg,showT=VP.trn;
     if(showB||showR||showT){
       // land casing under the boundary lines (on land vs underwater)
-      if(showB||showR){c.beginPath();for(const q of D.s)if(q.land&&(showB||q.k==='divergent'))seg(c,q.a,q.b,J);c.strokeStyle='rgba(176,124,48,.42)';c.lineWidth=7;c.stroke()}
+      if(showB||showR){c.beginPath();for(const P of D.CH[showB?'landAll':'landDiv'])chain(c,P,J);c.strokeStyle='rgba(176,124,48,.42)';c.lineWidth=7;c.stroke()}
       for(const k of ['transform','divergent','convergent']){
         if(!showB&&!(k==='divergent'&&showR))continue;
-        c.beginPath();for(const q of D.s)if(q.k===k)seg(c,q.a,q.b,J);
+        c.beginPath();for(const P of D.CH[k])chain(c,P,J);
         c.strokeStyle=KINDC[k];c.lineWidth=k==='transform'?1.4:2;c.setLineDash(k==='transform'?[5,4]:[]);c.stroke()}
       c.setLineDash([]);
-      if(showT){c.beginPath();for(let i=0;i<D.s.length;i++)if(D.inT[i])seg(c,D.s[i].a,D.s[i].b,J);c.strokeStyle='rgba(95,61,196,.9)';c.lineWidth=4.2;c.stroke();
+      if(showT){c.beginPath();for(const P of D.CH.trench)chain(c,P,J);c.strokeStyle='rgba(95,61,196,.9)';c.lineWidth=4.2;c.stroke();
         const a=mk(6);c.fillStyle='#5f3dc4';c.strokeStyle='#fff';c.lineWidth=1.5;
         for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);c.beginPath();c.moveTo(x-a,y-a*0.8);c.lineTo(x+a,y-a*0.8);c.lineTo(x,y+a*0.9);c.closePath();c.fill();c.stroke()}}
     }
@@ -4177,10 +4199,7 @@ registerPlugin({name:'sats',
       for(const g of Object.keys(cols)){const L=groups[g];if(!L)continue;c.beginPath();
         for(const v of L){const [x,y]=proj(v.lat,v.lon);c.moveTo(x,y-a);c.lineTo(x+a*0.9,y+a*0.62);c.lineTo(x-a*0.9,y+a*0.62);c.closePath()}
         c.fillStyle=cols[g];c.fill();c.stroke()}}
-    labels(c);
-    if(VP.sel&&!hidden(VP.sel.lat)){const [x,y]=proj(VP.sel.lat,VP.sel.lon);c.beginPath();c.arc(x,y,mk(11),0,7);c.lineWidth=2.5;c.strokeStyle='#1d2430';c.stroke();
-      c.beginPath();c.arc(x,y,mk(11)+2,0,7);c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke()}
-    c.restore();VP.ms=performance.now()-t0;VP.draws++;
+    labels(c);c.restore();
   }
   function labels(c){
     const D=VP.data,fs=fpx(12,11),z=VZ.z;c.textAlign='center';c.textBaseline='middle';
@@ -4202,15 +4221,16 @@ registerPlugin({name:'sats',
     const gcd=(a,b)=>Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*D2R)*Math.sin(b.lat*D2R)+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((a.lon-b.lon)*D2R))))/D2R;
     const score=(lat,lon,pri)=>{if(hidden(lat))return Infinity;if(mx==null){const d=gcd(q,{lat,lon});return d<1.6?d/1.6+pri:Infinity}
       const [x,y]=proj(lat,lon),d=Math.hypot(x-mx,y-my);return d<=tol?d/tol+pri:Infinity};
-    const take=(sc,o)=>{if(sc<(best?best.sc:Infinity))best={sc,...o}};
+    const take=(sc,o)=>{if(sc<(best?best.sc:Infinity))best={sc,...o}},near=[];
     if(VP.trn)for(const t of D.trenches)take(score(t.lat,t.lon,0),{kind:'trench',o:t,lat:t.lat,lon:t.lon});
-    if(VP.vol)for(const v of D.v)take(score(v.lat,v.lon,0.05),{kind:'volcano',o:v,lat:v.lat,lon:v.lon});
+    if(VP.vol)for(const v of D.v){const sc=score(v.lat,v.lon,0.05);if(sc<Infinity)near.push([sc,v]);take(sc,{kind:'volcano',o:v,lat:v.lat,lon:v.lon})}
     if(VP.gps)for(const g of D.gps)take(score(g.lat,g.lon,0.1),{kind:'gps',o:g,lat:g.lat,lon:g.lon});
     if(VP.rdg)for(const g of D.ridges)take(score(g.lat,g.lon,0.3),{kind:'ridge',o:g,lat:g.lat,lon:g.lon});
     if(VP.bnd||VP.rdg||VP.trn)D.s.forEach((s,i)=>{if(!VP.bnd&&!(VP.rdg&&s.k==='divergent')&&!(VP.trn&&D.inT[i]))return;
       const la=(s.a[0]+s.b[0])/2,lo=Math.abs(s.a[1]-s.b[1])<180?(s.a[1]+s.b[1])/2:s.a[1];
       take(score(la,lo,D.inT[i]&&VP.trn?0.4:0.6),{kind:D.inT[i]&&VP.trn?'trench':'step',o:D.inT[i]&&VP.trn?D.trenches[D.inT[i]-1]:s,step:s,lat:la,lon:lo})});
     if(VP.rings&&!best){const r=(90-q.lat)*MI;best={kind:'ring',lat:q.lat,lon:q.lon,r}}
+    if(best&&best.kind==='volcano')best.also=near.sort((a,b)=>a[0]-b[0]).map(a=>a[1]).filter(v=>v!==best.o).slice(0,4);
     return best;
   }
   function selHTML(b){
@@ -4221,7 +4241,8 @@ registerPlugin({name:'sats',
         `<div><span>Type</span> ${esc(v.type||'—')} · <span>summit</span> ${v.el==null?'—':ftm(v.el)}</div>`+
         `<div><span>Last known eruption</span> ${esc(v.le)} <span>(GVP list of 22 Mar 2026; the GVP page has the latest)</span></div>`+
         `<div><span>Tectonic setting</span> ${esc(v.ts||'not given')}</div>`+
-        `<div><span>Flat model</span> (90 − ${v.lat.toFixed(2)}) × 69.09 = ${r(v.lat)} from the North Pole · <a href="${url}" target="_blank" rel="noopener">GVP page ↗</a></div>`}
+        `<div><span>Flat model</span> (90 − ${v.lat.toFixed(2)}) × 69.09 = ${r(v.lat)} from the North Pole · <a href="${url}" target="_blank" rel="noopener">GVP page ↗</a></div>`+
+        (b.also&&b.also.length?`<div><span>Also under your finger</span> ${b.also.map(o=>esc(o.name)).join(', ')} (zoom in to pick one)</div>`:'')}
     if(b.kind==='trench'){const t=b.o,f=t.pm?` ± ${t.pm}`:'',e5=t.etopo5,e25=t.etopo25;
       return `<div><span>Trench</span> <b>${esc(t.name)}</b> · ${esc(t.deep)}</div>`+
         `<div><span>Published depth</span> <b>${n0(t.d)}${f} m</b> (${n0(t.d*FT)} ft) at ${fmtPt(t.lat,t.lon)}${t.loc_note?` (${esc(t.loc_note)})`:''}</div>`+
@@ -4231,7 +4252,7 @@ registerPlugin({name:'sats',
         `<div><span>Trench line</span> PB2002 ${t.line_cls.join('/')} steps, ${n0(t.km/KMMI)} mi (${n0(t.km)} km)${t.r?` · flat model: from ${n0(t.r[0])} to ${n0(t.r[1])} mi from the pole`:''}</div>`}
     if(b.kind==='gps'){const g=b.o,sp=Math.hypot(g.vn,g.ve),az=(Math.atan2(g.ve,g.vn)/D2R+360)%360;
       return `<div><span>GPS station (measured)</span> <b>${g.id}</b> · ${fmtPt(g.lat,g.lon)}</div>`+
-        `<div><span>Velocity</span> north ${g.vn.toFixed(1)} ± ${g.sn.toFixed(1)}, east ${g.ve.toFixed(1)} ± ${g.se.toFixed(1)} mm/yr; speed √(${g.vn.toFixed(1)}² + ${g.ve.toFixed(1)}²) = <b>${sp.toFixed(1)} mm/yr</b> (${(sp/25.4).toFixed(2)} in/yr) toward ${az.toFixed(0)}° (${comp(az)})</div>`+
+        `<div><span>Velocity</span> north ${sg1(g.vn)} ± ${g.sn.toFixed(2)}, east ${sg1(g.ve)} ± ${g.se.toFixed(2)} mm/yr; speed √(${sq(g.vn)} + ${sq(g.ve)}) = <b>${sp.toFixed(1)} mm/yr</b> (${(sp/25.4).toFixed(2)} in/yr) toward ${az.toFixed(0)}° (${comp(az)})</div>`+
         `<div><span>Frame</span> IGS14 (motion against the Earth as a whole), JPL GNSS time series</div>`}
     if(b.kind==='ridge'){const g=b.o;return `<div><span>Ridge / rift</span> <b>${esc(g.name)}</b> · ${esc(g.type)}${g.land?' · on land':' · underwater'}</div>`+
       `<div><span>PB2002 here</span> ${CN[g.cls]}; model opening rate ${Math.abs(g.vdiv).toFixed(1)} mm/yr (relative speed ${g.v.toFixed(1)} mm/yr; Bird 2003 model, not a measurement)</div>`}
