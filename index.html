@@ -4217,19 +4217,19 @@ registerPlugin({name:'sats',
     const D=VP.data,fs=fpx(12,11),z=VZ.z,x0=VZ.x,x1=VZ.x+W/z,y0=VZ.y,y1=VZ.y+H/z,boxes=[];c.textAlign='center';c.textBaseline='middle';
     // anchors off screen are skipped (not dragged to the edge); a label that would collide tries one line up, then one line down
     const put=(t,x,y,ink,lw,halo)=>{const w=c.measureText(t).width,h=fs*1.15,pad=fs*0.3;
-      if(x+w/2<x0||x-w/2>x1||y<y0||y>y1)return;
-      if(w+2*pad>=x1-x0)return;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);
+      if(x+w/2<x0||x-w/2>x1||y<y0||y>y1)return false;
+      if(w+2*pad>=x1-x0)return false;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);
       for(const dy of [0,-h,h]){const yy=y+dy;if(yy<y0+h/2||yy>y1-h/2)continue;
         const b=[x-w/2-pad*0.5,yy-h/2,x+w/2+pad*0.5,yy+h/2];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
-        boxes.push(b);haloText(c,t,x,yy,ink,lw,halo);return}};
+        boxes.push(b);haloText(c,t,x,yy,ink,lw,halo);return true}return false};
     if(AZ()){ // keep clear of the N. Pole dot and label the app draws (same spot and size as the base map)
       const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY],pf=fpx(13,12),ly=ny+Math.max(mk(14),pf*0.95);c.font=`600 ${pf}px system-ui`;const pw=c.measureText('N. Pole').width;
       boxes.push([nx-mk(4),ny-mk(4),nx+mk(4),ny+mk(4)],[nx-pw/2-pf*0.3,ly-pf*0.65,nx+pw/2+pf*0.3,ly+pf*0.65])}
     c.font=`600 ${fs}px system-ui`;
     if(VP.rdg){const MAJOR=new Set(['Mid-Atlantic Ridge','East Pacific Rise','East African Rift','Iceland','Southwest Indian Ridge','Southeast Indian Ridge','Gakkel Ridge']);
       for(const g of D.ridges){if(hidden(g.lat)||(z<1.6&&!MAJOR.has(g.name)))continue;const [x,y]=proj(g.lat,g.lon);
-        put(g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
-        if(z>=1.6){c.font=`${fpx(11,10)}px system-ui`;put(g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
+        const shown=put(g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
+        if(shown&&z>=1.6){c.font=`${fpx(11,10)}px system-ui`;put(g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
     if(VP.trn&&z>=1.8){for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);
       put(`${t.deep==='deepest point'||t.deep.startsWith('unnamed')?t.name:t.deep} · ${n0(t.d)} m`,x,y+mk(6)+fs*0.8,'#3b2a8a',fs*0.3,'rgba(255,255,255,.92)')}}
     if(VP.bnd){c.font=`italic 600 ${fpx(12.5,11)}px system-ui`;
