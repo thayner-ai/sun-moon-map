@@ -249,7 +249,7 @@ function scoreFlat(A,M,opt){opt=opt||{};const out={};
    const ok=!worst||worst.flux<=TOL.ghost;out.T6={s:ok?'ok':'bad',v:worst?`${worst.flux.toExponential(1)} Sun`:'none',m:rows.join('\n')+`\nRule: no image brighter than the full Moon, 1 ÷ ${Math.round(MOON_SUN).toLocaleString()} = ${TOL.ghost.toExponential(2)} of the Sun`}}
   // T7 night is dark: local midnight, Dec 21 2025 (direct Sun + light returned by the dome, traced)
   {const rows=[];let worst=0;const nightInd=opt.nightInd||{};for(const [k,c] of Object.entries(CITIES)){const t=Date.UTC(2025,11,21,-c.tz),s=subsolar(A,new Date(t)),v=directView(M,s,c.lat,c.lon);
-     const ind=nightInd[k]!=null?nightInd[k]:0,tot=(v.vis?v.bright:0)+ind;worst=Math.max(worst,tot);rows.push(`${k}: direct ${v.vis?v.bright.toExponential(2):'0'}, returned ${ind?ind.toExponential(2):'0'} → ${tot?tot.toExponential(2):'0'}`)}
+     const ind=nightInd[k]!=null?nightInd[k]:0,tot=(v.vis?v.bright:0)+ind;worst=Math.max(worst,tot);rows.push(`${k}: direct ${v.vis?v.bright.toExponential(2):'0'}, returned (night-side mean at ${k} midnight) ${ind?ind.toExponential(2):'0'} → ${tot?tot.toExponential(2):'0'}`)}
    out.T7={s:worst<=TOL.night?'ok':'bad',v:worst?`${worst.toExponential(1)}`:'0',m:rows.join('\n')+'\n(fraction of the Sun overhead)\nRule: ≤ 1e-6. Measured: moonless clear night 0.002 lux ÷ direct sun 32,000–100,000 lux ≈ 2e-8 to 6e-8'}}
   return out}
 function flatDist(A,M,o,ms){const s=subsolar(A,new Date(ms)),p=feXY(o.lat,o.lon),q=feXY(s.lat,s.lon);return Math.hypot(p[0]-q[0],p[1]-q[1])}
@@ -265,7 +265,8 @@ function scoreGlobe(A){const out={},D1=2*R_SUN_KM;
      if(er>TOL.timeMin||es>TOL.timeMin)ok=false;rows.push(`${k}: globe ${r}–${s}, table ${c.rise}–${c.set}`)}out.T4={s:ok?'ok':'bad',v:ok?'all within 10 min':'off',m:rows.join('\n')}}
   {const du=globeSetDuration(A,OSTIA.lat,OSTIA.lon,new Date(Date.UTC(2011,1,2,6)));out.T5={s:du>=TOL.durLo&&du<=TOL.durHi?'ok':'bad',v:`${Math.round(du)} s`,m:`Lower limb on the horizon → upper limb gone (standard refraction, sea-level eye): ${du.toFixed(0)} s; measured 190 ± 1 s`}}
   out.T6={s:'ok',v:'none',m:'No dome, so no reflected Sun.'};
-  {let hi=-90;for(const [k,c] of Object.entries(CITIES))hi=Math.max(hi,globeView(A,new Date(Date.UTC(2025,11,21,-c.tz)),c.lat,c.lon).el);out.T7={s:hi<-18?'ok':'bad',v:'0',m:`Highest Sun altitude at local midnight among the five cities: ${hi.toFixed(1)}° (below −18°: astronomical night)`}}
+  {const rows=[];let worst=0;for(const [k,c] of Object.entries(CITIES)){const g=globeView(A,new Date(Date.UTC(2025,11,21,-c.tz)),c.lat,c.lon),dir=g.el>-0.833?Math.max(0,Math.sin(g.el*D)):0;worst=Math.max(worst,dir);rows.push(`${k}: direct ${dir?dir.toExponential(2):'0'} (Sun ${g.el.toFixed(1)}°), returned 0 (no dome) → ${dir?dir.toExponential(2):'0'}`)}
+   out.T7={s:worst<=TOL.night?'ok':'bad',v:worst?worst.toExponential(1):'0',m:rows.join('\n')+'\n(fraction of the Sun overhead)\nRule: ≤ 1e-6, the same rule as the flat columns'}}
   return out}
 
 const api={nightReturned,inCone,CITIES,OSTIA,TOL,scoreFlat,scoreGlobe,flatDist,hm,D,MI,RIM,R_E,R_SUN_KM,N,MOON_SUN,feXY,subsolar,defaults,hLayer,nTop,gradOf,refrRun,refrElev,directView,globeView,globeEvents,globeSetDuration,

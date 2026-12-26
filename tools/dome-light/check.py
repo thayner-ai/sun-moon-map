@@ -75,7 +75,7 @@ check("rim radius 180 x 69.09", RIM, 12436.2, 0.01)
 hl = (1.000273 - 1) / (0.13 / R_E)
 check("layer thickness 0.000273 / (0.13 / 3958.8 mi)", hl, 8.3134, 0.001)
 check("lowest escaping ray acos(1/1.000273)", math.acos(1 / 1.000273) / D, 1.3389, 0.0005)
-check("Sun / full Moon 10^((26.832-12.74)/2.5)", 10 ** ((26.832 - 12.74) / 2.5), 433500, 600)
+check("Sun / full Moon 10^((26.832-12.74)/2.5)", 10 ** ((26.832 - 12.74) / 2.5), 433311, 1)
 print("-- flat geometry")
 el_noon = math.atan2(3000, 4047) / D
 print(f"   Sun at 3,000 mi seen from 4,047 mi away: atan(3000/4047) = {el_noon:.3f} deg")

@@ -35,9 +35,9 @@ details.card>.b{padding:0 12px 12px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 input[type=number],input[type=date],select{font:16px system-ui,sans-serif;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
 input[type=number]{width:130px}
-input[type=range]{flex:1 1 160px;min-width:120px;height:30px}
+input[type=range]{flex:1 1 160px;min-width:120px;height:40px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
-.seg button,.btn{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 11px;border-radius:999px;cursor:pointer;touch-action:manipulation}
+.seg button,.btn{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 11px;min-height:40px;border-radius:999px;cursor:pointer;touch-action:manipulation}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .met{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mute)}
@@ -51,7 +51,7 @@ input[type=range]{flex:1 1 160px;min-width:120px;height:30px}
 .key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:6px}
 .key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
 .key i.sw{height:10px;border:0;width:12px}
-.chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;font-family:inherit;text-align:left;line-height:1.3}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;min-height:40px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;font-family:inherit;text-align:left;line-height:1.3}
 .c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
 .c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
 .c-ns{background:rgba(163,175,192,.12);color:var(--np);border-color:rgba(163,175,192,.35)}
@@ -77,7 +77,7 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
 <h1>Dome light: a local Sun under a dome, traced and scored</h1>
 <p class="sub">Built 12/26/2026 on request: "Is it possible that an atmospheric reflection and/or local sun cause a distorted light array around the world due to the dome or firmament? Can that be mapped?" and "Like a snow globe maybe?" This page builds each version the way its proponents describe it, traces the light in 3D, maps where it lands, and scores every model against the same measurements with the same rule.</p>
 
-<div class="card read"><b>Read first.</b> The flat disk is the app's own: the North Pole at the center, each place (90 − latitude) × 69.09 mi out, the rim (South Pole) at 180 × 69.09 = 12,436 mi. A Sun of the chosen height sits over the point where the real Sun is overhead (astronomy-engine). The dome is a shell meeting the rim. Three optics are offered: a <b>mirror</b> dome, a <b>snow-globe</b> shell (glass with air or water inside, real refraction, Fresnel reflection and total internal reflection), and <b>air refraction only</b>. Everything below updates as you change the controls. The scorecard (card 5) runs every model through the same seven tests and the same tolerances, written down before the flat columns were computed.</div>
+<div class="card read"><b>Read first.</b> The flat disk is the app's own: the North Pole at the center, each place (90 − latitude) × 69.09 mi out, the rim (South Pole) at 180 × 69.09 = 12,436 mi. A Sun of the chosen height sits over the point where the real Sun is overhead (astronomy-engine). The dome is a shell meeting the rim. Three optics are offered: a <b>mirror</b> dome, a <b>snow-globe</b> shell (glass with air or water inside, real refraction, Fresnel reflection and total internal reflection), and <b>air refraction only</b>. Everything below updates as you change the controls. The scorecard (card 5) runs every model through the same seven tests and the same tolerances, set from the measurements and the globe's own error.</div>
 
 <details class="card" id="c1" open><summary><span class="n">1</span><h2>Model controls</h2><span class="arr">▸</span></summary><div class="b">
   <div class="fld"><span class="lbl">Date and time (UTC)</span>
@@ -120,7 +120,7 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
 <details class="card" id="c2" open><summary><span class="n">2</span><h2>Side view: dome, Sun and ray paths</h2><span class="arr">▸</span></summary><div class="b">
   <p class="note">A slice through the center of the disk and the Sun. Rays in this slice stay in it (the dome is round), so these paths are exact. Drawn to scale.</p>
   <div class="fig"><svg id="side" viewBox="0 0 1000 560" role="img" aria-label="Side view of the dome, Sun and rays"></svg></div>
-  <div class="key"><span><i style="border-color:#f2c14e"></i>Sunlight to the ground</span><span><i style="border-color:#ff5fa2"></i>After a dome reflection</span><span><i style="border-color:#8a94a6"></i>Leaves through the shell</span><span><i style="border-color:#7fd1ff;border-top-style:dashed"></i>Town's line of sight</span></div>
+  <div class="key"><span><i style="border-color:#f2c14e"></i>Straight from the Sun</span><span><i style="border-color:#ff5fa2"></i>After a dome reflection</span><span><i style="border-color:#8a94a6"></i>Leaves through the shell</span><span><i style="border-color:#7fd1ff;border-top-style:dashed"></i>Town's line of sight</span></div>
 </div></details>
 
 <details class="card" id="c3" open><summary><span class="n">3</span><h2>Top view: where the light lands</h2><span class="arr">▸</span></summary><div class="b">
@@ -143,7 +143,7 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
 </div></details>
 
 <details class="card" id="c5" open><summary><span class="n">5</span><h2>Scorecard: every model, the same tests, the same tolerances</h2><span class="arr">▸</span></summary><div class="b">
-  <p class="note">The flat columns share your Sun height, Sun size, light pattern, dome height and ground reflection; each uses its own optics settings from card 1. Tap any result to see its arithmetic. Not scorable means the model gives no answer to that question.</p>
+  <p class="note">The flat columns share your Sun height, Sun size, light pattern, dome height and ground reflection; each uses its own optics settings from card 1. Tap any result to see its arithmetic. Not scorable means the model gives no answer to that question. The mirror and snow-globe totals depend on ground reflection (card 1): with Earth's albedo 0.294 (the default) their night side gets 3.2e-2 and 1.1e-3 of the Sun and T7 misses; with none, T7 matches.</p>
   <p class="met" id="scS"></p>
   <div class="tot" id="tot"></div>
   <div id="tests"></div>
@@ -159,6 +159,15 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
   <p><b>The Sun itself.</b> If the Sun and the town are both inside the dome, the straight line between them runs through the same air (or water). A shell above them doesn't touch that line, so a mirror or glass dome can't move the Sun's direction, its rise and set times, or its size. It can only <b>add</b> light: reflected images ("ghost suns") and light sent back onto the night side.</p>
   <p><b>Like a snow globe?</b> A snow globe bends your view of things <b>outside</b> the glass, seen from inside, or of things inside, seen from outside. Inside the water, a figure and a light bulb next to it see each other straight. The glass also reflects: about 4% at each glass face facing air or vacuum, and 100% (total internal reflection) for light hitting the outer face at a slant past the critical angle. Card 1 shows those angles for the materials you choose.</p>
   <p><b>Air.</b> Real air bends light down a little (k ≈ 0.13). On a flat disk that lifts the Sun slightly; it can't bring a 3,000 mi high Sun down to the horizon. The air's whole refractivity, n − 1 = 0.000273, caps the lift at about 1.3° even for a grazing ray. A reversed, much stronger gradient (negative k, as over hot ground) can make a Sun drop to the horizon in the model; you can try it, and the scorecard shows what else changes.</p>
+  <p><b>A Sun set in or above the firmament.</b> Genesis 1:17 says the lights were set "in the firmament of the heaven." A Sun in or beyond the shell would send its light across the shell (and through any water beyond it), so the direction and size we see would shift with the angle it crosses at. The Reflected Sun model (card 1, optics (d)) traces one version of this: a source above the dome, at its top, or under the disk, seen only by its image in the dome.</p>
+  <p><b>Air that varies sideways.</b> Mode (c) layers the air by height only (the same everywhere across the disk). Air that changes from place to place (fronts, hot deserts beside cold seas) is not tested here.</p>
+  <p><b>Settings tried</b> (scored with the page's rules, ground albedo 0.294):</p>
+  <ul class="srcs"><li>Spotlight half-angle 30°: the Sun is never up at Ostia on Feb 2, 2011, so T1 is Not scorable; 2 of 7.</li>
+  <li>Sun at 15,000 mi (app spotlight 8,794 mi): T1 0.894; the light goes out with the Sun still 59.6° up; 2 of 7.</li>
+  <li>Sun at 3,295 mi: T1 0.556; 2 of 7.</li>
+  <li>Refraction k = −20 in a 30 mi layer: T1 0.823, T5 256 s, T3 up 2 h; still 2 of 7 (and the index at the layer top, 1.1518, is beyond any air).</li>
+  <li>Ice shell with water inside and beyond: T1–T6 the same as no dome; returned light at night 5.4e-5 of the Sun, so T7 misses (1 of 7). With no ground reflection it matches the no-dome column.</li>
+  <li>Lamp (light in all directions): no dome 2 of 7 + 1 Not scorable; mirror 1 of 7 (ghost Sun 0.25 of the Sun); snow globe 1 of 7 (ghost 2.1e-2); refraction 2 of 7.</li></ul>
   <p class="note">Simplifications, stated: the Sun is a sphere of uniform brightness with a hard-edged cone; the shell has no absorption; at each glass face the ray is reflected or passed at random in proportion to the Fresnel reflectance for unpolarized light; ground-reflected light leaves in all directions (Lambert) and is traced straight; the glass shell's outer face is an ellipsoid with semi-axes larger by the thickness. Ghost images are found by searching the dome for points where angle in = angle out, with a thin-shell reflectance for the snow globe.</p>
 </div></details>
 
@@ -168,18 +177,18 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
 <li>Voliva: "The sun is only 32 miles across and not more than 3,000 miles from the earth": <a href="https://en.wikipedia.org/wiki/Wilbur_Glenn_Voliva" target="_blank" rel="noopener">Wikipedia, "Wilbur Glenn Voliva"</a>; the heights implied by Rowbotham's and Voliva's own examples (2,606 to 3,820 mi): <a href="https://www.nmsr.org/wp-content/uploads/2026/07/Height-of-Sun-FE.pdf" target="_blank" rel="noopener">NMSR, "Height of Sun FE" (PDF)</a></li>
 <li>3,295 mi: this app's least-squares fit to measured noon Sun angles (Evidence page, Test 8); spotlight radius 8,794 mi: the app's Flat-Earth view</li>
 <li>Firmament as "the vast solid dome" of the Genesis narrative: <a href="https://en.wikipedia.org/wiki/Firmament" target="_blank" rel="noopener">Wikipedia, "Firmament"</a>; "the waters which were above the firmament": Genesis 1:7 (KJV)</li>
-<li>Refractive indices (sodium D line, 589 nm): air 1.000273, water 1.333, crown glass 1.50–1.54, fused silica 1.458, ice 1.31: <a href="https://en.wikipedia.org/wiki/List_of_refractive_indices" target="_blank" rel="noopener">Wikipedia, "List of refractive indices"</a></li>
+<li>Refractive indices: air 1.000273, crown glass 1.50–1.54, ice 1.31; at 589.29 nm: water 1.333, fused silica 1.458: <a href="https://en.wikipedia.org/wiki/List_of_refractive_indices" target="_blank" rel="noopener">Wikipedia, "List of refractive indices"</a></li>
 <li>Refraction coefficient k = 0.13 (Gauss value): <a href="https://ddfe.curtin.edu.au/models/ERTM2160/pdf/Hirt2010_JGR_D21102_refraction_av.pdf" target="_blank" rel="noopener">Hirt et al. 2010, J. Geophys. Res. 115, D21102</a></li>
 <li>Earth's Bond albedo 0.294; Sun radius 695,700 km; apparent diameter 1,887″ to 1,952″ over the year (1,919″ at 1 AU): <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html" target="_blank" rel="noopener">NASA Earth fact sheet</a>, <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noopener">NASA Sun fact sheet</a></li>
 <li>Sun size at sunset, Ostia, Feb 2, 2011: sunset took 190 ± 1 s, vertical diameter 1,970 ± 10″ (ephemeris 1,947.6″): <a href="https://arxiv.org/pdf/1106.2201" target="_blank" rel="noopener">Sigismondi, arXiv:1106.2201</a></li>
 <li>Sun filmed at 11°, 47° and 66° altitude on one day with no change in size (Dave Greg, New Zealand, Feb 12, 2016; no numbers given): <a href="https://www.metabunk.org/goto/post?id=188043" target="_blank" rel="noopener">Metabunk</a></li>
 <li>Setting Sun: horizontal width stays 32′ while refraction squashes the vertical: <a href="https://arxiv.org/pdf/physics/0204060" target="_blank" rel="noopener">Néda &amp; Volkán, "Flatness of the setting Sun"</a>; sunset is the moment the upper limb disappears below the horizon: <a href="https://en.wikipedia.org/wiki/Sunset" target="_blank" rel="noopener">Wikipedia, "Sunset"</a></li>
 <li>Equinox: "The sun rises due east and sets due west … no matter where you live on Earth (except at the North and South Poles)": <a href="https://earthsky.org/tonight/equinox-sun-rises-due-east-and-sets-due-west" target="_blank" rel="noopener">EarthSky, Sep 20, 2026</a></li>
-<li>South Pole: "just one sunrise and one sunset per year", "the sun circling overhead the entire summer": <a href="https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness" target="_blank" rel="noopener">NOAA (Apr 4, 2024)</a>; December "Up all day", 23.5° at solar noon Dec 21: <a href="https://www.timeanddate.com/sun/antarctica/south-pole?month=12" target="_blank" rel="noopener">timeanddate (computed table)</a>; 24-hour Sun time-lapse, Dec 20, 2018: <a href="https://usap.gov/news/4603" target="_blank" rel="noopener">USAP</a></li>
+<li>South Pole: "just one sunrise and one sunset per year", "the sun circling overhead the entire summer": <a href="https://www.noaa.gov/stories/sunset-at-south-pole-signals-6-months-of-darkness" target="_blank" rel="noopener">NOAA (Apr 4, 2024)</a>; December "Up all day", 23.5° at solar noon Dec 21: <a href="https://www.timeanddate.com/sun/antarctica/south-pole?month=12&amp;year=2025" target="_blank" rel="noopener">timeanddate (computed table)</a>; a 24-hour Sun time-lapse from Antarctica (the SALSA field camp, not the South Pole), Dec 20, 2018: <a href="https://usap.gov/news/4603" target="_blank" rel="noopener">USAP</a></li>
 <li>Sunrise/sunset Dec 21, 2025 (computed tables): timeanddate for Sydney, Buenos Aires, Cape Town, New York; NAOJ for Tokyo; listed with links in EVIDENCE-SOURCES.md (Test 2)</li>
-<li>Sun magnitude −26.832, full Moon −12.74, 5 magnitudes = 100×: <a href="https://en.wikipedia.org/wiki/Apparent_magnitude" target="_blank" rel="noopener">Wikipedia, "Apparent magnitude"</a> → Sun ÷ full Moon = 10^((26.832 − 12.74) ÷ 2.5) ≈ 433,500</li>
+<li>Sun magnitude −26.832, full Moon −12.74, 5 magnitudes = 100×: <a href="https://en.wikipedia.org/wiki/Apparent_magnitude" target="_blank" rel="noopener">Wikipedia, "Apparent magnitude"</a> → Sun ÷ full Moon = 10^((26.832 − 12.74) ÷ 2.5) ≈ 433,311</li>
 <li>Moonless clear night with airglow 0.002 lux; direct sunlight 32,000–100,000 lux: <a href="https://en.wikipedia.org/wiki/Lux" target="_blank" rel="noopener">Wikipedia, "Lux"</a></li>
-<li>The only reported "mock suns" are sun dogs: sunlight through hexagonal ice crystals in cirrus, at 22°: <a href="https://www.metoffice.gov.uk/learning/optics/parhelion" target="_blank" rel="noopener">Met Office, "Parhelion"</a>. No report of a steady second Sun or bright ring from a sky dome was found; that test rests on an absence of reports.</li>
+<li>The only reported extra suns (this page's term: "mock suns") are sun dogs: sunlight through hexagonal ice crystals in cirrus, at 22°: <a href="https://www.metoffice.gov.uk/learning/optics/parhelion" target="_blank" rel="noopener">Met Office, "Parhelion"</a>. No report of a steady second Sun or bright ring from a sky dome was found; that test rests on an absence of reports.</li>
 <li>Ephemeris: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">astronomy-engine</a> (Don Cross, MIT), the app's vendored copy. Checks: tools/dome-light/check.py.</li>
 </ul></div></details>
 </main>
@@ -191,7 +200,7 @@ th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertic
 'use strict';
 const A=Astronomy,L=DomeLight,D=Math.PI/180,RIM=L.RIM,$=id=>document.getElementById(id);
 const fmt=(x,d=0)=>x==null||!isFinite(x)?'—':x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const M=L.defaults();M.albedo=0;
+const M=L.defaults();M.albedo=0.294; // Earth's measured albedo: the dome columns' night-side totals depend on it (stated with the totals)
 const st={day:Date.UTC(2026,11,21),min:720,view:'all',town:'New York',tap:null};
 const TOWNS={...L.CITIES,'Ostia (Rome)':{...L.OSTIA},'South Pole (rim)':{lat:-89.9,lon:0,tz:12},McMurdo:{lat:-77.846,lon:166.676,tz:13},Reykjavik:{lat:64.1466,lon:-21.9426,tz:0},Quito:{lat:-0.1807,lon:-78.4678,tz:-5},Denver:{lat:39.7392,lon:-104.9903,tz:-7},Ushuaia:{lat:-54.8019,lon:-68.303,tz:-3}};
 const tNow=()=>st.day+st.min*6e4;
@@ -210,8 +219,8 @@ function syncUI(){
   $('snowM').textContent=`Straight-on reflection, inner face: ((${nS} − ${nI}) ÷ (${nS} + ${nI}))² = ${(r0*100).toFixed(2)}%\nOuter face: ((${nS} − ${nO}) ÷ (${nS} + ${nO}))² = ${(r1*100).toFixed(2)}%\nBoth faces with repeat bounces: ${(tot*100).toFixed(2)}%\n`+
     (crit?`Total internal reflection past ${crit.toFixed(2)}° from straight-on (sin θ = ${nO} ÷ ${nI}, Snell's law through the shell)`:`No total internal reflection at the outer face (inside index ${nI} ≤ beyond ${nO})`)+(critIn?`\nInner face also reflects totally past ${critIn.toFixed(2)}° (${nS} ÷ ${nI})`:'');
   const hl=L.hLayer(M),nt=L.nTop(M),g=L.gradOf(M),lo=Math.acos(Math.min(1,Math.min(L.N.air,nt)/L.N.air))/D;
-  $('refrM').textContent=`Ground index n₀ = 1.000273; gradient dn/dz = −k ÷ 3,959 mi = ${(-M.k/L.R_E).toExponential(3)} per mi\nLayer ${fmt(hl,2)} mi thick${M.hL==null?' (auto: 0.000273 ÷ |gradient|, where the air runs out of refractivity)':''}; index at its top ${nt.toFixed(6)}\nEffective k in the layer = ${(-g*L.R_E).toFixed(3)}\nLowest ray that leaves the layer: ${lo.toFixed(3)}° up (cos e = n_top ÷ n₀)`;
-  const w=[];if(M.H>=M.domeC*0.98)w.push('The Sun is at or above the dome top: raise the dome.');if(M.mode==='refr'&&hl>=M.H-1)w.push('The layer reaches the Sun: it was capped just below it.');
+  $('refrM').textContent=`Ground index n₀ = 1.000273; gradient dn/dz = −k ÷ 3,959 mi = ${(-M.k/L.R_E).toExponential(3)} per mi\nLayer ${fmt(hl,2)} mi thick${M.hL==null?(M.k>=0?' (auto: 0.000273 ÷ |gradient|, where the air runs out of refractivity)':' (auto, capped below the Sun: with k < 0 the index rises with height, so air never runs out; set a thickness)'):''}; index at its top ${nt.toFixed(6)}\nEffective k in the layer = ${(-g*L.R_E).toFixed(3)}\nLowest ray that leaves the layer: ${lo.toFixed(3)}° up (cos e = n_top ÷ n₀)`;
+  const w=[];if(M.H>=M.domeC*0.98)w.push('The Sun is at or above the dome top: raise the dome.');if(M.mode==='refr'&&hl>=M.H-1)w.push('The layer reaches the Sun: it was capped just below it.');if(M.mode==='refr'&&nt>1.001)w.push(`Index at the top of the layer is ${nt.toFixed(4)}: beyond any air (sea-level air is 1.000273; water is 1.333).`);
   $('warn').hidden=!w.length;$('warn').textContent=w.join(' ');
   const d=new Date(st.day);$('dt').value=d.toISOString().slice(0,10);$('tm').value=st.min;$('tmL').textContent=`${String(Math.floor(st.min/60)).padStart(2,'0')}:${String(st.min%60).padStart(2,'0')} UTC`;
   const s=L.subsolar(A,new Date(tNow())),p=L.feXY(s.lat,s.lon);$('subL').textContent=`Sun overhead at ${fmt(Math.abs(s.lat),2)}° ${s.lat<0?'S':'N'}, ${fmt(Math.abs(s.lon),2)}° ${s.lon<0?'W':'E'} → on the disk ${fmt(Math.hypot(p[0],p[1]))} mi from the center (astronomy-engine)`;
@@ -252,7 +261,7 @@ function drawSide(){const svg=$('side'),W=1000,c=M.domeC,zmax=Math.max(c+(M.mode
   const gh=L.ghosts(M,sp,L.obs3(tw.lat,tw.lon));for(const g of gh.slice(0,3)){const gs=g.P[0]*ux+g.P[1]*uy;h+=`<line x1="${X(tS)}" y1="${Y(0)}" x2="${X(gs)}" y2="${Y(g.P[2])}" stroke="#ff5fa2" stroke-dasharray="3 4"/><line x1="${X(gs)}" y1="${Y(g.P[2])}" x2="${X(sS)}" y2="${Y(M.H)}" stroke="#ff5fa2" stroke-dasharray="3 4"/><circle cx="${X(gs)}" cy="${Y(g.P[2])}" r="5" fill="#ff5fa2"/>`}
   h+=`<text x="${X(-RIM)}" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text><text x="${X(0)}" text-anchor="middle" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">North Pole</text><text x="${X(RIM)}" text-anchor="end" y="${Hh-band/2+fs*0.35}" fill="#cfd8e6" font-size="${fs}">rim (South Pole)</text>`;
   h+=`<text x="${X(sS)>W*0.6?X(sS)-12:X(sS)+12}" text-anchor="${X(sS)>W*0.6?'end':'start'}" y="${Y(M.H)-12}" fill="#f2c14e" font-size="${fs}">Sun, ${fmt(M.H)} mi up</text><text x="12" y="${fs+4}" fill="#cfd8e6" font-size="${fs}">Dome ${fmt(c)} mi high · ${{none:'no dome effect',mirror:'mirror, '+fmt(M.R*100)+'%',snow:'snow-globe shell',refr:'air refraction'}[M.mode]}</text>`;
-  h+=`<text x="12" y="${20+fs*1.3}" fill="#7fd1ff" font-size="${fs*0.93}">${tw.name}${off>200?` (${fmt(off)} mi off the slice)`:''}${gh.length?` · ${gh.length} ghost${gh.length>1?'s':''} (pink)`:''}</text>`;
+  h+=`<text x="12" y="${fs*2.3+4}" fill="#7fd1ff" font-size="${fs*0.93}">${tw.name}${off>200?` (${fmt(off)} mi off the slice)`:''}${gh.length?` · ${gh.length} ghost${gh.length>1?'s':''} (pink)`:''}</text>`;
   svg.innerHTML=h}
 // ---------- top view: progressive Monte Carlo
 const top=$('top'),tg=top.getContext('2d');let TR=null,raf=0,target=0;
@@ -261,7 +270,8 @@ function stepTrace(){const t0=performance.now();let n=0;while(performance.now()-
 const ramp=[[0,0,0],[18,58,138],[192,74,138],[242,157,56],[255,255,255]];
 function col(v){if(!(v>0))return null;let t=(Math.log10(v)+6)/6;if(t<0)return null;t=Math.min(1,t)*(ramp.length-1);const i=Math.min(ramp.length-2,Math.floor(t)),f=t-i;return ramp[i].map((c,k)=>c+(ramp[i+1][k]-c)*f)}
 let img=null;
-function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+x*sc,cy+y*sc]; // same orientation as the app's map (longitude 0 down, east counterclockwise)tg.fillStyle='#0b1220';tg.fillRect(0,0,W,W);
+function drawTop(){const W=top.width,sc=W/2/RIM*0.98,cx=W/2,cy=W/2,P=(x,y)=>[cx+x*sc,cy+y*sc]; // same orientation as the app's map (longitude 0 down, east counterclockwise)
+  tg.fillStyle='#0b1220';tg.fillRect(0,0,W,W);
   if(TR&&TR.n){const G=TR.G;if(!img||img.width!==G)img=new ImageData(G,G);const d=img.data;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const k=j*G+i,x=-RIM+(i+0.5)*2*RIM/G,y=-RIM+(j+0.5)*2*RIM/G,o=(j*G+i)*4;
       if(Math.hypot(x,y)>RIM){d[o+3]=0;continue}const v=st.view==='dir'?TR.rel(TR.dir,k):st.view==='ind'?TR.rel(TR.ind,k):TR.rel(TR.dir,k)+TR.rel(TR.ind,k);const c=col(v);
       if(c){d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}else{d[o]=10;d[o+1]=14;d[o+2]=26;d[o+3]=255}}
@@ -316,11 +326,11 @@ function drawTown(){const tw=townObj(),tz=tw.tz,t0=Date.UTC(new Date(st.day).get
 // ---------- scorecard
 const MODELS=[['globe','Globe'],['none','Flat, local Sun'],['mirror','Mirror dome'],['snow','Snow globe'],['refr','Refraction'],['rule','Light rule']];
 const TESTS=[['T1','Sun stays the same size from noon to sunset','Ostia, Feb 2, 2011: sunset diameter 1,970 ± 10″ vs 1,947.6″ from the ephemeris (ratio 1.011); filmed at 11°, 47° and 66° with no change (NZ, 2016). Rule: size at sunset ÷ size at noon between 0.95 and 1.05.'],
- ['T2','Equinox: rises due east, sets due west, both hemispheres','EarthSky: true everywhere except the poles. Mar 20, 2027, Sydney, Buenos Aires, Cape Town, New York, Tokyo. Rule: within 1.5° of 90° and 270°.'],
+ ['T2','Equinox: rises due east, sets due west, both hemispheres','EarthSky: true everywhere except the poles. Mar 20, 2027, Sydney, Buenos Aires, Cape Town, New York, Tokyo. Rule: within 1.5° of 90° and 270°. 1.5° covers the globe\'s own computed offset of up to 1.04° (refraction, the day\'s declination drift); the flat models miss by 48–57°, so the verdict is the same for any tolerance under 47°.'],
  ['T3','December: 24-hour Sun at the South Pole','NOAA: one sunrise and one sunset a year; timeanddate: "Up all day" in December, 23.5° at noon Dec 21. Rule: up at every moment of Dec 21, 2025.'],
  ['T4','Sunrise and sunset times, north and south','Dec 21, 2025, timeanddate (Sydney 5:40–8:05 pm, Buenos Aires 5:37–8:06 pm, Cape Town 5:31–7:57 pm, New York 7:16 am–4:31 pm) and NAOJ (Tokyo 6:47–16:31): computed tables. Rule: within 10 min.'],
  ['T5','Sunset is bottom-first, below the horizon','The Sun is cut off by the horizon (sunset = upper limb gone); Ostia, Feb 2, 2011: lower limb to upper limb took 190 ± 1 s. Rule: the disk crosses the horizon and takes 171–209 s (±10%).'],
- ['T6','No second Sun or bright ring from the sky','None reported; the only "mock suns" are sun dogs from ice crystals, at 22° (Met Office). Absence of reports. Rule: no reflected image brighter than the full Moon (1 ÷ 433,500 of the Sun) at local noon, Dec 21, 2025, five cities.'],
+ ['T6','No second Sun or bright ring from the sky','None reported; the only extra suns ("mock suns", the page\'s own term) are sun dogs from ice crystals, at 22° (Met Office). Absence of reports. Rule: no reflected image brighter than the full Moon (1 ÷ 433,311 of the Sun) at local noon, Dec 21, 2025, five cities.'],
  ['T7','Night is dark','Moonless clear night 0.002 lux vs direct sun 32,000–100,000 lux (≈ 2e-8 to 6e-8). Rule: light at local midnight, Dec 21, 2025 ≤ 1e-6 of the Sun overhead, five cities.']];
 let SC={},globeSC=null,scTok=0;
 const chipCls={ok:'c-ok',bad:'c-bad',ns:'c-ns'},chipTxt={ok:'Match',bad:'Miss',ns:'Not scorable'};

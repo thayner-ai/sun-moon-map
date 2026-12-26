@@ -170,15 +170,15 @@ Model numbers: λ = 632.8 nm; R = 6,371 km = 3,440.06 nmi; g = 9.80665; Schuler 
 - Voliva: "The sun is only 32 miles across and not more than 3,000 miles from the earth" — https://en.wikipedia.org/wiki/Wilbur_Glenn_Voliva
 - Heights implied by Rowbotham's and Voliva's own examples (2,606; 2,854; up to 3,819.7 mi) — https://www.nmsr.org/wp-content/uploads/2026/07/Height-of-Sun-FE.pdf (secondary analysis)
 - Firmament = "the vast solid dome" of the Genesis narrative; no height given — https://en.wikipedia.org/wiki/Firmament ; "waters which were above the firmament": Genesis 1:7 (KJV). Dome height on the page is a free setting (no published figure found).
-- Refractive indices at 589 nm: air 1.000273, water 1.333, crown glass 1.50–1.54 (1.50 used), fused silica 1.458, ice 1.31 — https://en.wikipedia.org/wiki/List_of_refractive_indices
+- Refractive indices: air 1.000273, crown glass 1.50–1.54 (1.50 used), ice 1.31; at 589.29 nm (the only ones the source gives a wavelength for): water 1.333, fused silica 1.458 — https://en.wikipedia.org/wiki/List_of_refractive_indices
 - k = 0.13 — Hirt et al. 2010 (as in Test 14). Layer thickness default = 0.000273 ÷ (0.13 ÷ 3,958.8 mi) = 8.31 mi (computed).
 - Earth Bond albedo 0.294 — https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html ; Sun radius 695,700 km, apparent diameter 1,887–1,952″ (1,919″ at 1 AU) — https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html
 - Sun size through the day: Ostia sunset 1,970 ± 10″ vs ephemeris 1,947.6″ and sunset duration 190 ± 1 s (Test 10 source, Sigismondi arXiv:1106.2201); Dave Greg (NZ, Feb 12, 2016) filmed at 11°, 47°, 66°, "did not change at all", no numbers — https://www.metabunk.org/goto/post?id=188043
 - Setting Sun: horizontal extent stays 32′, refraction changes only the vertical — https://arxiv.org/pdf/physics/0204060 (Néda & Volkán); sunset = upper limb disappears below the horizon — https://en.wikipedia.org/wiki/Sunset
 - Equinox due east/west everywhere except the poles — https://earthsky.org/tonight/equinox-sun-rises-due-east-and-sets-due-west (Sep 20, 2026). Rule used: within 1.5° (the globe's own computed azimuths are off by up to 1.04°, Sydney sunrise, from refraction and declination drift).
-- South Pole one sunrise/one sunset (NOAA, Test 1 source); December "Up all day", 23.5° at solar noon Dec 21 — https://www.timeanddate.com/sun/antarctica/south-pole?month=12 (computed table); 24 h Sun time-lapse Dec 20, 2018 — https://usap.gov/news/4603
+- South Pole one sunrise/one sunset (NOAA, Test 1 source); December "Up all day", 23.5° at solar noon Dec 21 — https://www.timeanddate.com/sun/antarctica/south-pole?month=12&year=2025 (computed table); 24 h Sun time-lapse Dec 20, 2018, filmed at the SALSA field camp in Antarctica (not the South Pole) — https://usap.gov/news/4603
 - Sunrise/sunset Dec 21, 2025: Test 2 tables (timeanddate, NAOJ).
-- Sun −26.832 mag, full Moon −12.74 mag, 5 mag = 100× — https://en.wikipedia.org/wiki/Apparent_magnitude → ratio 433,300 (computed).
+- Sun −26.832 mag, full Moon −12.74 mag, 5 mag = 100× — https://en.wikipedia.org/wiki/Apparent_magnitude → ratio 10^((26.832 − 12.74) ÷ 2.5) = 433,311 (computed).
 - Moonless clear night 0.002 lux; direct sunlight 32,000–100,000 lux — https://en.wikipedia.org/wiki/Lux
-- Sun dogs: ice crystals in cirrus, 22° — https://www.metoffice.gov.uk/learning/optics/parhelion . "No second Sun or bright ring from a dome" rests on an absence of reports (no source states it).
+- Sun dogs ("mock suns" is the page's own term, not the Met Office's): ice crystals in cirrus, 22° — https://www.metoffice.gov.uk/learning/optics/parhelion . "No second Sun or bright ring from a dome" rests on an absence of reports (no source states it).
 - Checks: tools/dome-light/check.py (hand recompute + node comparison); UI: tools/dome-light/ui-test.js.
