@@ -263,6 +263,28 @@ function reflView(M,s,lat,lon){const G=reflGeom(M),S=reflSource(M,s),O=obs3(lat,
   const bright=ims.reduce((t,q)=>t+q.flux*Math.max(0,Math.sin(q.el*D)),0);
   return {vis:true,cone:true,el:m.el,elTop:m.el+m.rho,elBot:m.el-m.rho,az:m.az,diam:m.diam,L:m.L,dh:null,bright,lowerVisible:low&&m.el-m.rho>0,images:ims,main:m}}
 
+// Monte Carlo light map for the Reflected Sun: the source shines in all directions; rays reflect off the dome's inner face
+// (fraction R each time), the disk absorbs what lands on it (top: counted; underside: lost). Irradiance relative to the real Sun overhead,
+// with the source's brightness set so its first image is as bright per unit area as the real Sun (see reflImages).
+function ReflTracer(M,s,G){this.M=M;this.G=G||150;this.Gm=reflGeom(M);this.S=reflSource(M,s);this.dir=new Float64Array(this.G*this.G);this.ind=new Float64Array(this.G*this.G);
+  this.n=0;this.lost=0;this.toDome=0;this.seed=4242;this.inside=insideEll(this.S,this.Gm.a,this.Gm.c)}
+ReflTracer.prototype.rnd=Tracer.prototype.rnd;ReflTracer.prototype.deposit=Tracer.prototype.deposit;
+ReflTracer.prototype.trace=function(o,d,w,rec){const M=this.M,a=this.Gm.a,c=this.Gm.c;let bounced=false;
+  if(!this.inside&&M.rPlace!=='below'){const t=domeHit(o,d,a,c);if(t===null){this.lost+=w;return}const p=add(o,mul(d,t));if(p[2]<0){this.lost+=w;return}if(rec)rec.push(p);o=p;w*=1-M.rR}
+  for(let k=0;k<40&&w>1e-6;k++){const tD=domeHit(o,d,a,c),tG=Math.abs(d[2])>1e-12?-o[2]/d[2]:-1;
+    if(tG>1e-9&&(tD===null||tG<tD)){const p=add(o,mul(d,tG)),r=Math.hypot(p[0],p[1]);
+      if(r<RIM){if(rec)rec.push(p);if(d[2]<0){if(!bounced&&M.rHide){this.lost+=w;return}this.deposit(p,w,bounced)}else this.lost+=w;return}
+      if(rec&&r>=a)return;o=add(p,mul(d,1e-6));continue} // through the ring gap
+    if(tD===null){this.lost+=w;return}const p=add(o,mul(d,tD));if(rec)rec.push(p);this.toDome+=w;const n=domeN(p,a,c);d=reflect(d,n);o=p;w*=M.rR;bounced=true}
+  this.lost+=w};
+ReflTracer.prototype.run=function(count){for(let i=0;i<count;i++){const u=this.rnd(),v=this.rnd(),cz=1-2*u,sz=Math.sqrt(Math.max(0,1-cz*cz)),p=2*Math.PI*v;this.trace(this.S,[sz*Math.cos(p),sz*Math.sin(p),cz],1,null);this.n++}};
+ReflTracer.prototype.rel=function(arr,idx){const A_=Math.pow(2*RIM/this.G,2),M=this.M,Tin=(!this.inside&&M.rPlace!=='below')?1-M.rR:1,k=Math.max(1e-9,M.rR*Tin);
+  // irradiance = flux 4*pi*I / N per ray over the cell; I = B_src * pi rs^2, B_src = B_sun / k; relative to B_sun * Omega_sun
+  return arr[idx]/(this.n*A_)*4*Math.PI*Math.PI*Math.pow(M.rD/2,2)/k/SUN_OMEGA};
+ReflTracer.prototype.omega=4*Math.PI;
+function reflSidePaths(M,s,count){const tr=new ReflTracer(M,s,8),S=tr.S;let ang=Math.atan2(S[1],S[0]);if(Math.hypot(S[0],S[1])<1)ang=0;const ux=Math.cos(ang),uy=Math.sin(ang),out=[];
+  for(let i=0;i<count;i++){const t=-180+(i+0.5)/count*360,d=[Math.sin(t*D)*ux,Math.sin(t*D)*uy,Math.cos(t*D)],rec=[S.slice()];tr.trace(S,d,1,rec);out.push(rec)}return {paths:out,ux,uy}}
+
 // ---------- (e) Black sun: an unseen dark body. Night = a dark circle around the point under it (opposite the Sun);
 // the Sun is a lamp (light in all directions). Eclipses: a dark "shadow object" (Rowbotham; Flat Earth Society wiki).
 function blackDefaults(){return {bR:9000,bH:3000,bD:32,bLE:'near',bQ:0.05,bLow:1000}}
@@ -400,7 +422,7 @@ function scoreGlobe(A,opt){const out={},D1=2*R_SUN_KM;
   out.T9=lunarGlobe(A);out.T10=solarPredict(A,{kind:'globe'},opt&&opt.ecl);
   return out}
 
-const api={ghostsFor,DN_TIMES,gridPts,globeNight,dayNight,blackFit,LE26,sublunar,lunarFlat,lunarCheck,lunarGlobe,solarPredict,reflDefaults,reflGeom,reflSource,reflImages,reflDirect,reflView,reflPathOK,insideEll,SUN_OMEGA,blackDefaults,antisolar,inDark,blackView,nightReturned,inCone,CITIES,OSTIA,TOL,scoreFlat,scoreGlobe,flatDist,hm,D,MI,RIM,R_E,R_SUN_KM,N,MOON_SUN,feXY,subsolar,defaults,hLayer,nTop,gradOf,refrRun,refrElev,directView,globeView,globeEvents,globeSetDuration,
+const api={ReflTracer,reflSidePaths,ghostsFor,DN_TIMES,gridPts,globeNight,dayNight,blackFit,LE26,sublunar,lunarFlat,lunarCheck,lunarGlobe,solarPredict,reflDefaults,reflGeom,reflSource,reflImages,reflDirect,reflView,reflPathOK,insideEll,SUN_OMEGA,blackDefaults,antisolar,inDark,blackView,nightReturned,inCone,CITIES,OSTIA,TOL,scoreFlat,scoreGlobe,flatDist,hm,D,MI,RIM,R_E,R_SUN_KM,N,MOON_SUN,feXY,subsolar,defaults,hLayer,nTop,gradOf,refrRun,refrElev,directView,globeView,globeEvents,globeSetDuration,
   flatDay,flatSetDuration,fresnel,shellR,domeR,domeHit,domeN,reflect,refract,ghosts,obs3,sun3,Tracer,sidePaths,azAt};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DomeLight=api;
 })(typeof window!=='undefined'?window:globalThis);
