@@ -477,7 +477,7 @@ fetch('data/eclipse-2027-08-02.json').then(r=>r.json()).then(j=>{ECL=j;globeSC=n
 let tSide=0,tScore=0;
 function changed(light,timeOnly){syncUI();clearTimeout(tSide);tSide=setTimeout(()=>{drawSide();startTrace();drawTown();drawEclipse()},light?60:0);if(!timeOnly){clearTimeout(tScore);tScore=setTimeout(runScore,light?500:150)}}
 buildTownSel();syncUI();drawSide();startTrace();drawTown();drawEclipse();runScore();
-window.__dome={M,st,L,SC:()=>SC,changed,drawTop,drawSide,drawTown,drawEclipse};
+window.__dome={M,st,L,SC:()=>SC,changed,drawTop,drawSide,drawTown,drawEclipse,TR:()=>TR,bs:()=>bs};
 })();
 </script>
 </body>

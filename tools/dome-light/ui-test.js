@@ -20,7 +20,7 @@ for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor
   await click('#rHide');ok(await pg.evaluate(()=>window.__dome.M.rHide===false),'rHide off');await click('#rHide');
   await pg.locator('#rH').fill('9000');await pg.locator('#rH').dispatchEvent('change');ok(await pg.evaluate(()=>window.__dome.M.rH===9000),'rH');
   // responsiveness while the worker scores: a tap must change state within 400 ms
-  {const t=Date.now();await click('#mseg button[data-m=black]');await pg.waitForFunction(()=>window.__dome.M.mode==='black'&&!document.getElementById('pBlack').hidden,null,{timeout:2000});ok(Date.now()-t<1500,`${vp.name} responsive ${Date.now()-t} ms`);
+  {await pg.locator('#mseg button[data-m=black]').scrollIntoViewIfNeeded();const t=Date.now();if(vp.hasTouch)await pg.locator('#mseg button[data-m=black]').tap();else await pg.locator('#mseg button[data-m=black]').click(); // timed from the tap: scrolling there is the test's own stepawait pg.waitForFunction(()=>window.__dome.M.mode==='black'&&!document.getElementById('pBlack').hidden,null,{timeout:2000});ok(Date.now()-t<1500,`${vp.name} responsive ${Date.now()-t} ms`);
    const lag=await pg.evaluate(()=>new Promise(r=>{const t0=performance.now();setTimeout(()=>r(performance.now()-t0),0)}));ok(lag<400,`main-thread lag ${lag}`)}
   for(const b of ['low','fit','near']){await click(`#bleseg button[data-b=${b}]`);ok(await pg.evaluate(b=>window.__dome.M.bLE===b,b),'ble '+b)}
   await pg.locator('#bQ').fill('0.2');await pg.locator('#bQ').dispatchEvent('input');ok(await pg.evaluate(()=>window.__dome.M.bQ===0.2),'bQ');
