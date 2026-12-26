@@ -36,12 +36,13 @@ const FALLBACK = {
 const TIMEOUT_MS = 4000; // two tries (primary + fallback) stay under 10 s
 const WORLD_TIMEOUT_MS = 8000; // one try: a worldwide type list is a large answer
 const MAX_AC = 1500;
-// Long-haul (wide-body) ICAO type designators (ICAO Doc 8643; checked against Wikipedia's list of aircraft type designators, 2026-12-26)
-const LONG = ['A332', 'A333', 'A338', 'A339', 'A342', 'A343', 'A345', 'A346', 'A359', 'A35K', 'A388', 'B744', 'B748', 'B763', 'B764',
-  'B772', 'B77L', 'B773', 'B77W', 'B778', 'B779', 'B788', 'B789', 'B78X', 'MD11', 'IL96'];
+// Long-haul (wide-body) ICAO type designators (ICAO Doc 8643; checked against Wikipedia's list of aircraft type designators, 2026-12-26;
+// freighter and older wide-bodies (A306, A310, B742, B74S, B762, DC10) included; the Beluga A3ST/A337 left out)
+const LONG = ['A306', 'A310', 'A332', 'A333', 'A338', 'A339', 'A342', 'A343', 'A345', 'A346', 'A359', 'A35K', 'A388', 'B742', 'B744', 'B748', 'B74S', 'B762', 'B763', 'B764',
+  'B772', 'B77L', 'B773', 'B77W', 'B778', 'B779', 'B788', 'B789', 'B78X', 'DC10', 'MD11', 'IL96'];
 // Common narrow-body and regional jets (the bulk of other airliner traffic)
 const JETS = ['A319', 'A320', 'A321', 'A19N', 'A20N', 'A21N', 'B737', 'B738', 'B739', 'B37M', 'B38M', 'B39M', 'B3XM', 'B752', 'B753',
-  'BCS1', 'BCS3', 'E170', 'E75L', 'E75S', 'E190', 'E195', 'E290', 'E295', 'CRJ7', 'CRJ9', 'CRJX', 'AT76', 'DH8D'];
+  'BCS1', 'BCS3', 'E170', 'E75L', 'E75S', 'E190', 'E195', 'E290', 'E295', 'CRJ7', 'CRJ9', 'CRJX', 'AT76', 'DH8D', 'C919'];
 const WORLD = { long: { types: LONG, cap: 6000 }, jets: { types: JETS, cap: 10000 } };
 // Ocean corridors: ≤250 nm circles where receivers on coasts and islands see oceanic traffic (mid-ocean has no ground receivers)
 const OCEAN = [

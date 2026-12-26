@@ -2512,7 +2512,7 @@ registerPlugin({name:'sats',
   const PERIOD=12e3,CAP=600,TRAIL_MAX=3000,NM_DEG=1/60;
   const W_PERIOD=60e3,O_PERIOD=20e3,O_KEEP=15*60e3,W_KEEP=3*60e3,COARSE=matchMedia('(pointer:coarse)').matches,CAPW=COARSE?4000:8000;
   // long-haul (wide-body) ICAO types, as api/aircraft.js
-  const LONG=new Set(['A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B744','B748','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','MD11','IL96']);
+  const LONG=new Set(['A306','A310','A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B742','B744','B748','B74S','B762','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','DC10','MD11','IL96']);
   const LONG_COL='#1d2a44',OCEAN_COL='#0c8599',OCEAN_HALO='rgba(21,170,191,.5)';
   const AC={on:false,area:'center',pick:null,picking:false,dist:250,list:[],fol:null,folLast:null,trail:[],src:'',now:0,got:0,err:'',
     areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0,

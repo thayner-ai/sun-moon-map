@@ -100,5 +100,9 @@ function mock(plan) { calls = []; global.fetch = async (url, opt) => { calls.pus
   // a backlog over 3 s is refused rather than queued
   const many = []; for (let i = 0; i < 6; i++) { const r = mkRes(); many.push(handler(req({ hex: 'a9ae8b' }), r).then(() => r)); }
   const rs = await Promise.all(many); assert.ok(rs.some(r => r.code === 502 && /busy/.test(r.body.error)), 'busy refusal'); n++;
+  // the app's long-haul set (index.html) is the relay's list
+  { const html = require('fs').readFileSync(path.join(__dirname, '../../index.html'), 'utf8'), m = html.match(/const LONG=new Set\((\[[^\]]*\])\)/);
+    assert.ok(m, 'LONG in index.html'); assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')).sort(), [...handler.LONG].sort()); n++;
+    assert.ok(handler.LONG.every(t => /^[A-Z0-9]{2,4}$/.test(t)) && !handler.LONG.some(t => handler.JETS.includes(t))); n++; }
   console.log('relay tests passed:', n);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
