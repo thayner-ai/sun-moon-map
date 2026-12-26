@@ -125,14 +125,16 @@ for q in QUAKES:
                          f=round(flat_mi(q['lat'], q['lon'], lat, lon), 1))
     S = list(st.values())
     gin = [s['g'] for s in S if s['cls'] == 'direct']; gout = [s['g'] for s in S if s['cls'] == 'shadow']
-    fin = [s['f'] for s in S if s['cls'] == 'direct']; fout = [s['f'] for s in S if s['cls'] == 'shadow']
+    # the flat disk stretches the South Pole into its whole rim, so a station within 1 deg of the
+    # South Pole has no single flat position: left out of the flat-model fit and score only
+    fin = [s['f'] for s in S if s['cls'] == 'direct' and s['lat'] > -89]; fout = [s['f'] for s in S if s['cls'] == 'shadow' and s['lat'] > -89]
     maxdev = max(abs(s['g'] - s['d']) for s in S)
     gbest = onset(gin, gout); fbest = onset(fin, fout)
     if q['role'] == 'fit':
         fit['g'] = round(gbest[0], 3); fit['f'] = round(fbest[0], 1)
     qo = {k: q[k] for k in ('id','role','name','usgs','time','lat','lon','depth','mag','url','qml')}
     qo.update(n_rows=len(rows), n_zero_weight=zero_w, dropped_artifact=dropped,
-              n_direct=len(gin), n_shadow=len(gout), max_inversion_dev_deg=round(maxdev, 4),
+              n_direct=len(gin), n_shadow=len(gout), south_pole=[s['sta'] for s in S if s['lat'] <= -89], max_inversion_dev_deg=round(maxdev, 4),
               globe=dict(last_direct=max(gin), first_shadow=min(gout), best=round(gbest[0], 3), best_mis=gbest[1]),
               flat=dict(last_direct=max(fin), first_shadow=min(fout), best=round(fbest[0], 1), best_mis=fbest[1]),
               flat_epi_r=round((90 - q['lat']) * MI_PER_DEG_FLAT, 1),
@@ -143,7 +145,7 @@ out['fit'] = fit
 for qo in out['quakes']:
     S = qo['stations']
     gin = [s['g'] for s in S if s['cls'] == 'direct']; gout = [s['g'] for s in S if s['cls'] == 'shadow']
-    fin = [s['f'] for s in S if s['cls'] == 'direct']; fout = [s['f'] for s in S if s['cls'] == 'shadow']
+    fin = [s['f'] for s in S if s['cls'] == 'direct' and s['lat'] > -89]; fout = [s['f'] for s in S if s['cls'] == 'shadow' and s['lat'] > -89]
     gf, gn = score(gin, gout, fit['g'], TOL_DEG); ff, fn = score(fin, fout, fit['f'], TOL_MI)
     qo['score'] = dict(
         g=dict(onset=fit['g'], far_direct=len(gf), near_shadow=len(gn), verdict='ok' if not gf and not gn else 'bad'),

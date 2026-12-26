@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Earthquake Shadow Zones: Globe vs Flat</title>
+<style>
+/* Earthquake shadow zones: real station picks from three deep earthquakes, globe vs flat distances */
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878;--nm:#7446ad;--dir:#2f6fd6;--sha:#d9822b}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 0 8px;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0 0 6px}
+h3{font-size:15px;margin:10px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+details.card{padding:0;overflow:hidden}
+details>summary{list-style:none;cursor:pointer;padding:12px;display:flex;gap:8px;align-items:flex-start}
+details>summary::-webkit-details-marker{display:none}
+details>summary h2{flex:1 1 auto;margin:0;line-height:1.3}
+details>summary .arr{flex:0 0 auto;color:var(--mute);transition:transform .15s}
+details[open]>summary .arr{transform:rotate(90deg)}
+details>.body{padding:0 12px 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.seg button{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 10px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-nm{background:rgba(201,163,240,.12);color:var(--nm);border-color:rgba(201,163,240,.4)}
+.c-np{background:rgba(93,104,120,.1);color:var(--np);border-color:rgba(93,104,120,.3)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.note{font-size:13px;color:var(--mute)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:12px 0 4px;font-weight:600}
+.tol{background:#fff8e6;border-left:3px solid var(--sun);padding:8px 10px;border-radius:6px;font-size:14px}
+.stage{position:relative;background:#fbfaf5;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+#map{display:block;width:100%;aspect-ratio:1/1}
+#strip{display:block;width:100%;height:150px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;margin-top:6px;color:var(--mute)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.wrap{overflow-x:auto}
+table.ft{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.ft th,table.ft td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.ft th{color:var(--mute);font-weight:600}
+ul.srcs{margin:4px 0 0;padding-left:18px;font-size:13px}
+ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
+#read b{font-variant-numeric:tabular-nums}
+@media(min-width:760px){#map{aspect-ratio:16/11}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a> <a class="back" href="evidence.html#t17">Evidence Test 17 →</a>
+<h1>Earthquake shadow zones: globe vs flat</h1>
+<p class="sub">A liquid layer deep inside the Earth bends and blocks earthquake waves, so every large quake leaves a "shadow": a band of distance where seismographs stop getting the direct P wave. This page takes the real station readings from three deep earthquakes and asks where that shadow falls on each model's map. Both models get one fitted number from the northern quake, and then have to predict the two southern quakes.</p>
+
+<section class="card">
+  <h2>Result</h2>
+  <div class="chips" id="verdicts"></div>
+  <p class="note" id="vnote" style="margin-top:6px"></p>
+</section>
+
+<section class="card">
+  <h2>Stations on each model's map</h2>
+  <p class="note">Each dot is a seismograph station that reported an arrival. <b>Blue</b>: it recorded the direct P wave. <b>Orange</b>: no direct P; only the wave bent around the core (Pdif) or through it (PKP). The shaded ring is that model's predicted start of the shadow, ± the tolerance. A red ring marks a station on the wrong side of it.</p>
+  <div class="seg" role="group" aria-label="Earthquake" id="qseg"></div>
+  <div class="seg" role="group" aria-label="Model" id="mseg">
+    <button type="button" data-m="g" aria-pressed="true">Globe map (centered on the quake)</button>
+    <button type="button" data-m="f" aria-pressed="false">Flat map (the app's disk)</button>
+  </div>
+  <div class="stage"><canvas id="map" aria-label="Map of the stations and the predicted shadow ring"></canvas></div>
+  <div class="legend"><span><i style="background:var(--dir)"></i>direct P recorded</span><span><i style="background:var(--sha)"></i>shadow (Pdif / PKP only)</span><span><i style="border:2px solid var(--bad);background:transparent"></i>wrong side of the ring</span><span>★ epicenter</span></div>
+  <p class="lbl">Distance from the quake, same stations</p>
+  <div class="stage"><canvas id="strip" aria-label="Station distances with the predicted shadow band"></canvas></div>
+  <div class="math" id="read"></div>
+</section>
+
+<details class="card" open>
+  <summary><h2>How the test works</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p class="lbl">What's observed</p>
+    <p>For each quake, the U.S. Geological Survey's National Earthquake Information Center (NEIC) lists every arrival its analysts picked: the station, the wave type, and the station's distance and direction from the quake. Stations that recorded the direct P wave are one group. Stations that recorded only Pdif (P bent around the core) or PKP (P that went through the core) are the shadow group.</p>
+    <p>Known since Oldham (1906) and Gutenberg (1913, depth of the core): direct P stops at a fixed angle around every quake. USGS and IRIS give the textbook band as 104° to 140°. That figure includes the weak bent wave; in these three quakes the analysts' last direct-P pick is at 96.9° to 100.0°.</p>
+    <p class="lbl">The two predictions</p>
+    <p><b>Globe:</b> a liquid outer core of fixed size casts a shadow that starts at the same angle from every quake, in every direction.</p>
+    <p><b>Flat:</b> the app's stationary disk, places at r = (90° − latitude) × 69.09 mi from the North Pole. A uniform molten layer at a fixed depth under the disk casts a shadow that starts at the same number of miles from every quake, in every direction.</p>
+    <p class="lbl">Fit once, then predict (same rule for both)</p>
+    <p>Each model gets one number from the northern quake (Sea of Okhotsk, 2013): the shadow radius that best splits its direct-P stations from its shadow stations. That radius must then work for Fiji 2018 and Bolivia 1994 with nothing re-fitted.</p>
+    <div class="tol">Tolerance, set before comparing: ±3° of arc on the globe, ±207.3 mi on the flat map (3 × 69.09). A quake is a Match if no direct-P station lies beyond the radius + tolerance and no shadow station lies inside the radius − tolerance. Any one station on the wrong side is a Miss.</div>
+    <div class="math" id="fitmath"></div>
+  </div>
+</details>
+
+<details class="card">
+  <summary><h2>Results, quake by quake</h2><span class="arr">›</span></summary>
+  <div class="body"><div class="wrap"><table class="ft" id="restbl"></table></div>
+  <p class="note" id="resnote"></p></div>
+</details>
+
+<details class="card">
+  <summary><h2>What's circular, what's independent</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p>• <b>Epicenters are globe-made.</b> NEIC finds each quake's latitude, longitude and depth from arrival times using a globe travel-time model, so the quake's position itself comes from the globe. The flat model is given the same position. Moving a quake by a few hundred miles can't rescue the flat model: on Fiji the direct-P stations reach 18,624 mi away on the disk while the nearest shadow station is 8,080 mi away, a 10,544 mi overlap.</p>
+    <p>• <b>Distances come from station coordinates.</b> NEIC computes each station's distance and direction from the station's surveyed coordinates and the epicenter. This page turns them back into latitude and longitude (sphere on geocentric latitude, WGS 84), and gets NEIC's distance back to within 0.0005°. The positions land where the named stations are (for example GE.SNAA comes out at 71.67° S, 2.83° W in Antarctica, and KBS at 78.9° N, 11.9° E on Svalbard). The flat distance then uses only those latitudes and longitudes.</p>
+    <p>• <b>Wave names are partly circular.</b> NEIC labels each pick (P, Pdif, PKP) by matching its time to a globe travel-time table, so the exact degree where "P" turns into "Pdif" follows the table: about 97.5° in the 2013 and 2018 lists, 100.0° in the 1994 list. That spread (2.5°) is inside the ±3° tolerance, but it is a labeling effect, not a measurement. What isn't circular: analysts picked a clear arrival at each station, with a time residual of a few seconds. The flat model's failures are stations far from any boundary on the globe (for example SNAA at 90.4° with direct P, residual −1.4 s), so they don't depend on where the label switches.</p>
+    <p>• <b>Not measured here:</b> the shadow itself is an amplitude drop seen on seismograms. These lists show only which stations got which picks; a station missing from a list is not proof it recorded nothing.</p>
+    <p>• <b>Left out:</b> picks the locator gave zero weight (rejected as outliers); 6 Okhotsk "P" rows for six arrays on three continents that are all listed at one identical distance, 121.05°, and direction, 328.4° (in that file, sorted by distance, each sits among stations 20° to 84° away); and, for the flat map only, stations within 1° of the South Pole, because the disk stretches the South Pole into its whole rim.</p>
+  </div>
+</details>
+
+<details class="card">
+  <summary><h2>Molten-iron rivers circling the pole (not scored)</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p>If the molten iron ran in rings centered on the North Pole instead of one even layer, a quake's shadow would depend on where the quake sits: rings would lie across some directions from the quake and not others, and a quake near the pole (Okhotsk, 2,426 mi from it on the disk) would see a different pattern from quakes far out on the disk (Fiji 7,470 mi, Bolivia 7,174 mi).</p>
+    <p>The data show the opposite: on the globe a single angle splits direct-P from shadow stations with no exceptions in all three quakes, in every direction (best split 97.5°, 97.2° and 100.1°). Not scored, because no ring sizes, depths or widths have been defined that could be tested. A definite ring layout (radius, depth and width of each river) would make it scorable against these same station lists.</p>
+  </div>
+</details>
+
+<details class="card">
+  <summary><h2>S waves (not scorable)</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <p>S waves can't travel through liquid, so they should vanish beyond about 103° (IRIS). NEIC's lists are made for locating quakes and hold few S picks: for Okhotsk, S at six stations from 71.0° to 80.4°, and SKS (S changed to P in the core and back) at six stations from 73.3° to 99.3°. Too few picks to place an S shadow edge, and a missing pick isn't a missing wave. A record section of S waves with a distance axis (IRIS Wilber or a published paper) would settle it.</p>
+  </div>
+</details>
+
+<details class="card">
+  <summary><h2>Sources</h2><span class="arr">›</span></summary>
+  <div class="body">
+    <ul class="srcs" id="srcs"></ul>
+    <p class="note">The phase lists were read from the USGS ComCat QuakeML files (accessed Dec 26, 2026). IRIS/EarthScope waveform services and the ISC Bulletin could not be reached from the build machine, so no record sections were measured. About 20 Fiji stations within 17° of the quake and two Bolivia rows split at file-page edges were not extracted; they are far inside any shadow radius on both maps, so they cannot change a verdict. Build script: tools/seismic/build.py → <a href="data/seismic.json">data/seismic.json</a>. Coastlines: Natural Earth 1:110m (public domain). Code: d3-geo, d3-array and topojson-client (ISC); license texts in <a href="lib/LICENSES.txt">lib/LICENSES.txt</a>.</p>
+  </div>
+</details>
+<a class="back" href="evidence.html#t17">Evidence Test 17 →</a> <a class="back" href="index.html">← Back to the map</a>
+</main>
+<script src="lib/d3-array.min.js"></script><script src="lib/d3-geo.min.js"></script><script src="lib/topojson-client.min.js"></script>
+<script>
+(function(){
+const SRC=[
+ ['USGS event page, M 8.3 2013 Sea of Okhotsk (usb000h4jh), phase data','https://earthquake.usgs.gov/earthquakes/eventpage/usb000h4jh/origin/phase'],
+ ['USGS event page, M 8.2 2018 Fiji (us1000gcii), phase data','https://earthquake.usgs.gov/earthquakes/eventpage/us1000gcii/origin/phase'],
+ ['USGS event page, M 8.2 1994 Bolivia (usp0006dzc), phase data','https://earthquake.usgs.gov/earthquakes/eventpage/usp0006dzc/origin/phase'],
+ ['USGS, "Shadow zone" (104° to 140°, no direct P; S stopped by the liquid core)','https://www.usgs.gov/media/images/shadowzonegif'],
+ ['IRIS, "Seismic Shadow Zones: S wave shadow zone" (~103°)','https://www.iris.edu/hq/inclass/animation/206'],
+ ['NASA GSFC mirror, "History of the detection of the core" (Oldham 1906; Gutenberg 1913; Jeffreys; Lehmann)','https://core2.gsfc.nasa.gov/MIRROR_www_astro_oma_be/history.html']];
+document.getElementById('srcs').innerHTML=SRC.map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a></li>`).join('');
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+let D,LAND,qi=1,mode='g';
+const cv=$('map'),sc=$('strip');
+function chip(k,t){return `<span class="chip c-${k}">${t}</span>`}
+Promise.all([fetch('data/seismic.json').then(r=>r.json()),fetch('data/land-110m.json').then(r=>r.json())]).then(([d,t])=>{
+  D=d;LAND=topojson.feature(t,t.objects.land);
+  const tol=D.meta.tol_deg,tm=D.meta.tol_mi,fg=D.fit.g,ff=D.fit.f;
+  const Q=D.quakes;
+  $('qseg').innerHTML=Q.map((q,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===qi}">${q.name}${q.role==='fit'?' (fit)':''}</button>`).join('');
+  $('qseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;qi=+b.dataset.i;[...$('qseg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
+  $('mseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('mseg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
+  const tq=Q.filter(q=>q.role==='test');
+  const vf=tq.every(q=>q.score.f.verdict==='ok')?'ok':'bad',vg=tq.every(q=>q.score.g.verdict==='ok')?'ok':'bad';
+  $('verdicts').innerHTML=`<span class="chip c-np">Flat</span>${chip(vf,vf==='ok'?'Match':'Miss')} <span class="chip c-np">Globe</span>${chip(vg,vg==='ok'?'Match':'Miss')}`;
+  $('vnote').textContent=`Scored on the two southern quakes. Flat: ${tq.map(q=>`${q.score.f.far_direct} direct-P stations beyond the shadow edge (${q.name})`).join('; ')}. Globe: no station on the wrong side in either.`;
+  const ok=Q[0];
+  $('fitmath').textContent=
+`Globe fit (Okhotsk): last direct P ${ok.globe.last_direct}° (SDDR), first shadow ${ok.globe.first_shadow}° (TAM, Pdif)
+  radius = (${ok.globe.last_direct} + ${ok.globe.first_shadow}) ÷ 2 = ${fg}°   band ${fmt(fg-tol,3)}° to ${fmt(fg+tol,3)}°
+Flat fit (Okhotsk): best single radius ${fmt(ff)} mi = (6,967.9 FURI + 6,984.3 AOPR) ÷ 2
+  1 station already on the wrong side (TAM, shadow, at 6,817.7 mi), inside the tolerance
+  band ${fmt(ff-tm)} to ${fmt(ff+tm)} mi
+Flat distance: d = √(r₁² + r₂² − 2·r₁·r₂·cos Δλ),  r = (90° − lat) × 69.09 mi
+Globe angle:   cos Δ = sin φ₁ sin φ₂ + cos φ₁ cos φ₂ cos Δλ  (φ = geocentric latitude, WGS 84)`;
+  $('restbl').innerHTML=`<tr><th>Quake</th><th>Stations (direct / shadow)</th><th>Globe: last direct, first shadow</th><th>Globe verdict</th><th>Flat: farthest direct, nearest shadow</th><th>Flat verdict</th></tr>`+
+   Q.map(q=>`<tr><td>${q.name}<br><span class="note">${q.lat}°, ${q.lon}°, ${q.depth} km, ${q.mag}</span></td><td>${q.n_direct} / ${q.n_shadow}</td>
+   <td>${q.globe.last_direct}°, ${q.globe.first_shadow}°<br><span class="note">best split ${q.globe.best}° (${q.globe.best_mis} wrong)</span></td>
+   <td>${q.role==='fit'?chip('np','Fit point'):chip(q.score.g.verdict,q.score.g.verdict==='ok'?'Match':'Miss')}<br><span class="note">${q.score.g.far_direct+q.score.g.near_shadow} wrong side</span></td>
+   <td>${fmt(q.flat.last_direct)} mi, ${fmt(q.flat.first_shadow)} mi<br><span class="note">best split ${fmt(q.flat.best)} mi (${q.flat.best_mis} wrong)</span></td>
+   <td>${q.role==='fit'?chip('np','Fit point'):chip(q.score.f.verdict,q.score.f.verdict==='ok'?'Match':'Miss')}<br><span class="note">${q.score.f.far_direct+q.score.f.near_shadow} wrong side</span></td></tr>`).join('');
+  $('resnote').textContent=`"Best split" lets each quake have its own radius, a looser test than the scored one. On the globe one angle still splits every quake with 0 stations wrong. On the flat map even a radius fitted to Fiji alone leaves ${Q[1].flat.best_mis} stations wrong, and to Bolivia alone ${Q[2].flat.best_mis}.`;
+  draw();addEventListener('resize',draw);
+}).catch(e=>{$('read').textContent='Could not load the station data.'});
+
+function sizeCanvas(c){const r=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,3);c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return [x,r.width,r.height]}
+function draw(){
+  if(!D)return;const q=D.quakes[qi],tol=D.meta.tol_deg,tm=D.meta.tol_mi,fg=D.fit.g,ff=D.fit.f,MI=D.meta.mi_per_deg;
+  const [x,W,H]=sizeCanvas(cv);x.clearRect(0,0,W,H);
+  const S=q.stations.map(s=>({c:s[0],ph:s[1],dir:s[2]===1,lat:s[3],lon:s[4],g:s[5],f:s[6],res:s[7],pole:s[3]<=-89}));
+  S.forEach(s=>{s.wg=(s.dir&&s.g>fg+tol)||(!s.dir&&s.g<fg-tol);s.wf=!s.pole&&((s.dir&&s.f>ff+tm)||(!s.dir&&s.f<ff-tm))});
+  const P=mode==='g'?d3.geoAzimuthalEquidistant().rotate([-q.lon,-q.lat]).clipAngle(179.9).precision(.3)
+                    :d3.geoAzimuthalEquidistant().rotate([0,-90]).clipAngle(179.9).precision(.3);
+  P.fitExtent([[6,6],[W-6,H-6]],{type:'Sphere'});
+  const path=d3.geoPath(P,x),k=P.scale(),pxPerMi=k/(180/Math.PI*MI);
+  x.fillStyle='#e9f0f7';x.beginPath();path({type:'Sphere'});x.fill();
+  x.fillStyle='#d9d4c3';x.beginPath();path(LAND);x.fill();
+  x.strokeStyle='#9aa4b2';x.lineWidth=.6;x.beginPath();path({type:'Sphere'});x.stroke();
+  // shadow band
+  const E=P([q.lon,q.lat]);
+  x.save();x.beginPath();path({type:'Sphere'});x.clip();
+  if(mode==='g'){
+    const c1=d3.geoCircle().center([q.lon,q.lat]).radius(fg+tol)(),c0=d3.geoCircle().center([q.lon,q.lat]).radius(fg-tol)(),cm=d3.geoCircle().center([q.lon,q.lat]).radius(fg)();
+    x.fillStyle='rgba(242,165,22,.28)';x.beginPath();path(c1);path(c0);x.fill('evenodd');
+    x.strokeStyle='#b97700';x.setLineDash([5,4]);x.lineWidth=1.4;x.beginPath();path(cm);x.stroke();x.setLineDash([]);
+  }else{
+    x.fillStyle='rgba(242,165,22,.28)';x.beginPath();x.arc(E[0],E[1],(ff+tm)*pxPerMi,0,7);x.arc(E[0],E[1],Math.max(0,(ff-tm)*pxPerMi),0,7,true);x.fill();
+    x.strokeStyle='#b97700';x.setLineDash([5,4]);x.lineWidth=1.4;x.beginPath();x.arc(E[0],E[1],ff*pxPerMi,0,7);x.stroke();x.setLineDash([]);
+  }
+  x.restore();
+  const wrong=s=>mode==='g'?s.wg:s.wf;
+  for(const pass of [0,1])for(const s of S){if(wrong(s)!==!!pass)continue;if(mode==='f'&&s.pole)continue;const p=P([s.lon,s.lat]);if(!p)continue;
+    x.fillStyle=s.dir?'#2f6fd6':'#d9822b';x.beginPath();x.arc(p[0],p[1],2.6,0,7);x.fill();
+    if(pass){x.strokeStyle='#c23b33';x.lineWidth=1.6;x.beginPath();x.arc(p[0],p[1],5.2,0,7);x.stroke()}}
+  x.fillStyle='#1d2430';x.font='bold 18px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText('★',E[0],E[1]);
+  x.font='12px system-ui';x.textAlign='left';x.textBaseline='top';x.fillStyle='#1d2430';
+  x.fillText(mode==='g'?`Globe, centered on the quake · ring ${fg}° ± ${tol}°`:`Flat disk (North Pole at center) · ring ${fmt(ff)} ± ${fmt(tm)} mi`,8,8);
+  // strip
+  const [y,w,h]=sizeCanvas(sc);y.clearRect(0,0,w,h);
+  const max=mode==='g'?180:20000,L=10,R=w-10,X=v=>L+(R-L)*Math.min(v,max)/max;
+  const lo=mode==='g'?fg-tol:ff-tm,hi=mode==='g'?fg+tol:ff+tm;
+  y.fillStyle='rgba(242,165,22,.28)';y.fillRect(X(lo),8,X(hi)-X(lo),h-34);
+  y.strokeStyle='#b97700';y.setLineDash([4,3]);y.beginPath();y.moveTo(X(mode==='g'?fg:ff),8);y.lineTo(X(mode==='g'?fg:ff),h-26);y.stroke();y.setLineDash([]);
+  y.font='12px system-ui';y.fillStyle='#5d6878';y.textBaseline='top';
+  y.fillText('direct P',L,10);y.fillText('shadow',L,(h-26)/2+6);
+  let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(const pass of [0,1])for(const s of S){if(wrong(s)!==!!pass)continue;if(mode==='f'&&s.pole)continue;const v=mode==='g'?s.g:s.f;
+    const top=s.dir?26:(h-26)/2+22,yy=top+rnd()*((h-26)/2-30);
+    y.fillStyle=s.dir?'#2f6fd6':'#d9822b';y.beginPath();y.arc(X(v),yy,2.2,0,7);y.fill();
+    if(pass){y.strokeStyle='#c23b33';y.lineWidth=1.3;y.beginPath();y.arc(X(v),yy,4.4,0,7);y.stroke()}}
+  y.fillStyle='#5d6878';y.textBaseline='alphabetic';
+  const ticks=mode==='g'?[0,30,60,90,120,150,180]:[0,5000,10000,15000,20000];
+  ticks.forEach((t,i)=>{y.textAlign=i===0?'left':i===ticks.length-1?'right':'center';y.fillText(mode==='g'?t+'°':(t/1000)+'k mi',X(t),h-8)});
+  // readout
+  const dirS=S.filter(s=>s.dir&&!(mode==='f'&&s.pole)),shS=S.filter(s=>!s.dir&&!(mode==='f'&&s.pole));
+  const nW=S.filter(wrong).length,key=mode==='g'?'g':'f';
+  const fd=dirS.reduce((a,s)=>s[key]>a[key]?s:a),ns=shS.reduce((a,s)=>s[key]<a[key]?s:a);
+  const u=v=>mode==='g'?fmt(v,2)+'°':fmt(v)+' mi';
+  let t=`${q.name}: ${q.lat}°, ${q.lon}°, depth ${q.depth} km. ${dirS.length} direct-P stations, ${shS.length} shadow stations.\n`+
+    `Farthest direct P: ${fd.c} (${fd.ph}) at ${u(fd[key])}.  Nearest shadow: ${ns.c} (${ns.ph}) at ${u(ns[key])}.\n`+
+    `${mode==='g'?'Globe':'Flat'} ring: ${u(mode==='g'?fg:ff)} ± ${mode==='g'?tol+'°':fmt(tm)+' mi'} → ${nW} station${nW===1?'':'s'} on the wrong side`+(q.role==='fit'?' (this is the fit quake).':'.');
+  if(mode==='f'){const r1=(90-q.lat)*MI,r2=(90-fd.lat)*MI;let dl=Math.abs(fd.lon-q.lon);if(dl>180)dl=360-dl;
+    t+=`\n${fd.c}: r₁ = (90 − ${q.lat}) × 69.09 = ${fmt(r1)} mi; r₂ = (90 − ${fd.lat}) × 69.09 = ${fmt(r2)} mi; Δλ = ${fmt(dl,3)}°\n  d = √(${fmt(r1)}² + ${fmt(r2)}² − 2·${fmt(r1)}·${fmt(r2)}·cos ${fmt(dl,3)}°) = ${fmt(Math.sqrt(r1*r1+r2*r2-2*r1*r2*Math.cos(dl*Math.PI/180)))} mi (globe ${fmt(fd.g,2)}° = ${fmt(fd.g*MI)} mi)`;
+    if(S.some(s=>s.pole))t+=`\nNot drawn on the disk: ${S.filter(s=>s.pole).map(s=>s.c).join(', ')} (within 1° of the South Pole, which the disk spreads around its whole rim).`;}
+  $('read').textContent=t;
+}
+})();
+</script>
+</body>
+</html>
