@@ -182,7 +182,7 @@ sys.path.insert(0, here)
 from wmm import field as wmm_field
 print("\n---- View D: Faraday-disk Earth ----")
 OMEGA = 7.2921151467064e-5      # rad/s, IERS nominal angular velocity (sidereal)
-p("omega check 2 pi / 86164.0905 s", 2 * math.pi / 86164.09053083288)
+p("omega check 2 pi / stellar day 86164.098903691 s (= IERS omega_N)", 2 * math.pi / 86164.098903691)
 a_m = RIM * MI * 1e3
 p("rim a km", a_m / 1e3)
 def emf_uniform(B): return 0.5 * OMEGA * B * a_m**2
@@ -242,7 +242,7 @@ CAB = [  # name, lat1, lat2, length km, measured |E| or limit mV/km, kind
     ("Suva - Bamfield", -18.14, 48.83, 9660, 0.03, "limit"),
     ("Suva - Auckland", -18.14, -36.85, 2250, 0.1, "limit"),
     ("Tuckerton - Lands End (quiet)", 39.60, 50.07, 4471, 0.028 + 0.063, "value"),
-    ("Point Arena - Hanauma Bay (Ap<5)", 38.95, 21.27, 4050, 0.183, "value")]
+    ("Point Arena - Hanauma Bay (Ap<5)", 38.95, 21.27, 4050, 0.183 + 0.056, "value")]
 for name, l1, l2, L, Emeas, kind in CAB:
     Vm = Emeas * 1e-3 * L
     r1, r2 = sorted((r_of(l1), r_of(l2)))
