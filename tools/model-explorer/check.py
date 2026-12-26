@@ -115,7 +115,7 @@ lm = math.asin(math.sin(40.14*D)*math.sin(80.85*D) + math.cos(40.14*D)*math.cos(
 chk("tilted dipole dip at Boulder", J["dip_boulder"], math.degrees(math.atan(2 * math.tan(lm))), 1e-6)
 a_m = 180 * FE * 1609.344
 emf = 0.5 * 7.2921e-5 * 50e-6 * a_m ** 2
-chk("Faraday disk EMF, 1/sidereal day, 50 uT, rim (V)", J["emf"], emf, 1e-3)
+chk("Faraday disk EMF, 1/stellar day, 50 uT, rim (V)", J["emf"], emf, 1e-3)
 print(f"     = 0.5 x 7.2921e-5 x 5e-5 x ({a_m:,.0f} m)^2 = {emf/1e3:,.1f} kV")
 
 print("-- cavity (earth-generator.html s8)")

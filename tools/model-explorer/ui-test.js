@@ -7,6 +7,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++}else{fail++;console.log('FAIL',m
  for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor:2.625,isMobile:true,hasTouch:true},{name:'desk',viewport:{width:1400,height:900}}]){
   const ctx=await br.newContext(vp),pg=await ctx.newPage(),errs=[];
   pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});pg.on('pageerror',e=>errs.push(String(e)));
+  const r404=[];pg.on('response',r=>{if(r.status()===404)r404.push(r.url())});
   await pg.goto(BASE+'model-explorer.html',{waitUntil:'networkidle'});await pg.waitForFunction(()=>window.__ready===true,null,{timeout:20000});await pg.waitForTimeout(400);
   const ids=await pg.evaluate(()=>window.__ME.X.REG.map(m=>m.id));
   for(const id of ids){await pg.evaluate(i=>window.__ME.choose(i),id);await pg.waitForTimeout(120);
@@ -41,12 +42,26 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++}else{fail++;console.log('FAIL',m
   // best fit
   await pg.click('.tabs button[data-tab=best]');await pg.waitForTimeout(500);
   const rank=await pg.evaluate(()=>[...document.querySelectorAll('#rankT tr')].slice(1).map(r=>[...r.children].map(c=>c.textContent)));
+  if(vp.name==='desk')console.log(rank.map(r=>r.join(' | ')).join('\n'));
   ok(rank.length===17,`${vp.name} rank has 17 models (${rank.length})`);
   const top=rank.slice(0,4).map(r=>r[0]).sort().join('|');ok(top==='Globe|Inside-out|Rings|Stretchy sheet',`${vp.name} top four ${top}`);
+  ok(rank[0][0]==='Globe'&&rank[0][1]==='1',`${vp.name} globe ranks first alone (${rank[0].join(' ')})`);
+  for(const r of rank.slice(1,4))ok(parseInt(r[1])>1,`${vp.name} ${r[0]} ranks below the globe (${r[1]})`);
+  const h2h=await pg.evaluate(()=>{const H=window.__RANK.H.globe;return ['sheet','rings','inside'].map(c=>H[c])});for(const x of h2h)ok(x.n>0&&x.d<0&&x.why==='rules',`${vp.name} globe beats a redrawn globe on fewer rules ${JSON.stringify(x)}`);
+  const t17=await pg.evaluate(()=>window.__BEST.filter(r=>/Test 17/.test(r.grp)).length);ok(t17===5,`${vp.name} Test 17 rows in Best fit once (${t17})`);
+  const fitc=await pg.evaluate(()=>[...document.querySelectorAll('#bigT button.chip')].filter(b=>b.dataset.r==='e17.1'&&b.dataset.c==='globe').map(b=>b.textContent));ok(fitc[0]==='Fit',`${vp.name} fit cell shows Fit (${fitc})`);
+  const t15=await pg.evaluate(()=>['sheet','rings','inside'].map(c=>window.__BEST.filter(r=>/^e15\.[1-6]$/.test(r.id)).map(r=>r.cells[c].v).join('')));ok(t15.every(x=>x==='np'.repeat(6)),`${vp.name} Test 15 No prediction on redrawn globes ${t15}`);
   const cov2=await pg.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);ok(cov2<=0,`${vp.name} best overflow ${cov2}`);
   await pg.locator('#bigT button.chip').first().click();await pg.waitForTimeout(100);ok(!(await pg.locator('#cellInfo').isHidden()),`${vp.name} cell info`);
   await pg.screenshot({path:`${SHOTS}/me-${vp.name}-best.png`,fullPage:true});
-  ok(errs.length===0,`${vp.name} console errors: ${errs.join(' | ')}`);
+  // scorecards: Test 17 counted once, the fit quake never counted
+  for(const id of ['globe','flatpole']){await pg.evaluate(()=>{document.querySelector('.tabs button[data-tab=explore]').click()});await pg.evaluate(i=>window.__ME.choose(i),id);await pg.waitForTimeout(150);
+   const sc=await pg.evaluate(()=>[...document.querySelectorAll('#score table.sc tr td:first-child')].map(td=>td.textContent));const n17=sc.filter(t=>/Test 17|Seismic shadow/.test(t)).length;ok(n17===1,`${vp.name} ${id} scorecard Test 17 rows ${n17}`);
+   ok(sc.filter(t=>/Evidence Test 15|Flight instruments [23]/.test(t)).length===1,`${vp.name} ${id} Test 15 once`);ok(sc.filter(t=>/39th-parallel|Evidence Test 16/.test(t)).length===1,`${vp.name} ${id} Test 16 once`)}
+  // the only allowed error: the local server has no /api/aircraft relay (404)
+  const okAir=r404.filter(u=>/\/api\/aircraft/.test(u)).length;ok(r404.length===okAir,`${vp.name} 404s other than /api/aircraft: ${r404.filter(u=>!/\/api\/aircraft/.test(u)).join(' ')}`);
+  let skip=okAir;const real=errs.filter(e=>{if(skip&&/status of 404/.test(e)){skip--;return false}return true});
+  ok(real.length===0,`${vp.name} console errors: ${real.join(' | ')}`);
   await ctx.close()}
  // scorecards match their source pages: Evidence chips
  {const ctx=await br.newContext({viewport:{width:1400,height:900}}),pg=await ctx.newPage();await pg.goto(BASE+'evidence.html',{waitUntil:'networkidle'});
