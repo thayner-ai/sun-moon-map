@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Real FAA Charts on One Flat Table</title>
+<style>
+/* Real FAA VFR sectionals laid edge to edge on one flat table with rigid moves only */
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--sun:#f2a516;--acc:#2f6fd6;--ok:#1d7f53;--bad:#c23b33;--np:#5d6878;--nm:#7446ad}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:12px 12px 48px}
+a{color:var(--acc)}
+.back{display:inline-block;margin:2px 0 8px;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card)}
+h1{font-size:21px;margin:4px 0 4px;line-height:1.25}
+h2{font-size:16px;margin:0 0 6px}
+h3{font-size:15px;margin:10px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.seg button,.btn{font:600 13px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 10px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.c-ok{background:rgba(63,191,134,.15);color:var(--ok);border-color:rgba(63,191,134,.4)}
+.c-bad{background:rgba(232,112,106,.15);color:var(--bad);border-color:rgba(232,112,106,.4)}
+.c-nm{background:rgba(201,163,240,.12);color:var(--nm);border-color:rgba(201,163,240,.4)}
+.math{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2a3442;background:#eef1f6;border-radius:6px;padding:6px 8px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.note{font-size:13px;color:var(--mute)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:12px 0 4px;font-weight:600}
+.tol{background:#fff8e6;border-left:3px solid var(--sun);padding:8px 10px;border-radius:6px;font-size:14px}
+.flag{background:#fff3f2;border-left:3px solid var(--bad);padding:6px 10px;border-radius:6px;font-size:13px;margin:6px 0}
+.stage{position:relative;background:#fbfaf5;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#tbl{display:block;width:100%;aspect-ratio:1/1;touch-action:none;cursor:grab}
+@media(min-width:760px){#tbl{aspect-ratio:16/10}}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.ctl input[type=range]{flex:1 1 160px}
+.ctl output{font-variant-numeric:tabular-nums;font-size:13px;min-width:60px}
+.wrap{overflow-x:auto}
+table.ft{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.ft th,table.ft td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.ft th{color:var(--mute);font-weight:600}
+.gap-ok{color:var(--ok);font-weight:600}.gap-bad{color:var(--bad);font-weight:600}
+ul.srcs{margin:4px 0 0;padding-left:18px;font-size:13px}
+ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Back to the map</a> <a class="back" href="evidence.html#t16">Evidence Test 16 →</a> <a class="back" href="aviation-maps.html">Aviation map projections →</a>
+<h1>Real FAA charts on one flat table</h1>
+<p class="sub">Seven real FAA VFR sectional charts (Seattle, Great Falls, Billings, Klamath Falls, Salt Lake City, Cheyenne, Denver: Idaho, Montana, Wyoming, Utah, Colorado) laid edge to edge on one table, the way you'd lay paper sheets: slide and turn only, no stretching. Each sheet uses its own published corners and its own projection numbers. Then the distances the sheets print are checked against a ground survey that never used the charts.</p>
+
+<section class="card">
+  <h2>The table</h2>
+  <p class="note">Tap a sheet to pick it, drag to slide it, use the slider to turn it. Gaps along the shared edges are measured at every 30′ tick, in inches on paper and miles on the ground (1 inch = 500,000 inches = 7.891 statute miles).</p>
+  <div class="seg" role="group" aria-label="Which sheets to show">
+    <button data-m="faa" aria-pressed="true">FAA sheets (as printed)</button>
+    <button data-m="flat" aria-pressed="false">Flat model's sheets</button>
+    <button data-m="both" aria-pressed="false">Both</button>
+  </div>
+  <div class="seg" role="group" aria-label="Layouts">
+    <button class="btn" id="bNorth">North up, no turning</button>
+    <button class="btn" id="bFit">Best fit (slide + turn)</button>
+  </div>
+  <div class="stage" style="margin-top:8px"><canvas id="tbl" aria-label="Seven sectional chart outlines on a flat table"></canvas></div>
+  <div class="ctl"><label for="rot" class="note">Turn <b id="selName">Salt Lake City</b></label><input type="range" id="rot" min="-12" max="12" step="0.01" value="0"><output id="rotv">0.00°</output></div>
+  <div id="readout"></div>
+</section>
+
+<section class="card">
+  <h2>Where the numbers come from</h2>
+  <div class="math" id="srcMath"></div>
+  <p class="note">Sheet edges: the IACC spec says the south edge follows "the established parallel of latitude" and the west edge "the delimiting meridian"; detail runs past the north and east trim lines into overlap areas. The north and east trim lines are drawn straight between the published corners here (the spec doesn't say they curve). Each paper sectional is printed in two halves, front and back, on a 60 × 20 inch sheet; the outlines here are whole charts. Only the part inside the neat line is georeferenced in FAA's digital copies.</p>
+  <p class="flag">Couldn't download: the FAA GeoTIFF zips and the current Chart User's Guide on aeronav.faa.gov are blocked from this build machine, so no printed sheet was measured. The projection numbers come from a public copy of the GeoTIFF headers (chartbundle, 2023-11-30 edition); they agree with the FAA spec's Table 1.2 and with FAA's own sample metadata (41.333333 / 46.666667, NAD 83).</p>
+</section>
+
+<section class="card">
+  <h2>1. Six sheets on one cone: no gap at all</h2>
+  <div class="math" id="m1"></div>
+  <p>Why: every sheet in the 40°–48° band uses the same two standard parallels (41°20′, 46°40′), so they are pieces of one cone rolled flat. A different central meridian only turns the piece; a different origin latitude only slides it. Paper cut from one flattened cone always lies flat edge to edge.</p>
+</section>
+
+<section class="card">
+  <h2>2. The 40° N seam: Denver is cut from a different cone</h2>
+  <div class="math" id="m2"></div>
+  <p>Denver (35°35′–40°03′ N) is in the 32°–40° band, with standard parallels 33°20′ and 38°40′. Its 40° N line is a flatter curve than the same line on Salt Lake City and Cheyenne, so the two edges can't both lie along one curve. The best slide-and-turn still leaves the misfit above.</p>
+  <p class="note">Not measured on paper. The FAA spec only says "Every effort should be made to match adjoining charts," and that no position errors may be introduced to tie them. The ±0.020 in figure is the spec's graticule accuracy over the whole diagonal; it's a comparison, not a test.</p>
+</section>
+
+<section class="card">
+  <h2>3. Protractor check: the angle between two printed meridians</h2>
+  <p>Pilots can check this with a protractor on a paper sectional. Lay a straightedge along two printed meridians and measure the angle where they would meet.</p>
+  <div class="math" id="m3"></div>
+  <p class="note">This angle is a construction choice of the chart: the chart maker picks the cone. On its own it proves nothing about the Earth (circular). What can score is whether ruler distances made with that construction match ground distances measured without it (section 5). No independent measurement of this angle was found, so it's Not scorable. The 33° / 45° pair that's sometimes quoted (n = 0.6305, 8° → 5.04°, full circle 227°) is used by some FAA terminal area charts. Sectionals use the band pairs above.</p>
+</section>
+
+<section class="card">
+  <h2>4. Concentric circles: yes, on both</h2>
+  <p>East–west travel along a parallel is a circle around the pole on both models. On a Lambert chart the printed parallels are concentric arcs too, but around the cone's apex. The question is the circle's size: how many miles one degree of longitude covers.</p>
+  <div class="math" id="m4"></div>
+  <p class="note">Magnetic lines don't follow latitude circles. Sectionals print isogonic lines (equal magnetic variation), which the Chart User's Guide says "shall be based on the five year epoch magnetic variation model." They cross the parallels at an angle and bend from place to place. Compass declination and dip are scored separately in Evidence Test 12.</p>
+</section>
+
+<section class="card">
+  <h2>5. Chart ruler distances vs each model</h2>
+  <div class="wrap"><table class="ft" id="dt"></table></div>
+  <p class="note">Ruler = straight paper distance × 7.891 mi/in. Globe = shortest path on GRS 80. Flat = straight line on the app's disk, r = (90 − lat) × 69.09 mi. North–south edges agree for all three (the flat model's 69.09 mi per degree is calibrated for that). East–west edges differ by 9% to 16%. The chart is drawn from the globe datum, so the ruler matching the globe is circular. It can't be scored on its own.</p>
+</section>
+
+<section class="card">
+  <h2>6. The independent check: the 39th parallel, measured on the ground</h2>
+  <p>From 1871 to 1898 the U.S. Coast and Geodetic Survey measured a chain of triangles along the 39th parallel, from Cape May, NJ, to Point Arena, CA. Its western section ends at Big Springs on the flank of Pikes Peak, on the Denver sheet. Lengths came from measured baselines and angles. The longitude differences came from 37 telegraph timing stations. Neither used the charts.</p>
+  <div class="tol">Tolerance, set before comparing: a model Matches if its arc length is within ±2% of the measured length. Same rule for both models.</div>
+  <div class="math" id="m6"></div>
+  <p id="v6"></p>
+  <p class="note">The survey's reduction to the parallel used a spheroid. The corrections involved are far smaller than the 14% gap, but they aren't zero [Likely]. The arc's latitude is "about 39°" (Point Arena 38°55.9′). Moving 1° shifts the globe length by about 1.4% and the flat length by about 2%. The flat model would need the arc at about 46.9° N to match. Flight times between airports on these sheets are scored in Test 4 and aren't counted again.</p>
+</section>
+
+<section class="card">
+  <h2>7. Going all the way around</h2>
+  <div class="math" id="m7"></div>
+  <p class="note">Not scorable: FAA sectionals cover only U.S. longitudes, so no real set of sheets goes all the way around to show the wedge. The wedge's size follows from the same ratio section 6 measures: miles per degree along a parallel against miles to the pole.</p>
+</section>
+
+<section class="card">
+  <h2>Score (Evidence Test 16)</h2>
+  <p>Scored: the 39th-parallel arc. <span class="chip c-bad">Flat Miss</span> <span class="chip c-ok">Globe Match</span></p>
+  <p class="note">Not scorable: sheet joins (projection math), the Denver seam (not measured on paper), the meridian angle (construction), the ruler table (circular) and ring closure (no sheets go around). <a href="evidence.html#t16">See Test 16 →</a></p>
+  <p class="lbl">Sources</p>
+  <ul class="srcs">
+    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf" target="_blank" rel="noopener">FAA / Interagency Air Committee, IAC 2 VFR chart specifications (21 Oct 2026): §1.2.2, §1.2.5–1.2.7, Tables 1.2–1.3, §2.1.3, §3.5.3</a></li>
+    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/productcatalog/digitalproducts/raster" target="_blank" rel="noopener">FAA raster chart metadata page: LCC 41.333333 / 46.666667, NAD 83 / GRS 80, georeferenced inside the neat line, RMS ≤ 2 pixels</a></li>
+    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/" target="_blank" rel="noopener">FAA VFR raster charts (GeoTIFF downloads; edition 24 Dec 2026, blocked from this build machine)</a></li>
+    <li><a href="https://github.com/chartbundle/charts/blob/master/mapserv/mapfiles/includes/sec.inc" target="_blank" rel="noopener">chartbundle/charts sec.inc: per-chart GeoTIFF projection strings (2023-11-30 edition)</a></li>
+    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/productcatalog/vfrcharts/sectional/" target="_blank" rel="noopener">FAA Sectional product page: 1:500,000, 6.86 nm per inch</a></li>
+    <li><a href="https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap9_section_1.html" target="_blank" rel="noopener">FAA AIM 9-1: sectionals 60 × 20 inches folded to 5 × 10</a></li>
+    <li><a href="https://faculty.wallin.wwu.edu/esci497_uas/readings/FAA/FAA_Aeronautical_Chart_Users_Guide_12thEd.pdf" target="_blank" rel="noopener">FAA Aeronautical Chart User's Guide, 12th ed. (university mirror), p. 25 isogonic lines</a></li>
+    <li><a href="https://forgottenbooks.com/it/download/TheTranscontinentalTriangulationandtheAmericanArcoftheParallel_10910518.pdf" target="_blank" rel="noopener">Schott (1900), The Transcontinental Triangulation and the American Arc of the Parallel, USC&amp;GS: pp. 23–26</a></li>
+    <li><a href="https://www.hydro-international.com/content/article/the-longest-line" target="_blank" rel="noopener">Hydro International, "The Longest Line": Point Arena 38°55.9′ N, western section to Pikes Peak</a></li>
+    <li>Projection formulas: Snyder (1987), Map Projections: A Working Manual, USGS PP 1395, eqs. 15-1 to 15-11; checked against the EPSG Guidance Note 7-2 worked example (Texas South Central) to 0.01 ft. Build script: <a href="https://github.com/thayner-ai/sun-moon-map/tree/main/tools/faa-charts">tools/faa-charts</a></li>
+  </ul>
+</section>
+</main>
+<script>
+(async function(){
+const D=await (await fetch('data/faa-charts.json')).json();
+const MI=D.mi_per_in, S=D.sheets, IDS=Object.keys(S);
+const f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const dms=v=>{const a=Math.abs(v),d=Math.floor(a+1e-9),m=Math.round((a-d)*60);return m?`${d}°${String(m).padStart(2,'0')}′`:`${d}°`};
+const COL={SEA:'#2f6fd6',GTF:'#1d7f53',BIL:'#b97700',LMT:'#7446ad',SLC:'#c23b33',CYS:'#0f8a8a',DEN:'#6b4f2a'};
+// ---- transforms: [theta(rad), tx, ty] in paper inches
+const rot=(t,p)=>[Math.cos(t[0])*p[0]-Math.sin(t[0])*p[1]+t[1],Math.sin(t[0])*p[0]+Math.cos(t[0])*p[1]+t[2]];
+function procrustes(P,Q){let pc=[0,0],qc=[0,0];P.forEach(p=>{pc[0]+=p[0];pc[1]+=p[1]});Q.forEach(q=>{qc[0]+=q[0];qc[1]+=q[1]});
+  pc=pc.map(v=>v/P.length);qc=qc.map(v=>v/Q.length);let a=0,b=0;
+  for(let i=0;i<P.length;i++){const qx=Q[i][0]-qc[0],qy=Q[i][1]-qc[1],px=P[i][0]-pc[0],py=P[i][1]-pc[1];a+=qx*px+qy*py;b+=qx*py-qy*px}
+  const th=Math.atan2(b,a),r=rot([th,0,0],qc);return [th,pc[0]-r[0],pc[1]-r[1]]}
+function bestFit(){const T={SLC:[0,0,0]},order=['CYS','LMT','GTF','SEA','BIL','DEN'];
+  for(const k of order){const P=[],Q=[];D.seams.forEach(s=>{let o=null,mine=null;if(s.b===k&&T[s.a]){o=s.a}else if(s.a===k&&T[s.b]){o=s.b}if(!o)return;
+    s.pts.forEach(p=>{const pa=[p[2],p[3]],pb=[p[4],p[5]];const po=o===s.a?pa:pb,pk=o===s.a?pb:pa;P.push(rot(T[o],po));Q.push(pk)})});
+    T[k]=procrustes(P,Q)}return T}
+const FIT=bestFit();
+let T=JSON.parse(JSON.stringify(FIT)),sel='SLC',mode='faa';
+function northUp(){IDS.forEach(k=>{const c=centroid(k,FIT);const c0=centroid(k,{[k]:[0,FIT[k][1],FIT[k][2]]});T[k]=[0,FIT[k][1]+(c[0]-c0[0]),FIT[k][2]+(c[1]-c0[1])]})}
+function centroid(k,TT){const o=S[k].outline;let x=0,y=0;o.forEach(p=>{const q=rot(TT[k],p);x+=q[0];y+=q[1]});return [x/o.length,y/o.length]}
+// ---- flat-model sheets: same lat/lon boundary, drawn on the app's disk at 1:500,000
+const fxy=(la,lo)=>{const r=(90-la)*69.09/MI,t=lo*Math.PI/180;return [r*Math.sin(t),-r*Math.cos(t)]};
+function flatOutline(k){const [sw,nw,se,ne]=S[k].corners,pts=[fxy(...sw),fxy(...nw),fxy(...ne),fxy(...se)];for(let lo=se[1];lo>sw[1]+1e-9;lo-=0.25)pts.push(fxy(se[0],Math.max(lo-0.25,sw[1])));return pts}
+const FO={};IDS.forEach(k=>FO[k]=flatOutline(k));
+// align the whole flat mosaic to the fitted FAA layout (one rigid move for all seven)
+const FT=(()=>{const P=[],Q=[];IDS.forEach(k=>{const o=S[k].outline;S[k].corners.forEach((c,i)=>{P.push(rot(FIT[k],o[[0,1,3,2][i]]));Q.push(fxy(...c))})});return procrustes(P,Q)})();
+// ---- canvas
+const cv=document.getElementById('tbl'),ctx=cv.getContext('2d');let view=null;
+function bounds(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])};
+  IDS.forEach(k=>{if(mode!=='flat')S[k].outline.forEach(p=>add(rot(T[k],p)));if(mode!=='faa')FO[k].forEach(p=>add(rot(FT,p)))});return [x0,y0,x1,y1]}
+function setView(){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+  const [x0,y0,x1,y1]=bounds(),pad=14*dpr,s=Math.min((cv.width-2*pad)/(x1-x0),(cv.height-2*pad)/(y1-y0));
+  view={s,ox:(cv.width-(x1-x0)*s)/2-x0*s,oy:(cv.height+(y1-y0)*s)/2+y0*s,dpr}}
+const toC=p=>[view.ox+p[0]*view.s,view.oy-p[1]*view.s],toP=c=>[(c[0]-view.ox)/view.s,(view.oy-c[1])/view.s];
+function poly(pts,close=true){ctx.beginPath();pts.forEach((p,i)=>{const c=toC(p);i?ctx.lineTo(c[0],c[1]):ctx.moveTo(c[0],c[1])});if(close)ctx.closePath()}
+function draw(){if(!view)setView();ctx.clearRect(0,0,cv.width,cv.height);const d=view.dpr;
+  if(mode!=='faa'){IDS.forEach(k=>{poly(FO[k].map(p=>rot(FT,p)));ctx.fillStyle='rgba(116,70,173,.06)';ctx.fill();ctx.setLineDash([5*d,4*d]);ctx.strokeStyle='#7446ad';ctx.lineWidth=1.3*d;ctx.stroke();ctx.setLineDash([])})}
+  if(mode!=='flat'){IDS.forEach(k=>{const t=T[k];poly(S[k].outline.map(p=>rot(t,p)));ctx.fillStyle=COL[k]+(k===sel?'26':'12');ctx.fill();
+    ctx.strokeStyle=COL[k];ctx.lineWidth=(k===sel?2.4:1.4)*d;ctx.stroke();
+    ctx.lineWidth=.5*d;ctx.strokeStyle=COL[k]+'66';S[k].grat.forEach(g=>{if(g.v%1)return;poly(g.p.map(p=>rot(t,p)),false);ctx.stroke()});
+    const c=toC(centroid(k,T));ctx.fillStyle=COL[k];ctx.font=`600 ${11*d}px system-ui`;ctx.textAlign='center';ctx.fillText(S[k].name,c[0],c[1])})}
+  // gap markers
+  if(mode!=='flat')gaps().forEach(g=>g.list.forEach(q=>{if(q.d<0.01)return;const a=toC(q.pa),b=toC(q.pb);ctx.strokeStyle='#c23b33';ctx.lineWidth=2*d;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}));
+}
+function gaps(){return D.seams.map(s=>{const list=s.pts.map(p=>{const pa=rot(T[s.a],[p[2],p[3]]),pb=rot(T[s.b],[p[4],p[5]]);return {pa,pb,d:Math.hypot(pa[0]-pb[0],pa[1]-pb[1]),la:p[0],lo:p[1]}});
+  const mx=list.reduce((m,q)=>q.d>m.d?q:m,list[0]);return {s,list,mx}})}
+function readout(){
+  if(mode==='flat'){const a=D.dist.find(x=>x.sheet==='SLC'&&x.what==='south edge');
+    document.getElementById('readout').innerHTML=`<div class="math">Flat model's sheets: one flat disk, so they join with 0 gap by construction.
+Salt Lake City south edge (40° N, 117°–109° W):
+  flat model ${f(a.flat_mi,1)} mi ÷ ${f(MI,3)} = ${f(a.flat_mi/MI)} in of paper
+  FAA sheet prints ${f(a.paper_in)} in → ${f(a.ruler_mi,1)} mi
+  flat sheet is ${f((a.flat_mi/a.ruler_mi-1)*100,1)}% wider east–west</div>`;return}
+  const G=gaps();let h='<div class="wrap"><table class="ft"><tr><th>Shared edge</th><th>Largest gap</th><th>Miles</th></tr>';
+  G.forEach(g=>{const s=g.s,lab=s.kind==='mer'?`${dms(s.v)} W`:`${dms(s.v)} N`;const cls=g.mx.d<=0.02?'gap-ok':'gap-bad';
+    h+=`<tr><td>${S[s.a].name} | ${S[s.b].name} (${lab})</td><td class="${cls}">${f(g.mx.d,3)} in</td><td>${f(g.mx.d*MI,2)} mi</td></tr>`});
+  h+='</table></div>';const g=G.find(g=>g.s.a===sel||g.s.b===sel);
+  if(g)h+=`<div class="math">${S[g.s.a].name} | ${S[g.s.b].name}, worst tick ${dms(g.mx.la)} N ${dms(-g.mx.lo)} W:
+gap = ${f(g.mx.d,4)} in × ${f(MI,4)} mi/in = ${f(g.mx.d*MI,3)} mi
+Green ≤ 0.020 in (the spec's graticule accuracy), red above.</div>`;
+  document.getElementById('readout').innerHTML=h}
+function refresh(){draw();readout();const r=document.getElementById('rot');r.value=(T[sel][0]*180/Math.PI).toFixed(2);document.getElementById('rotv').textContent=f(T[sel][0]*180/Math.PI)+'°';document.getElementById('selName').textContent=S[sel].name}
+// ---- interaction
+function inside(pt,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(mode==='flat')return;const r=cv.getBoundingClientRect(),p=toP([(e.clientX-r.left)*view.dpr,(e.clientY-r.top)*view.dpr]);
+  const hit=[sel,...IDS.filter(k=>k!==sel)].find(k=>inside(p,S[k].outline.map(q=>rot(T[k],q))));if(!hit)return;sel=hit;drag={p,t:[...T[hit]]};cv.setPointerCapture(e.pointerId);refresh()});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const r=cv.getBoundingClientRect(),p=toP([(e.clientX-r.left)*view.dpr,(e.clientY-r.top)*view.dpr]);
+  T[sel]=[drag.t[0],drag.t[1]+p[0]-drag.p[0],drag.t[2]+p[1]-drag.p[1]];draw();readout()});
+cv.addEventListener('pointerup',()=>{drag=null});cv.addEventListener('pointercancel',()=>{drag=null});
+document.getElementById('rot').addEventListener('input',e=>{const c=centroid(sel,T),th=e.target.value*Math.PI/180;const t0=[th,0,0];const c0=rot(t0,centroid(sel,{[sel]:[0,0,0]}));
+  T[sel]=[th,c[0]-c0[0],c[1]-c0[1]];document.getElementById('rotv').textContent=f(e.target.value)+'°';draw();readout()});
+document.getElementById('bFit').onclick=()=>{T=JSON.parse(JSON.stringify(FIT));view=null;refresh()};
+document.getElementById('bNorth').onclick=()=>{northUp();view=null;refresh()};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));view=null;refresh()});
+window.addEventListener('resize',()=>{view=null;draw()});
+// ---- text sections
+const sl=S.SLC,dn=S.DEN,C=D.conc,A=D.arc39,rs=D.report_same,rd=D.report_den;
+document.getElementById('srcMath').textContent=IDS.map(k=>{const s=S[k],c=s.corners;return `${s.name}: SW ${dms(c[0][0])} N ${dms(-c[0][1])} W · NE ${dms(c[3][0])} N ${dms(-c[3][1])} W
+  LCC parallels ${dms(s.lat1)} / ${dms(s.lat2)}, origin ${f(s.lat0,4)}° N ${f(-s.lon0,4)}° W, n = ${f(s.n,6)}`}).join('\n')+`\nDatum NAD 83 (GRS 80: a = 6,378,137 m, 1/f = 298.257222101). Scale 1:500,000 → 1 in = 500,000 in ÷ 63,360 = 7.8914 mi`;
+document.getElementById('m1').textContent=`Seattle, Great Falls, Billings, Klamath Falls, Salt Lake City, Cheyenne
+7 shared edges, ${rs.reduce((a,r)=>a+r.n,0)} tick points, best slide + turn:
+largest gap below 10⁻¹³ in (rounding error only) = 0.000 in
+Turn needed between east–west neighbors: n × 8° = ${f(sl.n,6)} × 8 = ${f(sl.n*8,3)}°
+Scale on these sheets: k = ${f(sl.k_north,5)} at 44°30′ … ${f(sl.k_south,5)} at 40° (Salt Lake City)`;
+const dmax=Math.max(...rd.map(r=>r.max_in)),drms=Math.sqrt(rd.reduce((a,r)=>a+r.rms_in**2*r.n,0)/rd.reduce((a,r)=>a+r.n,0));
+document.getElementById('m2').textContent=`Radius of the printed 40° N arc (distance to the cone's apex):
+  Salt Lake City / Cheyenne cone (n ${f(C.SLC.n,4)}): ${f(C.SLC.rho40_in,1)} in
+  Denver cone (n ${f(C.DEN.n,4)}): ${f(C.DEN.rho40_in,1)} in
+Bow of the arc over 111°–104° W (chord ≈ ${f(C.SLC.chord_in,1)} in): sagitta = r(1 − cos(n·3.5°))
+  ${f(C.SLC.rho40_in,1)} × (1 − cos ${f(C.SLC.n*3.5,3)}°) = ${f(C.SLC.sag_in,3)} in
+  ${f(C.DEN.rho40_in,1)} × (1 − cos ${f(C.DEN.n*3.5,3)}°) = ${f(C.DEN.sag_in,3)} in
+  difference ${f(C.SLC.sag_in-C.DEN.sag_in,3)} in; the best fit splits it between the ends and the middle
+Best slide + turn of Denver on the Salt Lake City + Cheyenne pair (16 ticks):
+  largest gap ${f(dmax,3)} in = ${f(dmax*MI,2)} mi (ends and middle), RMS ${f(drms,3)} in
+Globe-based sheets predict this ${f(dmax,3)} in. The app's flat model predicts 0 for faithful sheets of a flat plane.`;
+document.getElementById('m3').textContent=`Angle between two printed meridians Δλ apart:
+  Flat model (disk around the North Pole): angle = Δλ
+  Lambert cone: angle = n × Δλ, n = ln(cos φ1 ÷ cos φ2) ÷ ln(tan(45° + φ2/2) ÷ tan(45° + φ1/2))
+Salt Lake City (φ1 41°20′, φ2 46°40′):
+  ln(cos 41.333° ÷ cos 46.667°) = ln(0.75088 ÷ 0.68624) = ${f(Math.log(Math.cos(41.3333*Math.PI/180)/Math.cos(46.6667*Math.PI/180)),5)}
+  ln(tan 68.333° ÷ tan 65.667°) = ln(2.51715 ÷ 2.21075) = ${f(Math.log(Math.tan(68.3333*Math.PI/180)/Math.tan(65.6667*Math.PI/180)),5)}
+  n = ${f(Math.log(Math.cos(41.3333*Math.PI/180)/Math.cos(46.6667*Math.PI/180))/Math.log(Math.tan(68.3333*Math.PI/180)/Math.tan(65.6667*Math.PI/180)),4)} (sphere); ${f(sl.n,4)} on GRS 80
+  117° W to 109° W (8°): cone ${f(sl.n,4)} × 8 = ${f(sl.n*8,2)}°   flat 8.00°
+  full circle: ${f(sl.n*360,1)}° vs 360°
+Denver (33°20′ / 38°40′, n ${f(dn.n,4)}):
+  111° W to 104° W (7°): cone ${f(dn.n*7,2)}°   flat 7.00°
+A protractor reads about 2.4° (Salt Lake City) or 2.9° (Denver) less than the flat disk's angle.`;
+document.getElementById('m4').textContent=`Circle size at 40° N (distance from the circle's center to the 40° line):
+  Flat model: (90 − 40) × 69.09 = ${f(C.flat40_mi,1)} mi from the pole
+  Salt Lake City sheet: ${f(C.SLC.rho40_in,1)} in × 7.891 = ${f(C.SLC.rho40_mi,0)} mi to the cone's apex
+  Denver sheet: ${f(C.DEN.rho40_in,1)} in × 7.891 = ${f(C.DEN.rho40_mi,0)} mi
+Miles per degree of longitude at 39° N:
+  Flat: 2π × (90 − 39) × 69.09 ÷ 360 = ${f(A.flat_mi_per_deg,2)} mi
+  Globe (GRS 80): N cos φ × π/180 = ${f(A.globe_mi_per_deg,2)} mi
+  Denver sheet: ${f(A.paper_in_per_deg,3)} in × 7.8914 = ${f(A.ruler_mi_per_deg,2)} mi; ÷ k ${f(A.k39,6)} = ${f(A.ground_mi_per_deg_chart,2)} mi`;
+document.getElementById('dt').innerHTML='<tr><th>Sheet · line</th><th>Paper</th><th>Ruler</th><th>Globe</th><th>Flat</th></tr>'+D.dist.filter(x=>['GTF','SLC','DEN'].includes(x.sheet)).map(x=>
+  `<tr><td>${S[x.sheet].name} · ${x.what}<br><span class="note">${dms(x.p[0])} N ${dms(-x.p[1])} W → ${dms(x.q[0])} N ${dms(-x.q[1])} W</span></td><td>${f(x.paper_in)} in</td><td>${f(x.ruler_mi,1)} mi</td><td>${f(x.globe_mi,1)} mi</td><td>${f(x.flat_mi,1)} mi (${x.flat_mi>=x.globe_mi?'+':''}${f((x.flat_mi/x.globe_mi-1)*100,1)}%)</td></tr>`).join('');
+const tolMi=A.measured_mi*0.02;
+document.getElementById('m6').textContent=`Measured: about ${A.measured_km.toLocaleString()} km = ${A.measured_mi.toLocaleString()} mi for 48°46.0′ = ${f(A.amp_deg,4)}° of longitude (Schott 1900, p. 23)
+  = ${f(A.measured_mi/A.amp_deg,2)} mi per degree; ±2% = ±${f(tolMi,1)} mi
+Flat model: along the 39° circle ${f(A.flat_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.flat_arc_mi,0)} mi (${f((A.flat_arc_mi/A.measured_mi-1)*100,1)}%)
+  straight across: 2 × 3,523.6 × sin(24.383°) = ${f(A.flat_chord_mi,0)} mi (${f((A.flat_chord_mi/A.measured_mi-1)*100,1)}%)
+Globe (GRS 80): ${f(A.globe_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.globe_mi,0)} mi (${f((A.globe_mi/A.measured_mi-1)*100,2)}%)
+Denver sheet ruler along 39° N: ${f(A.ruler_mi_per_deg,2)} mi per degree (${f((A.ruler_mi_per_deg/(A.measured_mi/A.amp_deg)-1)*100,2)}% vs measured)`;
+document.getElementById('v6').innerHTML=`<span class="chip c-bad">Flat Miss</span> ${f((A.flat_arc_mi/A.measured_mi-1)*100,1)}%, outside ±2% &nbsp; <span class="chip c-ok">Globe Match</span> ${f((A.globe_mi/A.measured_mi-1)*100,2)}%. The sheets print the ground the surveyors measured. A sheet of the app's flat disk would have to be about 14% wider east–west.`;
+document.getElementById('m7').textContent=`Lay every sheet of one band around its apex, all the way round:
+  41°20′/46°40′ band: n × 360° = ${f(sl.n*360,1)}° → a ${f(sl.wedge_deg,1)}° wedge is left empty
+  33°20′/38°40′ band: ${f(dn.n*360,1)}° → ${f(dn.wedge_deg,1)}° wedge
+Flat model: faithful sheets of a flat disk fill 360°, no wedge (a plane is a cone with n = 1)`;
+refresh();
+})();
+</script>
+</body>
+</html>

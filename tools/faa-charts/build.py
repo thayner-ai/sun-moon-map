@@ -181,3 +181,14 @@ for p in den_pts: print('   %.1f %.1f dx %.4f dy %.4f d %.4f in'%(p['lat'],p['lo
 print('all 7 joint:');[print(' ',r['a'],r['b'],'max %.4f in'%r['max_in']) for r in rep]
 for d in dist: print(d['sheet'],d['what'],'paper %.3f in ruler %.1f globe %.1f flat %.1f'%(d['paper_in'],d['ruler_mi'],d['globe_mi'],d['flat_mi']))
 print(json.dumps(rnd(arc),indent=0))
+# ---- concentric parallels: printed radius of the 40N parallel on each cone (distance to the cone's apex on paper)
+conc={}
+for k in ('SLC','DEN'):
+    p=PROJ[k]; r_in=p.rho(40)*IN_PER_M/SCALE
+    conc[k]={'rho40_in':r_in,'rho40_mi':r_in*MI_PER_IN,'n':p.n,'conv_deg':p.n*(8 if k=='SLC' else 7)}
+conc['flat40_mi']=(90-40)*FLAT_MI_PER_DEG
+# sagitta of the 40N arc between 111W and 104W on each sheet
+for k in ('SLC','DEN'):
+    p=PROJ[k]; r=p.rho(40)*IN_PER_M/SCALE; half=math.radians(p.n*3.5); conc[k]['chord_in']=2*r*math.sin(half); conc[k]['sag_in']=r*(1-math.cos(half))
+out['conc']=conc; json.dump(rnd(out),open('data/faa-charts.json','w'),separators=(',',':'))
+print(json.dumps(rnd(conc),indent=0))
