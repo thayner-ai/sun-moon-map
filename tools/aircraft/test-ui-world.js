@@ -112,7 +112,7 @@ async function fps(p, ms) { return p.evaluate(ms => new Promise(res => { const d
     // Globe
     await p.click('#gview button[data-g="globe"]'); await sleep(3000); s = await AC(p);
     ok(tag + ' world: Globe texture draws planes', s.tex > 0, JSON.stringify({ tex: s.tex, msTex: s.msTex }));
-    await p.evaluate(() => cv.scrollIntoView({ block: 'start' })); await sleep(300);
+    await p.evaluate(() => (cv.parentElement || cv).scrollIntoView({ block: 'start' })); await sleep(300); // the 🌐 Globe's WebGL canvas sits in the map's box
     await p.screenshot({ path: `${SHOTS}/world-globe-${tag}.png` });
     const gOn = await gft();
     ok(tag + ` world: Globe render time (median ${gOn && gOn.med} ms with ${s.tex} planes vs ${gBase && gBase.med} ms with the layer off)`, gOn && gBase && gOn.med <= gBase.med * 1.5 + 10, JSON.stringify({ on: gOn, off: gBase }));
