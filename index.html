@@ -4199,21 +4199,26 @@ registerPlugin({name:'sats',
       for(const g of Object.keys(cols)){const L=groups[g];if(!L)continue;c.beginPath();
         for(const v of L){const [x,y]=proj(v.lat,v.lon);c.moveTo(x,y-a);c.lineTo(x+a*0.9,y+a*0.62);c.lineTo(x-a*0.9,y+a*0.62);c.closePath()}
         c.fillStyle=cols[g];c.fill();c.stroke()}}
-    labels(c);c.restore();
+    c.restore();c.save();labels(c);c.restore(); // labels outside the rim clip, so a name near the map's edge isn't cut off
   }
   function labels(c){
-    const D=VP.data,fs=fpx(12,11),z=VZ.z;c.textAlign='center';c.textBaseline='middle';
-    if(VP.bnd){c.font=`italic 600 ${fpx(12.5,11)}px system-ui`;
-      for(const P of D.plates){if(hidden(P.lat))continue;const [x,y]=proj(P.lat,P.lon);haloText(c,P.name.toUpperCase(),x,y,'rgba(73,80,87,.95)',fs*0.3,'rgba(255,255,255,.85)')}}
+    // labels are kept inside the visible part of the map (shifted in from the edge) and skipped where they would overlap one already drawn
+    const D=VP.data,fs=fpx(12,11),z=VZ.z,x0=VZ.x,x1=VZ.x+W/z,y0=VZ.y,y1=VZ.y+H/z,boxes=[];c.textAlign='center';c.textBaseline='middle';
+    const put=(t,x,y,ink,lw,halo)=>{const w=c.measureText(t).width,h=fs*1.15,pad=fs*0.3;
+      if(w+2*pad>=x1-x0)return;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);if(y<y0+h/2||y>y1-h/2)return;
+      const b=[x-w/2-pad*0.5,y-h/2,x+w/2+pad*0.5,y+h/2];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return;
+      boxes.push(b);haloText(c,t,x,y,ink,lw,halo)};
     c.font=`600 ${fs}px system-ui`;
     if(VP.rdg){const MAJOR=new Set(['Mid-Atlantic Ridge','East Pacific Rise','East African Rift','Iceland','Southwest Indian Ridge','Southeast Indian Ridge','Gakkel Ridge']);
       for(const g of D.ridges){if(hidden(g.lat)||(z<1.6&&!MAJOR.has(g.name)))continue;const [x,y]=proj(g.lat,g.lon);
-        haloText(c,g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
-        if(z>=1.6){c.font=`${fpx(11,10)}px system-ui`;haloText(c,g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
+        put(g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
+        if(z>=1.6){c.font=`${fpx(11,10)}px system-ui`;put(g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
     if(VP.trn&&z>=1.8){for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);
-      haloText(c,`${t.deep==='deepest point'||t.deep.startsWith('unnamed')?t.name:t.deep} · ${n0(t.d)} m`,x,y+mk(6)+fs*0.8,'#3b2a8a',fs*0.3,'rgba(255,255,255,.92)')}}
+      put(`${t.deep==='deepest point'||t.deep.startsWith('unnamed')?t.name:t.deep} · ${n0(t.d)} m`,x,y+mk(6)+fs*0.8,'#3b2a8a',fs*0.3,'rgba(255,255,255,.92)')}}
+    if(VP.bnd){c.font=`italic 600 ${fpx(12.5,11)}px system-ui`;
+      for(const P of D.plates){if(hidden(P.lat))continue;const [x,y]=proj(P.lat,P.lon);put(P.name.toUpperCase(),x,y,'rgba(73,80,87,.95)',fs*0.3,'rgba(255,255,255,.85)')}}
     if(VP.rings){c.font=`600 ${fpx(11.5,11)}px system-ui`;const lo=-30;
-      for(let r=1000;r<=12000;r+=1000){const la=90-r/MI;if(hidden(la))continue;const [x,y]=proj(la,lo);if(isFinite(x))haloText(c,n0(r)+' mi',x,y,'#08605c',fs*0.3,'rgba(255,255,255,.9)')}}
+      for(let r=1000;r<=12000;r+=1000){const la=90-r/MI;if(hidden(la))continue;const [x,y]=proj(la,lo);if(isFinite(x))put(n0(r)+' mi',x,y,'#08605c',fs*0.3,'rgba(255,255,255,.9)')}}
   }
   // --- identify (tap tool) ---
   function nearest(q,mx,my){ // q: tapped lat/lon; mx,my: map units (null for 🌐 Globe taps, which give only lat/lon)
