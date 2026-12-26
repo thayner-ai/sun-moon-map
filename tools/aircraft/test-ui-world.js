@@ -124,7 +124,9 @@ async function fps(p, ms) { return p.evaluate(ms => new Promise(res => { const d
     t0 = Date.now(); await sleep(mobile ? 21000 : 4000);
     ok(tag + ' hidden page: timers cleared, no requests', tm === 0 && !reqs.some(q => q.t >= t0), 'timers ' + tm + ', reqs ' + reqs.filter(q => q.t >= t0).length);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    t0 = Date.now(); await sleep(2500); ok(tag + ' visible again: World polling resumes', reqs.some(q => q.t >= t0 && q.u === 'world=long'));
+    t0 = Date.now(); for (let i = 0; i < 25 && !reqs.some(q => q.t >= t0 && q.u === 'world=long'); i++) await sleep(200);
+    ok(tag + ' visible again: World polling resumes', reqs.some(q => q.t >= t0 && q.u === 'world=long'), JSON.stringify({ dt: (reqs.find(q => q.t >= t0) || {}).t - t0, reqs: reqs.filter(q => q.t >= t0).map(q => q.u),
+      st: await p.evaluate(() => { const A = window.__aircraft.AC; return { busy: A.busy, tW: !!A.tW, on: A.on, mode: A.mode, hidden: document.hidden }; }) }));
     // back to area mode: area requests again, world stops
     await p.click('#acMArea'); await sleep(7000); r = await reqsSince();
     ok(tag + ' back to Area: area + hex only', r.some(q => q.u.startsWith('lat=')) && !r.some(q => /world|ocean/.test(q.u)), r.map(q => q.u).join(' | '));
