@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>Model Explorer: every model on one map</title>
+<style>
+:root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--acc:#2f6fd6;--ok:#1d7f53;--bad:#b3261e;--np:#7a5d00}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1180px;margin:0 auto;padding:10px 10px 48px}h1{font-size:21px;margin:4px 0}h2{font-size:16px;margin:0}h3{font-size:14px;margin:8px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 8px}
+.back{display:inline-block;margin:2px 6px 6px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--ink)}
+.tabs{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.tabs button{flex:1;font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 6px;cursor:pointer;min-height:44px}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+details.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+details.card>summary{list-style:none;cursor:pointer;padding:11px 12px;display:flex;align-items:center;gap:8px;min-height:44px}details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:'›';margin-left:auto;transform:rotate(90deg);transition:.2s;color:var(--mute);font-size:20px}details.card[open]>summary::after{transform:rotate(270deg)}
+details.card>.in{padding:0 12px 12px}
+.card2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}
+select,input[type=date]{font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:9px;background:#fff;max-width:100%;min-height:44px}
+select{width:100%}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:14px}.ctl input[type=range]{flex:1;min-width:140px;height:32px}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 12px;cursor:pointer;min-height:44px}.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.chkrow{display:flex;flex-wrap:wrap;gap:6px}.chkrow label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fff;font-size:14px;min-height:40px}
+.chkrow input{width:18px;height:18px}
+.fig{position:relative;width:100%;aspect-ratio:1;background:#0b1220;border-radius:12px;overflow:hidden;touch-action:none}.fig canvas{width:100%;height:100%;display:block}
+.banner{position:absolute;left:8px;right:8px;top:8px;background:rgba(255,248,232,.95);border-left:4px solid #d99a1a;border-radius:8px;padding:6px 9px;font-size:13px;color:#3a2c00}
+.banner a{color:#7a4b00}
+.note{color:var(--mute);font-size:13px}.math{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#eef1f6;border-radius:6px;padding:6px 8px;white-space:pre-wrap;word-break:break-word;margin:4px 0}
+.chip{display:inline-block;font-size:12px;border-radius:6px;padding:1px 7px;font-weight:600;white-space:nowrap}
+.c-ok{background:#e3f3ea;color:var(--ok)}.c-bad{background:#fbe5e3;color:var(--bad)}.c-np{background:#fff1c9;color:var(--np)}.c-ns,.c-nm,.c-up,.c-cond{background:#eceff4;color:#3e4a5c}.c-nt{background:#fff;color:#8a94a3;border:1px dashed #c3cad4;font-weight:500}.c-pend{background:#eef4ff;color:#2f4f8f}.c-info{background:#f4f0ff;color:#4b3c8f}
+.sc{width:100%;border-collapse:collapse;font-size:14px}.sc td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}.sc td:first-child{width:62%}
+.grid2{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:560px){.grid2{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.explore{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}}
+.readout{min-height:22px}
+.mlist button{display:block;width:100%;text-align:left;font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px;margin:5px 0;cursor:pointer}.mlist button.on{border-color:var(--acc);box-shadow:0 0 0 2px #cfe0ff}
+.mlist b{display:block}.mlist span{color:var(--mute);font-size:13px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;max-width:100%}
+.bt{border-collapse:separate;border-spacing:0;font-size:13px}.bt th,.bt td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:center;white-space:nowrap;background:#fff}
+.bt th{background:var(--card2);font-size:12px;position:sticky;top:0}
+.bt td.k,.bt th.k{position:sticky;left:0;z-index:2;text-align:left;white-space:normal;min-width:150px;max-width:190px;box-shadow:1px 0 0 var(--line)}.bt th.k{z-index:3}
+.bt td.k .m{color:var(--mute);font-size:12px;display:block}
+.bt button.chip{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600;min-height:30px}
+.rank td,.rank th{text-align:right}.rank td.k,.rank th.k{text-align:left}
+.cellinfo{position:sticky;bottom:0;background:#fffdf3;border:1px solid #e9d9a6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
+a{color:var(--acc)}ul.src{padding-left:18px;margin:4px 0}ul.src li{font-size:13px;word-break:break-word}
+.legend{font-size:12px;color:var(--mute);margin-top:4px}
+</style></head><body><main>
+<a class="back" href="index.html">← Map</a><a class="back" href="evidence.html">Evidence</a><a class="back" href="alt-maps.html">Non-globe maps</a><a class="back" href="earth-generator.html">Earth as a generator</a>
+<h1>Model Explorer</h1>
+<p class="sub">Every model on this site, drawn on one map in its own geometry, lit by its own light rule, measured with its own ruler, and scored only with verdicts from the pages that tested it. Built 12/26/2026.</p>
+<div class="tabs" role="tablist"><button data-tab="explore" class="on" role="tab">Explore</button><button data-tab="compare" role="tab">Compare</button><button data-tab="best" role="tab">Best fit</button></div>
+
+<!-- ===== Explore ===== -->
+<section id="tab-explore">
+<div class="explore"><div>
+<div class="card2"><label for="pick" class="note">Model</label><select id="pick"></select><p id="pickShort" class="note" style="margin:6px 0 0"></p>
+<div id="geoRow" class="ctl" hidden><span class="note">Draw on</span><select id="geo" style="width:auto"></select></div></div>
+<div class="fig" id="fig1"><canvas id="cv1" aria-label="Interactive map of the chosen model"></canvas><div class="banner" id="ban1" hidden></div></div>
+<div class="ctl"><input type="date" id="dt" aria-label="Date (UTC)"><button class="btn" id="now">Now</button><button class="btn" id="play">▶ Play</button></div>
+<div class="ctl"><span id="tlbl" style="min-width:86px">12:00 UTC</span><input type="range" id="tm" min="0" max="1439" value="720" aria-label="Time of day (UTC)"></div>
+<div class="chkrow"><label><input type="checkbox" id="oRoutes"> Flight routes</label><label><input type="checkbox" id="oCities" checked> Cities</label><label><input type="checkbox" id="oLat"> Latitude circles</label><label><input type="checkbox" id="oObs"> Observatories</label></div>
+<div class="legend" id="legend1"></div>
+<div class="card2 readout" id="meas1"><b>Tap to measure:</b> tap two places on the map; the distance uses this model's ruler.</div>
+<div id="fieldCtl"></div>
+</div><div>
+<details class="card" open id="rulesCard"><summary><h2>Rules of this model</h2></summary><div class="in" id="rules"></div></details>
+<details class="card" open id="scoreCard"><summary><h2>Scorecard</h2></summary><div class="in" id="score"></div></details>
+<details class="card" id="latCard"><summary><h2>Latitude circles, by this model's ruler</h2></summary><div class="in" id="latT"></div></details>
+<details class="card" id="routeCard"><summary><h2>Flight routes, by this model's ruler</h2></summary><div class="in" id="routeT"><p class="note">Loading…</p></div></details>
+<details class="card"><summary><h2>All models at a glance</h2></summary><div class="in mlist" id="mlist"></div></details>
+</div></div>
+</section>
+
+<!-- ===== Compare ===== -->
+<section id="tab-compare" hidden>
+<p class="note">Two models, same date and time. Turning a globe turns the other; a measurement in one is repeated in the other with its own ruler.</p>
+<div class="ctl"><input type="date" id="dt2" aria-label="Date (UTC)"><button class="btn" id="now2">Now</button><button class="btn" id="play2">▶ Play</button></div>
+<div class="ctl"><span id="tlbl2" style="min-width:86px">12:00 UTC</span><input type="range" id="tm2" min="0" max="1439" value="720" aria-label="Time of day (UTC)"></div>
+<div class="grid2">
+ <div><select id="pickA"></select><div class="fig" id="figA" style="margin-top:6px"><canvas id="cvA" aria-label="Left model map"></canvas><div class="banner" id="banA" hidden></div></div><div class="card2 readout" id="measA"></div><div class="card2" id="scA"></div></div>
+ <div><select id="pickB"></select><div class="fig" id="figB" style="margin-top:6px"><canvas id="cvB" aria-label="Right model map"></canvas><div class="banner" id="banB" hidden></div></div><div class="card2 readout" id="measB"></div><div class="card2" id="scB"></div></div>
+</div>
+</section>
+
+<!-- ===== Best fit ===== -->
+<section id="tab-best" hidden>
+<details class="card" open><summary><h2>Ranking: head to head on shared checks</h2></summary><div class="in">
+ <label class="note" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="directOnly" style="width:18px;height:18px"> Leave out computed tables (as the Evidence page's switch)</label>
+ <div class="tw"><table class="bt rank" id="rankT"></table></div>
+ <div id="rankNote"></div></div></details>
+<details class="card" open><summary><h2>The redrawn globes and the globe</h2></summary><div class="in" id="equiv"></div></details>
+<details class="card" open><summary><h2>The best model's misses, shown openly</h2></summary><div class="in" id="misses"></div></details>
+<details class="card"><summary><h2>What each other model would need to pass</h2></summary><div class="in" id="needs"></div></details>
+<details class="card" open><summary><h2>Every proof, every model</h2></summary><div class="in"><p class="note">One row per scored check. Each cell is the source page's own verdict; "=" marks a redrawn-globe cell that takes the globe's number by construction. Tap a cell for its source. Scroll sideways inside each table.</p><div id="bigT"></div><div class="cellinfo" id="cellInfo" hidden></div></div></details>
+</section>
+
+<details class="card"><summary><h2>About this page and its sources</h2></summary><div class="in">
+<p>Formulas are the ones already on the site: the flat pole map and spotlight from the <a href="evidence.html">Evidence page</a> and <a href="index.html">map</a>; the stretchy-ruler sheet, inside-out world and concentric rings from <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md">tools/altmaps/RULES.md</a>; the ring current from <a href="earth-generator.html#s6">Earth as a generator</a>. The pot-magnet ring generator and the Faraday-disk readout are built on this page. Verdicts come from <a href="data/model-scores.json">data/model-scores.json</a>, built by <a href="https://github.com/thayner-ai/sun-moon-map/blob/main/tools/model-explorer/build-scores.js">tools/model-explorer/build-scores.js</a> from each page's own data and rules; every cell names its page and test. Numbers are rechecked by tools/model-explorer/check.py.</p>
+<p class="note">Map data: Natural Earth 110 m land (public domain). Sun and Moon: Astronomy Engine (MIT). Observatories: INTERMAGNET one-minute means, 2023-06-15. Routes: data/aviation-routes.json (Wikipedia "Longest flights" plus the Evidence page's southern routes).</p>
+<p id="stubList" class="note"></p></div></details>
+</main>
+<script src="lib/astronomy.browser.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="model-explorer.js"></script>
+<script>
+(function(){
+'use strict';
+const X=window.ModelExplorer,A=window.Astronomy,$=id=>document.getElementById(id),D=X.D,fmt=X.fmt;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---------------- state
+const now=new Date();
+const ST={day:Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),min:now.getUTCHours()*60+now.getUTCMinutes(),play:false,tab:'explore',
+  ov:{routes:false,cities:true,lat:false,obs:false},geo:{},iron:{a:5200,d:1300},pot:{a1:3500,a2:6500,d:600,pol:-1},far:{w:7.2921e-5,B:50,a:X.RIM},sync:{lat0:40,lon0:-100}};
+const ms=()=>ST.day+ST.min*6e4;
+const AV={}; // availability of stub files / globals
+let DLPAGE=[];let SCORES=null,ROUTES=null,OBS=null,BP=null,SEIS=null,VOLC=null,DL=null,DLtests=null;
+// dome-light live verdicts: read from dome-light.html's own scorecard (run in a hidden frame), never recomputed here
+const DLV={v:{},tests:[],title:{},col:{},n:0,done:false,started:false};
+const DLKEY={globe:'globe',localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:'refl',blacksun:'black',sheet:'rule',rings:'rule',inside:'rule'};
+function loadDome(onUpd){if(DLV.started||!AV['dome-light.html'])return;DLV.started=true;const f=document.createElement('iframe');f.src='dome-light.html';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+  f.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:800px;border:0;visibility:hidden';document.body.appendChild(f);const t0=Date.now();
+  const poll=()=>{let d=null;try{d=f.contentDocument}catch(e){}if(d){const bs=d.querySelectorAll('#tests button.chip');const v={};bs.forEach(b=>{const m=b.className.match(/c-(ok|bad|ns|up)/);if(m)v[b.dataset.k+'.'+b.dataset.t]={s:m[1],v:(b.textContent.split(': ').slice(1).join(': ')||'')}});
+      d.querySelectorAll('#tests .test').forEach(tt=>{const h=tt.querySelector('.h');if(h){const mm=h.textContent.match(/^(T\d+)\.\s*(.*)$/);if(mm){DLV.title[mm[1]]=mm[2];const m2=tt.querySelector('.m');if(m2)DLV.title[mm[1]+'m']=m2.textContent}}});
+      d.querySelectorAll('#tests .cell').forEach(c=>{const b=c.querySelector('button.chip');if(b){const nm=c.firstChild&&c.firstChild.textContent;if(nm)DLV.col[b.dataset.k]=nm.trim()}});
+      const n=Object.keys(v).length;if(n!==DLV.n){DLV.v=v;DLV.n=n;DLV.tests=[...new Set(Object.keys(v).map(k=>k.split('.')[1]))].sort((a,b)=>+a.slice(1)-+b.slice(1));onUpd()}
+      const st=d.getElementById('scS');if(st&&/Scored with/.test(st.textContent)){fin();return}}
+    if(Date.now()-t0<180000)setTimeout(poll,1000);else fin()};
+  // reading is over: drop the hidden frame; if nothing was read, say so and keep the cells Pending
+  const fin=()=>{DLV.done=true;if(!DLV.n)DLV.failed=true;try{f.remove()}catch(e){}onUpd()};setTimeout(poll,1500)}
+const CITIES=[['London',51.51,-0.13],['New York',40.71,-74.01],['Denver',39.74,-104.99],['Tokyo',35.68,139.69],['Sydney',-33.87,151.21],['Buenos Aires',-34.6,-58.38],['Cape Town',-33.92,18.42],['Singapore',1.35,103.82],['McMurdo',-77.85,166.67],['Reykjavík',64.15,-21.94],['Perth',-31.95,115.86],['Santiago',-33.45,-70.67]];
+// ---------------- land mask (equirectangular, 1 px = 0.25 deg)
+const MW=1440,MH=720;let MASK=null,LANDF=null;
+function buildMask(t){LANDF=topojson.feature(t,t.objects.land);const c=document.createElement('canvas');c.width=MW;c.height=MH;const g=c.getContext('2d');g.fillStyle='#fff';
+  for(const f of LANDF.features){const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;for(const P of polys){g.beginPath();for(const ring of P){ring.forEach(([lo,la],i)=>{const x=(lo+180)/360*MW,y=(90-la)/180*MH;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}g.fill('evenodd')}}
+  const d=g.getImageData(0,0,MW,MH).data;MASK=new Uint8Array(MW*MH);for(let i=0;i<MASK.length;i++)MASK[i]=d[i*4]>127?1:0}
+const isLand=(la,lo)=>MASK?MASK[Math.min(MH-1,Math.max(0,Math.floor((90-la)/180*MH)))*MW+Math.min(MW-1,Math.max(0,Math.floor((lo+180)/360*MW)))]:0;
+// ---------------- best-fit plane: local affine fits between lat/lon and plane x,y (km)
+// unit vectors of the fitted places, built once; nearest k by dot product (no full sort)
+let BPV=null;function bpVec(){if(BPV&&BPV.n===BP.places.length)return BPV;const P=BP.places,n=P.length,v=new Float64Array(n*3);P.forEach((p,i)=>{const a=p[2]*D,b=p[3]*D;v[i*3]=Math.cos(a)*Math.cos(b);v[i*3+1]=Math.cos(a)*Math.sin(b);v[i*3+2]=Math.sin(a)});return BPV={n,v}}
+function bpNear(la,lo,k){const P=BP.places,V=bpVec().v,a=la*D,b=lo*D,x=Math.cos(a)*Math.cos(b),y=Math.cos(a)*Math.sin(b),z=Math.sin(a),best=[],bd=[];
+  for(let i=0;i<P.length;i++){const d=x*V[i*3]+y*V[i*3+1]+z*V[i*3+2];if(best.length<k||d>bd[best.length-1]){let j=Math.min(best.length,k-1);if(best.length<k){best.push(0);bd.push(0)}while(j>0&&bd[j-1]<d){best[j]=best[j-1];bd[j]=bd[j-1];j--}best[j]=i;bd[j]=d}}
+  return best.map(i=>P[i])}
+function solve3(M,v){ // 3x3 normal equations
+  const [a,b,c,d,e,f,g,h,i]=M,det=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);if(Math.abs(det)<1e-12)return null;
+  return [(v[0]*(e*i-f*h)-b*(v[1]*i-f*v[2])+c*(v[1]*h-e*v[2]))/det,(a*(v[1]*i-f*v[2])-v[0]*(d*i-f*g)+c*(d*v[2]-v[1]*g))/det,(a*(e*v[2]-v[1]*h)-b*(d*v[2]-v[1]*g)+v[0]*(d*h-e*g))/det]}
+function fitAffine(pts){ // pts: [[u,v,out1,out2]] → coefficients for out = c0 + c1 u + c2 v
+  const N=[0,0,0,0,0,0,0,0,0],r1=[0,0,0],r2=[0,0,0];for(const [u,v,o1,o2] of pts){const q=[1,u,v];for(let i=0;i<3;i++){for(let j=0;j<3;j++)N[i*3+j]+=q[i]*q[j];r1[i]+=q[i]*o1;r2[i]+=q[i]*o2}}
+  const a=solve3(N,r1),b=solve3(N,r2);return a&&b?[a,b]:null}
+// forward projections are static (they depend only on the place), so they are cached
+const BPC=new Map();
+function bpXY(la,lo){if(!BP)return null;const key=Math.round(la*1e4)+','+Math.round(lo*1e4),hit=BPC.get(key);if(hit)return hit;const nb=bpNear(la,lo,8),c=Math.cos(la*D);
+  const f=fitAffine(nb.map(p=>[(X.wrap(p[3]-lo))*c*111.2,(p[2]-la)*111.2,p[4],p[5]]));const r=f?[f[0][0],f[1][0]]:[nb[0][4],nb[0][5]];if(BPC.size>60000)BPC.clear();BPC.set(key,r);return r}
+// reverse: start from an affine fit to the nearest places in x,y, then Newton steps on bpXY itself so a tap lands where bpXY draws that place
+let BPD=null; // where bpXY draws each fitted place (built once)
+function bpLL(x,y){if(!BP)return null;const P=BP.places.map(p=>[Math.hypot(p[4]-x,p[5]-y),p]).sort((a,b)=>a[0]-b[0]).slice(0,8).map(q=>q[1]),ref=P[0];
+  if(!BPD||BPD.length!==BP.places.length)BPD=BP.places.map(p=>bpXY(p[2],p[3]));const Q=BPD.map((q,i)=>[Math.hypot(q[0]-x,q[1]-y),i]).sort((a,b)=>a[0]-b[0]).slice(0,4).map(q=>BP.places[q[1]]);
+  const f=fitAffine(P.map(p=>[p[4]-x,p[5]-y,p[2],ref[3]+X.wrap(p[3]-ref[3])]));let g=f?[Math.max(-89.9,Math.min(89.9,f[0][0])),X.wrap(f[1][0])]:[ref[2],ref[3]];
+  const newton=g=>{for(let it=0;it<12;it++){const q=bpXY(g[0],g[1]),ex=x-q[0],ey=y-q[1];if(Math.hypot(ex,ey)<0.5)break;const h=0.05,a=bpXY(g[0]+h,g[1]),b=bpXY(g[0],g[1]+h);
+    const j11=(a[0]-q[0])/h,j12=(b[0]-q[0])/h,j21=(a[1]-q[1])/h,j22=(b[1]-q[1])/h,det=j11*j22-j12*j21;if(Math.abs(det)<1e-9)break;
+    let dla=(ex*j22-j12*ey)/det,dlo=(j11*ey-j21*ex)/det;const m=Math.max(Math.abs(dla),Math.abs(dlo));if(m>5){dla*=5/m;dlo*=5/m}g=[Math.max(-89.9,Math.min(89.9,g[0]+dla)),X.wrap(g[1]+dlo)]}
+    const q=bpXY(g[0],g[1]);return [g,Math.hypot(x-q[0],y-q[1])]};
+  // several starts (the fit, then the nearest places); keep the spot whose drawn position is closest to the tap
+  let best=newton(g);for(let i=0;i<4&&best[1]>0.5;i++){const r=newton([Q[i][2],Q[i][3]]);if(r[1]<best[1])best=r}
+  return best[0]}
+let BPEXT=1;
+// ---------------- availability (stubs)
+// A file counts as live when the service worker's file list (sw.js, kept by every merge) names it; this avoids 404 probes.
+let SWTXT=null;async function exists(f){if(SWTXT===null){try{SWTXT=await (await fetch('sw.js',{cache:'no-store'})).text()}catch(e){SWTXT=''}}return SWTXT.includes("'"+f+"'")}
+function loadScript(src){return new Promise(res=>{const s=document.createElement('script');s.src=src;s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s)})}
+function domeMode(m){if(!DL||!m.dome)return null;if(m.dome==='none'||m.dome==='mirror'||m.dome==='snow'||m.dome==='refr')return m.dome;
+  // the core may not export a MODES list: then a mode counts as live when the core has its view function (reflView, blackView)
+  const list=Array.isArray(DL.MODES)?DL.MODES:Array.isArray(DL.modes)?DL.modes:[...(typeof DL.reflView==='function'?['refl']:[]),...(typeof DL.blackView==='function'&&typeof DL.inDark==='function'?['black']:[])];
+  const hit=(m.modeAlias||[]).find(a=>list.includes(a));return hit||null}
+// the dome-light page's own model settings (dome-light.html: M = defaults + reflDefaults('apex') + blackDefaults, and cur(mode))
+function domeM(mode){const b={...DL.defaults(),...(DL.reflDefaults?DL.reflDefaults('apex'):{}),...(DL.blackDefaults?DL.blackDefaults():{}),bH2:1500,albedo:0.294};
+  if(mode==='refl')return {...b,mode:'none',kind:'refl'};if(mode==='black')return {...b,mode:'none',emit:'iso',kind:'black'};return {...b,mode,kind:null}}
+function active(m){const n=m.needs;if(!n)return true;if(n.layer)return false;if(n.global)return !!window[n.global];if(n.mode)return !!domeMode(m)||(DLPAGE.includes(DLKEY[m.id]));return !!AV[n.file]}
+function stubMsg(m){const n=m.needs;if(!n||active(m))return '';if(n.layer)return `${esc(n.what[0].toUpperCase()+n.what.slice(1))}. <a href="${n.page}">Open the map →</a>`;const what=n.global?`the ${n.global} field model`:n.file;return `Coming when <b>${esc(what)}</b> goes live: ${esc(n.what)}. <a href="${n.page}">What exists now →</a>`}
+// ---------------- geometry for one pane
+function layoutOf(m,pane){if(m.geo){const g=ST.geo[m.id]||m.geo[0];if(g!=='globe')return X.byId[g].layout}return m.layout}
+function baseOf(m){if(m.geo){const g=ST.geo[m.id]||m.geo[0];return X.byId[g]}return m}
+function makeProj(lay,W,view){const cx=W/2,cy=W/2,S=W/2*0.95;
+  if(lay==='ortho'||lay==='shell'){const back=lay==='shell',p0=view.lat0*D,l0=view.lon0*D,sp=Math.sin(p0),cp=Math.cos(p0);
+    return {S,cx,cy,fwd:(la,lo)=>{const p=la*D,dl=lo*D-l0,cc=sp*Math.sin(p)+cp*Math.cos(p)*Math.cos(dl);if(back?cc>0.02:cc<-0.02)return null;
+        return [cx+Math.cos(p)*Math.sin(dl)*S,cy-(cp*Math.sin(p)-sp*Math.cos(p)*Math.cos(dl))*S]},
+      inv:(px,py)=>{const x=(px-cx)/S,y=-(py-cy)/S,rho=Math.hypot(x,y);if(rho>1)return null;if(rho<1e-9)return back?[-view.lat0,X.wrap(view.lon0+180)]:[view.lat0,view.lon0];
+        const c=back?Math.PI-Math.asin(rho):Math.asin(rho),sc=Math.sin(c),ccs=Math.cos(c);
+        return [Math.asin(Math.max(-1,Math.min(1,ccs*sp+y*sc*cp/rho)))/D,X.wrap((l0+Math.atan2(x*sc,rho*ccs*cp-y*sc*sp))/D)]}}}
+  if(lay==='plane'){return {S,cx,cy,plane:true,fwd:(la,lo)=>{const q=bpXY(la,lo);return q?[cx+q[0]/BPEXT*S,cy-q[1]/BPEXT*S]:null},
+      fwdXY:(x,y)=>[cx+x/BPEXT*S,cy-y/BPEXT*S],invXY:(px,py)=>[(px-cx)/S*BPEXT,-(py-cy)/S*BPEXT],inv:(px,py)=>bpLL((px-cx)/S*BPEXT,-(py-cy)/S*BPEXT)}}
+  const L=X.DISK[lay];return {S,cx,cy,disk:L,fwd:(la,lo)=>{if(L.edgeLat!=null&&la<L.edgeLat)return null;const r=L.r(la)/L.rmax*S;return [cx+r*Math.sin(lo*D),cy+r*Math.cos(lo*D)]},
+    inv:(px,py)=>{const x=(px-cx)/S,y=(py-cy)/S,r=Math.hypot(x,y);if(r>1)return null;return [L.lat(r*L.rmax),Math.atan2(x,y)/D]}}}
+
+// ---------------- light and field per pixel
+function envOf(){const t=ms(),s=X.subPoint(A,A.Body.Sun,t),m=X.subPoint(A,A.Body.Moon,t);return {t,sun:s,moon:m,sxy:X.feXY(s.lat,s.lon)}}
+let DLTAB={};
+function domeTable(mode){if(!DL)return null;if(DLTAB[mode])return DLTAB[mode];const M=mode==='iso'?{...DL.defaults(),mode:'none',emit:'iso'}:{...DL.defaults(),mode},T=new Float32Array(6001);
+  for(let i=0;i<=6000;i++){const dh=i*5;const v=DL.directView(M,{lat:90,lon:0},90-dh/DL.MI,0);T[i]=v.vis?0.45+0.55*Math.sqrt(Math.max(0,Math.min(1,v.bright))):0}return DLTAB[mode]=T}
+// Reflected Sun: no radial shortcut (its light comes from images in the dome), so a coarse disk grid of the core's directView is filled in the background per Sun position
+const REFL={key:null,G:28,B:null,busy:false};
+function reflGrid(e){const key=`${e.sun.lat.toFixed(0)},${e.sun.lon.toFixed(0)}`;if(REFL.key===key&&REFL.B&&!REFL.busy)return REFL;if(REFL.key===key)return null;
+  REFL.key=key;REFL.busy=true;const G=REFL.G,Bv=new Float32Array(G*G).fill(-1),M=domeM('refl'),s={lat:e.sun.lat,lon:e.sun.lon};let k=0;
+  const step=()=>{if(REFL.key!==key)return;const t0=performance.now();while(k<G*G&&performance.now()-t0<12){const i=k%G,j=(k-i)/G,x=-X.RIM+(i+.5)*2*X.RIM/G,y=-X.RIM+(j+.5)*2*X.RIM/G,r=Math.hypot(x,y);
+      if(r<=X.RIM){const v=DL.directView(M,s,90-r/X.FE_MI,Math.atan2(x,y)/D);Bv[k]=v.vis?0.45+0.55*Math.sqrt(Math.max(0,Math.min(1,v.bright))):0}k++}
+    if(k<G*G)setTimeout(step,0);else{REFL.B=Bv;REFL.busy=false;PANES.forEach(p=>{if(p.active&&p.model.dome==='reflected')p.schedule()})}};setTimeout(step,0);return null}
+function lightFn(m,env){const b=baseOf(m);
+  if(m.light==='domelive'){const mode=domeMode(m);if(!mode)return null;
+    if(mode==='refl'){const R=env&&reflGrid(env);if(!R)return null;const G=R.G,Bv=R.B;return (la,lo)=>{const p=X.feXY(la,lo),i=Math.max(0,Math.min(G-1,Math.floor((p[0]+X.RIM)/(2*X.RIM)*G))),j=Math.max(0,Math.min(G-1,Math.floor((p[1]+X.RIM)/(2*X.RIM)*G)));return Math.max(0,Bv[j*G+i])}}
+    if(mode==='black'){const T=domeTable('iso'),Mb=domeM('black');if(!T)return null;
+      return (la,lo,e)=>{if(DL.inDark(Mb,e.sun,la,lo))return 0;const p=X.feXY(la,lo),d=Math.hypot(p[0]-e.sxy[0],p[1]-e.sxy[1]);return T[Math.min(6000,Math.round(d/5))]}}
+    const T=domeTable(mode);if(!T)return null;
+    return (la,lo,e)=>{const p=X.feXY(la,lo),d=Math.hypot(p[0]-e.sxy[0],p[1]-e.sxy[1]);return T[Math.min(6000,Math.round(d/5))]}}
+  const k=m.geo?b.light:m.light;return k?X.LIGHT[k]:null}
+function dipColor(I){const t=Math.max(-1,Math.min(1,I/90)),iso=Math.abs(((I%30)+30)%30-15)>14.1?0.55:1;
+  const c=t>=0?[255,255-150*t,255-170*t]:[255+170*t,255+110*t,255];return [c[0]*iso,c[1]*iso,c[2]*iso]}
+function fieldFn(m){if(m.field==='dipole')return (la,lo)=>X.dipoleDip(la,lo);
+  if(m.field==='ring'){const T=new Float32Array(2501),p=ST.iron;for(let i=0;i<=2500;i++)T[i]=X.ringDip(p.a,p.d,i*5);return (la)=>T[Math.min(2500,Math.round(X.feR(la)/5))]}
+  if(m.field==='pot'){const T=new Float32Array(2501),p=ST.pot;for(let i=0;i<=2500;i++)T[i]=X.potField(p,i*5).dip;return (la)=>T[Math.min(2500,Math.round(X.feR(la)/5))]}
+  return null}
+
+// ---------------- pane
+class Pane{
+ constructor(cv,fig,ban,meas,sc){this.cv=cv;this.fig=fig;this.ban=ban;this.measEl=meas;this.scEl=sc;this.ctx=cv.getContext('2d');this.off=document.createElement('canvas');this.og=this.off.getContext('2d');
+   this.model=X.REG[0];this.view={lat0:ST.sync.lat0,lon0:ST.sync.lon0};this.cache={};this.pts=[];this.drag=null;this.bind()}
+ setModel(m){this.model=m;this.pts=this.pts.slice(0,2);this.draw();this.showMeas()}
+ bind(){const cv=this.cv;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);this.drag={x:e.offsetX,y:e.offsetY,x0:e.offsetX,y0:e.offsetY,moved:false}});
+  cv.addEventListener('pointermove',e=>{const d=this.drag;if(!d)return;const dx=e.offsetX-d.x,dy=e.offsetY-d.y;if(Math.hypot(e.offsetX-d.x0,e.offsetY-d.y0)>7)d.moved=true;
+    const lay=layoutOf(this.model);if(d.moved&&(lay==='ortho'||lay==='shell')){const k=90/(this.W/2*0.95)/1.4,sg=lay==='shell'?-1:1;this.view.lon0=X.wrap(this.view.lon0-dx*k*sg);this.view.lat0=Math.max(-89,Math.min(89,this.view.lat0+dy*k));
+      d.x=e.offsetX;d.y=e.offsetY;ST.sync={lat0:this.view.lat0,lon0:this.view.lon0};PANES.forEach(p=>{if(p!==this&&p.active){p.view={...this.view};p.schedule()}});this.schedule()}});
+  const up=e=>{const d=this.drag;this.drag=null;if(d&&!d.moved)this.tap(e.offsetX,e.offsetY)};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{this.drag=null})}
+ tap(px,py){const P=this.proj;if(!P)return;let ll=P.inv(px,py);if(!ll)return;const pt={ll};if(P.plane)pt.xy=P.invXY(px,py);
+   if(this.pts.length>=2)this.pts=[];this.pts.push(pt);this.draw();this.showMeas();
+   PANES.forEach(p=>{if(p!==this&&p.active&&ST.tab==='compare'){p.pts=this.pts.map(q=>({ll:q.ll}));p.draw();p.showMeas()}})}
+ measure(a,b){const m=baseOf(this.model);if(m.ruler==='plane'){const A_=a.xy||bpXY(...a.ll),B_=b.xy||bpXY(...b.ll),km=Math.hypot(A_[0]-B_[0],A_[1]-B_[1]);
+     return {mi:km*X.KM_MI,math:`Straight line on the best-fit plane: √(Δx² + Δy²) = √(${fmt(A_[0]-B_[0])}² + ${fmt(A_[1]-B_[1])}²) = ${fmt(km)} km = ${fmt(km*X.KM_MI)} mi\n(the globe's great circle: ${fmt(X.gcMi(a.ll,b.ll))} mi)`}}
+   return X.RULER[m.ruler](a.ll,b.ll)}
+ showMeas(){const el=this.measEl;if(!el)return;if(!this.pts.length){el.innerHTML='<b>Tap to measure:</b> tap two places; the distance uses this model\'s ruler.';return}
+   const a=this.pts[0];if(this.pts.length<2){el.innerHTML=`Point A: ${X.ll(a.ll)}. Tap a second place.`;return}const b=this.pts[1],r=this.measure(a,b);
+   el.innerHTML=`<b>${fmt(r.mi)} mi</b> from ${X.ll(a.ll)} to ${X.ll(b.ll)}<div class="math">${esc(r.math)}</div>`}
+ schedule(){if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.draw()})}
+ pixelCache(lay,res){const v=lay==='ortho'||lay==='shell'?`${this.view.lat0.toFixed(2)},${this.view.lon0.toFixed(2)}`:'';const key=`${lay}|${res}|${v}|${MASK?1:0}`;
+   if(this.cache.key===key)return this.cache;const P=makeProj(lay,res,this.view),n=res*res,LA=new Float32Array(n),LO=new Float32Array(n),OK=new Uint8Array(n),LD=new Uint8Array(n);
+   for(let j=0;j<res;j++)for(let i=0;i<res;i++){const k=j*res+i,q=P.inv(i+.5,j+.5);if(!q)continue;if(P.disk&&P.disk.edgeLat!=null&&q[0]<P.disk.edgeLat)continue;OK[k]=1;LA[k]=q[0];LO[k]=q[1];LD[k]=isLand(q[0],q[1])}
+   this.cache={key,res,LA,LO,OK,LD};return this.cache}
+ draw(){const m=this.model,fig=this.fig,W=fig.clientWidth;if(!W)return;const dpr=Math.min(2.5,devicePixelRatio||1);this.W=W;
+  if(this.cv.width!==Math.round(W*dpr)){this.cv.width=Math.round(W*dpr);this.cv.height=Math.round(W*dpr)}
+  const ctx=this.ctx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,W);
+  const lay=layoutOf(m),env=envOf(),P=makeProj(lay,W,this.view);this.proj=P;const b=baseOf(m);
+  // banner
+  const msg=stubMsg(m);this.ban.hidden=!msg;this.ban.innerHTML=msg;
+  if(lay!=='plane'){const res=Math.max(150,Math.min(340,Math.round(W*0.8))),C=this.pixelCache(lay,res);
+    if(this.off.width!==res){this.off.width=res;this.off.height=res}
+    const img=this.og.createImageData(res,res),px=img.data,LF=lightFn(m,env),FF=(m.field&&m.field!=='faraday'&&(m.field!=='dipole'||ST.fieldOn!==false))?fieldFn(m):null;
+    for(let k=0,n=res*res;k<n;k++){if(!C.OK[k])continue;const la=C.LA[k],lo=C.LO[k],L=C.LD[k];let f=LF?LF(la,lo,env):0.62;
+      const day=L?[170,200,130]:[80,146,206],ngt=L?[36,48,72]:[12,22,44];let c=[ngt[0]+(day[0]-ngt[0])*f,ngt[1]+(day[1]-ngt[1])*f,ngt[2]+(day[2]-ngt[2])*f];
+      if(!LF)c=L?[120,136,110]:[64,90,120];
+      if(FF){const fc=dipColor(FF(la,lo));c=[c[0]*.45+fc[0]*.55,c[1]*.45+fc[1]*.55,c[2]*.45+fc[2]*.55]}
+      if(lay==='shell'){const x=(k%res+.5)/res*2-1,y=Math.floor(k/res+.5)/res*2-1,r=Math.min(1,Math.hypot(x,y)),sh=0.55+0.45*Math.sqrt(1-r*r);c=[c[0]*sh,c[1]*sh,c[2]*sh]}
+      const o=k*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=255}
+    this.og.putImageData(img,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(this.off,0,0,W,W)}
+  else this.drawPlaneBase(P);
+  this.overlays(P,lay,env,m,b);this.legend(m,lay)}
+ drawPlaneBase(P){const ctx=this.ctx;if(!BP){this.label('Loading the best-fit plane…',P.cx,P.cy,'#cfd6e4','center');return}
+  ctx.strokeStyle='rgba(176,204,132,.9)';ctx.lineWidth=1.1;for(const p of BP.land){ctx.beginPath();for(let i=0;i<p.length;i+=2){const q=P.fwdXY(p[i],p[i+1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}
+  for(const p of BP.places){const q=P.fwdXY(p[4],p[5]);ctx.fillStyle='rgba(200,210,230,.55)';ctx.fillRect(q[0]-1,q[1]-1,2,2)}}
+ label(t,x,y,col,al){const c=this.ctx;c.font='600 12px system-ui,sans-serif';c.textAlign=al||'left';c.lineJoin='round';c.lineWidth=3.5;c.strokeStyle='rgba(5,10,22,.9)';c.strokeText(t,x,y);c.fillStyle=col||'#fff';c.fillText(t,x,y)}
+ path(P,pts,straight){const c=this.ctx;c.beginPath();let pen=false,prev=null;
+  for(const p of pts){const q=P.fwd(p[0],p[1]);if(!q||(prev&&Math.hypot(q[0]-prev[0],q[1]-prev[1])>this.W*0.5&&!straight)){pen=false;prev=q;continue}pen?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);pen=true;prev=q}c.stroke()}
+ routePts(b,a,z){if(b.ruler==='flat'||b.ruler==='plane'){return null}return X.gcPts(a,z,96)}
+ line(P,b,a,z,xyA,xyB){const c=this.ctx;if(b.ruler==='plane'){const A_=xyA?P.fwdXY(...xyA):P.fwd(...a),B_=xyB?P.fwdXY(...xyB):P.fwd(...z);if(!A_||!B_)return;c.beginPath();c.moveTo(...A_);c.lineTo(...B_);c.stroke();return}
+  if(b.ruler==='flat'){const A_=P.fwd(...a),B_=P.fwd(...z);if(!A_||!B_)return;c.beginPath();c.moveTo(...A_);c.lineTo(...B_);c.stroke();return}
+  this.path(P,X.gcPts(a,z,120))}
+ overlays(P,lay,env,m,b){const c=this.ctx,W=this.W;
+  // graticule
+  c.strokeStyle='rgba(255,255,255,.13)';c.lineWidth=1;
+  for(const la of [60,30,0,-30,-60]){const pts=[];for(let lo=-180;lo<=180;lo+=3)pts.push([la,lo]);this.path(P,pts)}
+  for(let lo=-180;lo<180;lo+=30){const pts=[];for(let la=-88;la<=89;la+=2)pts.push([la,lo]);this.path(P,pts)}
+  if(P.disk){c.strokeStyle=m.domeLine?'rgba(160,200,255,.95)':'rgba(255,255,255,.35)';c.lineWidth=m.domeLine?3:1;c.beginPath();c.arc(P.cx,P.cy,P.S,0,7);c.stroke();
+    if(lay==='sheet')this.label('Edge: 60° S (the South Pole is infinitely far out)',P.cx,W-8,'#cfd6e4','center');else if(lay==='rings')this.label('Rim = the South Pole (true ring length 0)',P.cx,W-8,'#ffb3ab','center');
+    else if(m.domeLine)this.label('Dome over the rim (12,436 mi)',P.cx,W-8,'#cfe0ff','center');}
+  if(lay==='ortho'||lay==='shell'){c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();c.arc(P.cx,P.cy,P.S,0,7);c.stroke()}
+  if(lay==='shell')this.label('Inside of the shell: we live on this surface, facing the center',P.cx,16,'#cfd6e4','center');
+  // latitude circles
+  if(ST.ov.lat){for(const la of [60,30,0,-30,-60]){c.strokeStyle='rgba(255,214,120,.9)';c.lineWidth=1.6;const pts=[];for(let lo=-180;lo<=180;lo+=2)pts.push([la,lo]);this.path(P,pts);const q=P.fwd(la,20);if(q)this.label(`${Math.abs(la)}°${la>0?'N':la<0?'S':''}`,q[0]+3,q[1]-3,'#ffd27a')}}
+  // routes
+  if(ST.ov.routes&&ROUTES){c.strokeStyle='rgba(255,159,67,.85)';c.lineWidth=1.6;for(const r of ROUTES)this.line(P,b,r.from_ll,r.to_ll)}
+  // field extras
+  if(m.field==='ring'||m.field==='pot'){c.setLineDash([4,4]);c.strokeStyle='#ffb86b';c.lineWidth=1.5;const rs=m.field==='ring'?[ST.iron.a]:[ST.pot.a1,ST.pot.a2,Math.sqrt(ST.pot.a2**2+ST.pot.a1**2)];
+    for(const r of rs){c.beginPath();c.arc(P.cx,P.cy,r/X.RIM*P.S,0,7);c.stroke()}c.setLineDash([])}
+  if(m.field==='faraday'){c.strokeStyle='rgba(255,214,120,.9)';c.lineWidth=2;for(let k=0;k<3;k++){const a0=k*2.094+((ms()/864e5)*2*Math.PI);c.beginPath();c.arc(P.cx,P.cy,P.S*0.82,a0,a0+0.9);c.stroke();const ex=P.cx+P.S*0.82*Math.cos(a0+0.9),ey=P.cy+P.S*0.82*Math.sin(a0+0.9);c.beginPath();c.arc(ex,ey,3,0,7);c.fillStyle='#ffd27a';c.fill()}
+    c.strokeStyle='#ff9f43';c.beginPath();c.moveTo(P.cx,P.cy);c.lineTo(P.cx+P.S,P.cy);c.stroke();this.label('EMF: axle ↔ rim',P.cx+P.S*0.35,P.cy-6,'#ffd2a3')}
+  // observatories
+  if((ST.ov.obs||m.field==='dipole'||m.field==='ring'||m.field==='pot')&&OBS){for(const o of OBS){const q=P.fwd(o.lat,o.lon);if(!q)continue;const col=dipColor(o.I);c.beginPath();c.arc(q[0],q[1],3.6,0,7);c.fillStyle=`rgb(${col.map(Math.round).join(',')})`;c.fill();c.lineWidth=1.2;c.strokeStyle='#111';c.stroke()}}
+  // interior data (stubs that activate)
+  if(m.id==='seismic'&&SEIS){const flat=lay!=='ortho';for(const qk of SEIS.quakes||[]){const q=P.fwd(qk.lat,qk.lon);c.lineWidth=1.6;if(q){c.fillStyle='#ff5a5a';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill()}
+      c.strokeStyle='rgba(255,120,120,.9)';c.lineWidth=1.6;
+      if(!flat&&qk.globe&&isFinite(qk.globe.best))this.path(P,this.smallCircle(qk.lat,qk.lon,qk.globe.best));
+      if(flat&&P.disk&&qk.flat&&isFinite(qk.flat.best)&&q){c.beginPath();c.arc(q[0],q[1],qk.flat.best/X.RIM*P.S,0,7);c.stroke()}}}
+  if(m.id==='volcano'&&VOLC){c.fillStyle='rgba(255,90,40,.85)';for(const v of VOLC.v||[]){const la=+v[3],lo=+v[4];if(!isFinite(la)||!isFinite(lo))continue;const q=P.fwd(la,lo);if(q)c.fillRect(q[0]-1.3,q[1]-1.3,2.6,2.6)}
+    c.fillStyle='#7fd1ff';for(const t of VOLC.trenches||[]){const q=isFinite(t.lat)?P.fwd(t.lat,t.lon):null;if(q){c.beginPath();c.arc(q[0],q[1],3.5,0,7);c.fill()}}}
+  // cities
+  if(ST.ov.cities)for(const [n,la,lo] of CITIES){const q=P.fwd(la,lo);if(!q)continue;c.fillStyle='#fff';c.beginPath();c.arc(q[0],q[1],2.6,0,7);c.fill();this.label(n,q[0]+5,q[1]-4,'#e8ecf3')}
+  // Sun and Moon
+  if(lay==='shell'){const sv=this.viewVec(env.sun),mv=this.viewVec(env.moon),sR=X.R_KM**2/env.sun.dist,mR=X.R_KM**2/env.moon.dist;
+    c.fillStyle='#f2a516';c.beginPath();c.arc(P.cx+sv[0]*sR/X.R_KM*P.S,P.cy-sv[1]*sR/X.R_KM*P.S,7,0,7);c.fill();
+    const mx=P.cx+mv[0]*mR/X.R_KM*P.S*8,my=P.cy-mv[1]*mR/X.R_KM*P.S*8;c.fillStyle='#d8dde6';c.beginPath();c.arc(mx,my,5,0,7);c.fill();
+    this.label(`☀ ${sR.toFixed(3)} km from the center`,P.cx,P.cy+22,'#ffd27a','center');this.label(`☾ ${mR.toFixed(1)} km (offset drawn 8× larger)`,mx,my-9,'#e3e8f0','center')}
+  else for(const [bd,col,t] of [[env.sun,'#f2a516','☀'],[env.moon,'#d8dde6','☾']]){const q=P.fwd(bd.lat,bd.lon);if(!q)continue;c.beginPath();c.arc(q[0],q[1],8,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();this.label(t,q[0]+10,q[1]+4)}
+  // measurement
+  if(this.pts.length){c.strokeStyle='#ff4fd8';c.lineWidth=2.4;if(this.pts.length===2)this.line(P,b,this.pts[0].ll,this.pts[1].ll,this.pts[0].xy,this.pts[1].xy);
+    for(const p of this.pts){const q=p.xy&&P.plane?P.fwdXY(...p.xy):P.fwd(...p.ll);if(q){c.fillStyle='#ff4fd8';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill()}}}}
+ viewVec(bd){const p0=this.view.lat0*D,l0=this.view.lon0*D,p=bd.lat*D,dl=bd.lon*D-l0;return [Math.cos(p)*Math.sin(dl),Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(dl)]}
+ smallCircle(la,lo,deg){const d=deg*D,o=[];for(let k=0;k<=120;k++){const bb=k/120*2*Math.PI,p=Math.asin(Math.sin(la*D)*Math.cos(d)+Math.cos(la*D)*Math.sin(d)*Math.cos(bb)),l=lo*D+Math.atan2(Math.sin(bb)*Math.sin(d)*Math.cos(la*D),Math.cos(d)-Math.sin(la*D)*Math.sin(p));o.push([p/D,X.wrap(l/D)])}return o}
+ legend(m,lay){const el=this===P1?$('legend1'):null;if(!el)return;const L=m.light==='domelive'?(domeMode(m)==='refl'&&!(REFL.B&&!REFL.busy)?'Computing the Reflected Sun\'s light from the dome-light core (images in the dome)…':domeMode(m)==='refl'?'Lit area: where the dome-light core finds an image of the source in the dome (Reflected Sun, its default placing), on a 28 × 28 grid.':domeMode(m)==='black'?'Lit area: the dome-light core\'s light in all directions, dark inside the black sun\'s 9,000 mi circle opposite the Sun.':domeMode(m)?'Lit area: the dome-light core\'s direct light (bent by refraction where that model applies).':active(m)?'This model\'s lighting is drawn on the dome-light page; this map shows the Sun\'s and Moon\'s positions only.':'No lighting until the model is live.'):
+   ({globe:'Shading: day and night by the globe\'s sky (sunrise line: the Sun\'s center 0.833° below the horizon).',spot:'Shading: the app\'s spotlight, lit within 8,794 mi of the Sun\'s spot (sunrise line 8,852 mi).',cone:'Shading: the local Sun\'s spotlight, lit within 3,000 × tan 71.2° = 8,794 mi, brighter under the Sun.'})[(m.geo?baseOf(m).light:m.light)]||'No light rule is defined for this layout.';
+  const F=m.field&&m.field!=='faraday'?' Color: compass dip, red = field points down, blue = up; darker lines every 30°. Dots: measured dip at observatories.':'';
+  el.textContent=L+F+(lay==='ortho'||lay==='shell'?' Drag to turn.':'')}
+}
+const P1=new Pane($('cv1'),$('fig1'),$('ban1'),$('meas1'),null),PA=new Pane($('cvA'),$('figA'),$('banA'),$('measA'),$('scA')),PB=new Pane($('cvB'),$('figB'),$('banB'),$('measB'),$('scB'));
+const PANES=[P1,PA,PB];P1.active=true;
+// ---------------- pickers
+function fillSelect(sel,val){sel.innerHTML=Object.entries(X.G).map(([g,n])=>`<optgroup label="${esc(n)}">${X.REG.filter(m=>m.group===g).map(m=>`<option value="${m.id}"${m.id===val?' selected':''}>${esc(m.name)}${m.needs&&!m.needs.soft&&!active(m)?' (coming)':''}</option>`).join('')}</optgroup>`).join('')}
+function renderList(){$('mlist').innerHTML=Object.entries(X.G).map(([g,n])=>`<h3>${esc(n)}</h3>`+X.REG.filter(m=>m.group===g).map(m=>`<button data-id="${m.id}" class="${m.id===P1.model.id?'on':''}"><b>${esc(m.name)}</b><span>${esc(m.short)}</span>${m.needs&&!active(m)?`<span> · ${m.needs.layer?'full field on the map\'s magnetic layer':`${m.needs.soft?'more':'coming'} when ${esc(m.needs.file||m.needs.global)} goes live`}</span>`:''}</button>`).join('')).join('')}
+$('mlist').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;choose(b.dataset.id);window.scrollTo({top:0,behavior:'smooth'})});
+function choose(id){const m=X.byId[id];$('pick').value=id;P1.setModel(m);$('pickShort').textContent=m.short;
+  $('geoRow').hidden=!m.geo;if(m.geo){$('geo').innerHTML=m.geo.map(g=>`<option value="${g}"${(ST.geo[m.id]||m.geo[0])===g?' selected':''}>${esc(X.byId[g].name)}</option>`).join('')}
+  renderRules(m);renderScore(m,$('score'),true);renderLat(m);renderRoutes(m);renderField(m);renderList();history.replaceState(null,'','#'+id)}
+$('pick').onchange=e=>choose(e.target.value);$('geo').onchange=e=>{const m=P1.model;ST.geo[m.id]=e.target.value;P1.cache={};P1.draw();renderLat(m);renderRoutes(m);P1.showMeas()};
+['A','B'].forEach(k=>{$('pick'+k).onchange=e=>{const p=k==='A'?PA:PB;p.setModel(X.byId[e.target.value]);renderScore(p.model,p.scEl,false)}});
+function renderRules(m){const b=baseOf(m);$('rules').innerHTML=`<p class="note">${esc(m.short)}</p><ol>${(m.liveRules&&active(m)?m.liveRules:m.rules).map(r=>`<li>${esc(r)}</li>`).join('')}</ol>`+
+  (m.geo&&b!==m?`<p class="note">Drawn on: ${esc(b.name)} (its layout, light and ruler).</p>`:'')+
+  `<p class="note">Where these rules are defined:</p><ul class="src">${m.cite.map(([t,u])=>`<li><a href="${u}">${esc(t)}</a></li>`).join('')}</ul>`+(stubMsg(m)?`<p class="note">${stubMsg(m)}</p>`:'')}
+// ---------------- scorecards
+const VL={ok:['c-ok','Match'],bad:['c-bad','Miss'],np:['c-np','No prediction'],ns:['c-ns','Not scorable'],nm:['c-nm','Not measured'],cond:['c-cond','Conditional'],up:['c-up','Upcoming'],nt:['c-nt','not tested'],pending:['c-pend','Pending'],info:['c-info','Number only'],fit:['c-ns','Fit']};
+const chip=v=>{const x=VL[v]||VL.nt;return `<span class="chip ${x[0]}">${x[1]}</span>`};
+function liveRows(id){const out=[];
+  if(DLV.n){const key=DLKEY[id];if(key)for(const t of DLV.tests){const r=DLV.v[key+'.'+t];if(!r)continue;out.push({check:`Dome light ${t}${DLV.title[t]?': '+DLV.title[t]:''}`,v:r.s,val:r.v,src:'dome-light.html',from:key==='rule'?'dome-light.html scorecard, "Light rule" column (the globe\'s numbers by construction)':`dome-light.html scorecard, "${DLV.col[key]||key}" column, read from the page itself`})}}
+
+  // Evidence Test 17 already carries the seismic verdicts once it is on evidence.html: never add the per-quake rows next to it; the fit quake is never a verdict
+  const ev17=SCORES&&SCORES.evidence&&SCORES.evidence.some(t=>t.n===17);
+  if(SEIS&&!ev17&&(id==='globe'||id==='flatpole'||id==='seismic')){for(const q of SEIS.quakes||[]){if(!q.score||q.role==='fit')continue;const g=q.score.g&&q.score.g.verdict,f=q.score.f&&q.score.f.verdict;
+    if(id!=='flatpole'&&g)out.push({check:`Seismic shadow (globe): ${q.name}`,v:g,src:'seismic.html',from:'data/seismic.json quakes[].score.g'});if(id!=='globe'&&f)out.push({check:`Seismic shadow (flat): ${q.name}`,v:f,src:'seismic.html',from:'data/seismic.json quakes[].score.f'})}}
+  return out}
+function renderScore(m,el,full){if(!el)return;if(!SCORES){el.innerHTML='<p class="note">Loading scores…</p>';return}
+  const rows=(SCORES.models[m.id]||[]).filter(Boolean).filter(r=>!(r.v==='pending'&&((r.live==='dome-light'&&DLV.done&&DLV.n)||(r.live==='seismic'&&SEIS)))).concat(liveRows(m.id));
+  const c={ok:0,bad:0,other:0};rows.forEach(r=>{if(r.v==='ok')c.ok++;else if(r.v==='bad')c.bad++;else c.other++});
+  let h=rows.length?`<p class="note">${c.ok} Match · ${c.bad} Miss · ${c.other} other (no prediction, not scorable, conditional, pending). Every verdict is the source page's own.</p><table class="sc">`+rows.map(r=>`<tr><td>${esc(r.check)}${r.val?`<div class="note">${esc(r.val)}</div>`:''}${full&&r.note?`<div class="note">${esc(r.note)}</div>`:''}${full?`<div class="note">From: ${esc(r.from||r.src)}</div>`:''}</td><td>${chip(r.v)}${r.direct&&r.direct!==r.v?`<div class="note">direct only: ${VL[r.direct]?VL[r.direct][1]:r.direct}</div>`:''}<div><a href="${r.src}">open →</a></div></td></tr>`).join('')+'</table>':'<p class="note">No page has scored this model yet: every check is <b>not tested</b>.</p>';
+  if(rows.some(r=>r.v==='pending'))h+=`<p class="note">Pending rows fill in by themselves once their page is on the site.</p>`;
+  if(full&&SCORES){const tested=new Set(rows.map(r=>(r.check.match(/Evidence Test (\d+)/)||[])[1]).filter(Boolean));const nt=SCORES.evidence.filter(t=>!tested.has(String(t.n)));
+    if(nt.length&&!['sheet','rings','inside'].includes(m.id))h+=`<details style="margin-top:6px"><summary class="note">Evidence tests not tested on this model (${nt.length})</summary><ul class="src">${nt.map(t=>`<li>Test ${t.n}: ${esc(t.title)} ${chip('nt')}</li>`).join('')}</ul></details>`;
+    if(['sheet','rings','inside'].includes(m.id))h+=`<p class="note">These rows are the Non-globe maps page's own; the Best fit tab carries every Evidence item over from the globe, as RULES.md states ("Every proof then comes out equal to the globe's value").</p>`}
+  if(DLKEY[m.id]&&DLV.failed)h+=`<p class="note"><b>Could not read the dome-light scorecard.</b> The cells stay Pending; <a href="dome-light.html">open the dome-light page →</a></p>`;
+  if(full&&DLKEY[m.id]&&AV['dome-light.html']&&!DLV.done)h+=DLV.started?`<p class="note">Reading the dome-light page's scorecard… (${DLV.n} verdicts so far)</p>`:`<button class="btn" id="dlRun">Load the dome-light scores (runs that page, up to a minute)</button>`;
+  el.innerHTML=(full?'':`<b>${esc(m.name)}</b>`)+h;const b=el.querySelector('#dlRun');if(b)b.onclick=()=>{b.disabled=true;loadDome(domeUpd);renderScore(m,el,full)}}
+function domeUpd(){renderScore(P1.model,$('score'),true);if(ST.tab==='best')renderBest();if(ST.tab==='compare'){renderScore(PA.model,PA.scEl,false);renderScore(PB.model,PB.scEl,false)}}
+// ---------------- latitude circles & routes tables
+function renderLat(m){const b=baseOf(m);$('latT').innerHTML=`<table class="sc">${[60,30,0,-30,-60].map(la=>{const r=X.circleMi(b,la),g=2*Math.PI*X.R_MI*Math.cos(la*D);return `<tr><td>${Math.abs(la)}°${la>0?' N':la<0?' S':''}<div class="math">${esc(r.math)}</div></td><td><b>${r.mi==null?'—':fmt(r.mi)+' mi'}</b>${r.mi?`<div class="note">globe ${fmt(g)} mi; ratio ${(r.mi/g).toFixed(2)}</div>`:''}</td></tr>`}).join('')}</table><p class="note">Globe: C = 2π × 3,958.8 × cos φ. App flat: C = 2π × (90 − φ) × 69.09 (earth-generator.html s7).</p>`}
+function renderRoutes(m){if(!ROUTES){return}const b=baseOf(m);const rs=ROUTES.slice(0,40);
+  $('routeT').innerHTML=`<table class="sc">${rs.map(r=>{const a={ll:r.from_ll},z={ll:r.to_ll},d=P1.measure(a,z),h=r.block_min/60;return `<tr><td>${esc(r.from)} → ${esc(r.to)} <span class="note">${esc(r.flight||'')}</span><div class="note">block ${Math.floor(r.block_min/60)} h ${r.block_min%60} m; measured ${fmt(r.km*X.KM_MI)} mi</div></td><td><b>${fmt(d.mi)} mi</b><div class="note">÷ ${h.toFixed(2)} h = ${fmt(d.mi/h)} mph</div></td></tr>`}).join('')}</table><p class="note">A jet cruises at about 400–650 mph (Evidence Test 4 rule). Routes: data/aviation-routes.json.</p>`}
+// ---------------- field controls
+function slider(id,lab,min,max,step,val,out){return `<label class="ctl" style="display:block"><span class="note">${lab}: <b id="${id}O">${out}</b></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" style="width:100%"></label>`}
+function rms(fn){if(!OBS)return null;let e=0;for(const o of OBS)e+=(fn(o)-o.I)**2;return Math.sqrt(e/OBS.length)}
+function renderField(m){const el=$('fieldCtl');if(!m.field){el.innerHTML='';return}
+  if(m.field==='ring'){const p=ST.iron;el.innerHTML=`<div class="card2"><b>Ring current</b>${slider('irA','Ring radius a',1000,12000,100,p.a,fmt(p.a)+' mi')}${slider('irD','Depth d',100,4000,50,p.d,fmt(p.d)+' mi')}<div class="math" id="irM"></div></div>`;
+    const up=()=>{p.a=+$('irA').value;p.d=+$('irD').value;$('irAO').textContent=fmt(p.a)+' mi';$('irDO').textContent=fmt(p.d)+' mi';const r=rms(o=>X.ringDip(p.a,p.d,X.feR(o.lat))),bo=X.ringDip(p.a,p.d,X.feR(40.14));
+      $('irM').textContent=`Boulder (40.14° N): ρ = (90 − 40.14) × 69.09 = ${fmt(49.86*69.09)} mi → ring I = ${bo.toFixed(1)}°; measured 66.2°\nRMS vs 32 observatories: ${r==null?'…':r.toFixed(1)+'°'} (2 fitted numbers; a number, not a verdict)\nSame formula as earth-generator.html s6.`;P1.draw()};
+    $('irA').oninput=up;$('irD').oninput=up;up();return}
+  if(m.field==='pot'){const p=ST.pot;el.innerHTML=`<div class="card2"><b>Pot magnet</b>${slider('pA1','Center pole radius a₁',500,6000,100,p.a1,fmt(p.a1)+' mi')}${slider('pA2','Ring inner radius a₂',1000,11000,100,p.a2,fmt(p.a2)+' mi')}${slider('pD','Depth d',100,3000,50,p.d,fmt(p.d)+' mi')}
+    <div class="ctl"><button class="btn${p.pol<0?' on':''}" id="pN">N at the center (as asked)</button><button class="btn${p.pol>0?' on':''}" id="pS">S at the center</button></div><div class="math" id="pM"></div></div>`;
+    const up=()=>{p.a1=+$('pA1').value;p.a2=Math.max(+$('pA2').value,p.a1+100);p.d=+$('pD').value;$('pA1O').textContent=fmt(p.a1)+' mi';$('pA2O').textContent=fmt(p.a2)+' mi';$('pDO').textContent=fmt(p.d)+' mi';
+      const a3=Math.sqrt(p.a2**2+p.a1**2),c0=X.potField(p,0).dip,bo=X.potField(p,X.feR(40.14)).dip,r=rms(o=>X.potField(p,X.feR(o.lat)).dip);
+      $('pM').textContent=`Outer ring edge a₃ = √(a₂² + a₁²) = √(${fmt(p.a2)}² + ${fmt(p.a1)}²) = ${fmt(a3)} mi (same area as the center pole)\nEdge currents: +I at ${fmt(p.a1)}, +I at ${fmt(p.a2)}, −I at ${fmt(a3)} mi, all ${fmt(p.d)} mi down\nDip at the center: ${c0.toFixed(1)}° (Earth's north measures +90°, down)\nBoulder (40.14° N), ρ = ${fmt(49.86*69.09)} mi: I = ${bo.toFixed(1)}°; measured 66.2°\nRMS vs 32 observatories: ${r==null?'…':r.toFixed(1)+'°'} (3 chosen numbers; a number, not a verdict)`;P1.draw()};
+    $('pA1').oninput=up;$('pA2').oninput=up;$('pD').oninput=up;$('pN').onclick=()=>{p.pol=-1;renderField(m)};$('pS').onclick=()=>{p.pol=1;renderField(m)};up();return}
+  if(m.field==='faraday'){const p=ST.far;el.innerHTML=`<div class="card2"><b>Faraday-disk readout</b>${slider('fW','Turn rate ω (×10⁻⁵ rad/s)',0,20,0.0001,(p.w*1e5).toFixed(4),(p.w*1e5).toFixed(3))}${slider('fB','Field across the disk B',0,70,1,p.B,p.B+' µT')}${slider('fA','Radius a',100,12436,1,Math.round(p.a),fmt(p.a)+' mi')}
+    <div class="ctl"><button class="btn" id="fSid">Once a stellar day</button><button class="btn" id="fZero">Disk does not turn (the app's flat model)</button></div><div class="math" id="fM"></div><p class="note">Field range 25–65 µT measured at the surface (earth-generator.html s1). Faraday's 1832 Thames try gave "very irregular" readings (same section). Earth as a generator, <a href="earth-generator.html#s12">view D</a>: ½ωBa² for a 20,014 km disk turning once a stellar day = 584 kV at 40 µT (365 kV at 25 µT, 949 kV at 65 µT).</p></div>`;
+    const up=()=>{p.w=+$('fW').value*1e-5;p.B=+$('fB').value;p.a=+$('fA').value;$('fWO').textContent=(p.w*1e5).toFixed(3);$('fBO').textContent=p.B+' µT';$('fAO').textContent=fmt(p.a)+' mi';
+      const am=p.a*1609.344,E=X.faradayEMF(p.w,p.B*1e-6,am);$('fM').textContent=`EMF = ½ × ω × B × a²\n= 0.5 × ${p.w.toExponential(4)} rad/s × ${(p.B*1e-6).toExponential(2)} T × (${fmt(am)} m)²\n= ${E>=1e3?fmt(E/1e3,1)+' kV':fmt(E,1)+' V'}`};
+    ['fW','fB','fA'].forEach(i=>$(i).oninput=up);$('fSid').onclick=()=>{$('fW').value=7.2921;up()};$('fZero').onclick=()=>{$('fW').value=0;up()};up();return}
+  if(m.field==='dipole'){el.innerHTML=`<div class="card2"><b>Field</b><p class="note">Tilted dipole, pole 80.85° N 72.76° W (earth-generator.html s6). The full WMM2025 field arrives with the magnetic layer on the map (index.html), which keeps it inside that page; this page draws the dipole.</p><div class="math" id="dpM"></div></div>`;
+    const r=rms(o=>X.dipoleDip(o.lat,o.lon));$('dpM').textContent=`Boulder (40.14° N, 105.23° W): I = atan(2 tan λm) = ${X.dipoleDip(40.14,-105.233).toFixed(1)}°; measured 66.2°\nRMS vs 32 observatories: ${r==null?'…':r.toFixed(1)+'°'} (0 fitted numbers)`}}
+// ---------------- Best fit tab
+const COLN={globe:'Globe',flatpole:'App flat',bestfit:'Best-fit flat',sheet:'Stretchy sheet',rings:'Rings',inside:'Inside-out',localsun:'Local Sun',mirror:'Mirror dome',snow:'Snow globe',refr:'Refraction',reflected:'Reflected Sun',blacksun:'Black sun',battery:'Flat battery',flatdome:'Flat + dome',iron:'Iron rivers',faraday:'Faraday disk',ringgen:'Ring generator'};
+function bestRows(){const B=SCORES.bestfit,rows=B.rows.slice(),cols=B.cols;const mk=()=>Object.fromEntries(cols.map(c=>[c,{v:'nt'}]));
+  // dome light tests (read from dome-light.html's own scorecard)
+  {const live=DLV.n>0,ids=live&&DLV.tests.length?DLV.tests:['T1','T2','T3','T4','T5','T6','T7'];for(const t of ids){const C=mk();
+    if(live){for(const [c,key] of Object.entries(DLKEY)){const r=DLV.v[key+'.'+t];if(r)C[c]={v:r.s,val:r.v,src:'dome-light.html',eq:key==='rule'?1:0,note:key==='rule'?'dome-light.html "Light rule" column: the globe\'s numbers by construction':''};else if(!DLV.done)C[c]={v:'pending',src:'dome-light.html'}}}
+    else for(const c of Object.keys(DLKEY))C[c]={v:'pending',src:'dome-light.html'};
+    rows.push({id:'dl.'+t,grp:'Dome light tests',test:'Dome light (local-Sun dome simulator)',check:`${t}${DLV.title[t]?': '+DLV.title[t]:''}`,measured:live?(DLV.title[t+'m']||'see dome-light.html'):DLV.failed?'Could not read the dome-light scorecard; cells stay Pending':(AV['dome-light.html']?'Tap "Load the dome-light scores" on a dome model to fill these in':'Activates when dome-light.html is on the site'),unit:'',src:[['dome-light.html','dome-light.html']],from:live?'dome-light.html scorecard, read from the page itself':'stub',link:'dome-light.html',cells:C,stub:!live})}}
+  // seismic test 17
+  if(!rows.some(r=>/^Evidence Test 17/.test(r.grp))){if(SEIS){for(const q of SEIS.quakes||[]){if(!q.score||q.role==='fit')continue;const C=mk();C.globe={v:q.score.g.verdict,src:'seismic.html'};C.flatpole={v:q.score.f.verdict,src:'seismic.html'};
+      for(const c of ['sheet','rings','inside'])if(C.globe.v==='ok'||C.globe.v==='bad')C[c]={v:'np',src:'https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md',note:'RULES.md has four rules (rulers, light, moved bodies, magnetism); none covers Test 17: needs a 5th rule (the paths of seismic waves through the interior carried over)'};
+      rows.push({id:'s.'+q.id,grp:'Evidence Test 17',test:'Earthquake shadow zones',check:q.name,measured:`${q.n_direct} direct and ${q.n_shadow} shadowed P arrivals (NEIC)`,unit:'stations',src:[['USGS event page',q.url||'seismic.html']],from:'data/seismic.json quakes[].score',link:'seismic.html',cells:C})}}
+    else{const C=mk();C.globe={v:'pending'};C.flatpole={v:'pending'};rows.push({id:'s.stub',grp:'Evidence Test 17',test:'Earthquake shadow zones',check:'Seismic shadow (stub)',measured:'Activates when data/seismic.json is on the site',unit:'',src:[['seismic.html','seismic.html']],from:'stub',link:'seismic.html',cells:C,stub:true})}}
+  // iron rivers live RMS
+  const ir=rows.find(r=>r.liveIron);if(ir&&OBS){const r=rms(o=>X.ringDip(5200,1300,X.feR(o.lat)));ir.cells.iron={...ir.cells.iron,val:`RMS ${r.toFixed(1)}° at a = 5,200 mi, d = 1,300 mi (2 fitted numbers)`}}
+  return rows}
+function bucket(v){return v==='ok'?'m':v==='bad'?'x':v==='nt'?'t':(v==='info'?null:'s')}
+function renderBest(){if(!SCORES)return;const B=SCORES.bestfit,cols=B.cols,rows=bestRows(),direct=$('directOnly').checked;window.__BEST=rows;
+  const cnt=Object.fromEntries(cols.map(c=>[c,{m:0,x:0,s:0,t:0}]));
+  for(const r of rows){if(r.info||r.stub)continue;for(const c of cols){let v=r.cells[c].v;if(direct&&r.table&&v!=='nt')v='ns';if(v==='pending'||v==='up'){cnt[c].s++;continue}const b=bucket(v);if(b)cnt[c][b]++}}
+  // rank head to head: two models are compared only on the checks both of them faced (a model can't win on checks it never faced);
+  // equal miss rates there go to the model with fewer rules, as the page says. Rank = head-to-head wins.
+  const NR=Object.fromEntries(cols.map(c=>[c,X.byId[c]&&X.byId[c].nrules!=null?X.byId[c].nrules:null]));
+  const cellV=(r,c)=>{let v=r.cells[c].v;if(direct&&r.table&&v!=='nt')v='ns';return v};
+  const scored=rows.filter(r=>!r.info&&!r.stub);
+  const h2h=(a,b)=>{let ta=0,xa=0,xb=0;for(const r of scored){const va=cellV(r,a),vb=cellV(r,b);if((va==='ok'||va==='bad')&&(vb==='ok'||vb==='bad')){ta++;if(va==='bad')xa++;if(vb==='bad')xb++}}
+    if(!ta)return {n:0,d:0};const d=(xa-xb)/ta;if(d)return {n:ta,d,why:'misses'};if(NR[a]!=null&&NR[b]!=null&&NR[a]!==NR[b])return {n:ta,d:NR[a]-NR[b],why:'rules'};return {n:ta,d:0,why:'tie'}};
+  const tested=cols.filter(c=>cnt[c].m+cnt[c].x>0),H={};for(const a of tested){H[a]={}}for(const a of tested)for(const b of tested)if(a<b){const r=h2h(a,b);H[a][b]=r;H[b][a]={...r,d:-r.d}}
+  const wins=Object.fromEntries(cols.map(c=>[c,tested.includes(c)?tested.filter(o=>o!==c&&H[c][o].n&&H[c][o].d<0).length:-1]));
+  const rate=c=>{const t=cnt[c].m+cnt[c].x;return t?cnt[c].x/t:1};
+  const rk=cols.slice().sort((a,b)=>wins[b]-wins[a]||rate(a)-rate(b)||(NR[a]??99)-(NR[b]??99)||cnt[b].m-cnt[a].m);
+  const tieW=(a,b)=>wins[a]===wins[b]&&H[a]&&H[a][b]&&H[a][b].n&&H[a][b].d===0;
+  let shown=0;$('rankT').innerHTML=`<tr><th class="k">Model</th><th>Rank</th><th>Head-to-head wins</th><th>Match</th><th>Miss</th><th>Not scorable</th><th>not tested</th><th>Miss rate</th><th>Extra rules</th></tr>`+rk.map((c,i)=>{const k=cnt[c],t=k.m+k.x;if(t){if(!(i&&tieW(c,rk[i-1])))shown=i+1}const tie=t&&rk.some(o=>o!==c&&tieW(c,o));return `<tr><td class="k"><b>${COLN[c]}</b></td><td>${t?shown+(tie?'=':''):'—'}</td><td>${t?wins[c]+' of '+(tested.length-1):'—'}</td><td>${k.m}</td><td>${k.x}</td><td>${k.s}</td><td>${k.t}</td><td>${t?(k.x/t*100).toFixed(0)+'% of '+t:'nothing tested'}</td><td>${NR[c]==null?'—':NR[c]}</td></tr>`}).join('');
+  window.__RANK={rk,wins,H,cnt};
+  const g=cnt.globe,sh=cnt.sheet;
+  const gs=H.globe&&H.globe.sheet;
+  $('rankNote').innerHTML=`<p>Models are compared two at a time, only on the checks both of them faced, so a model can't rank above another on checks it never faced. A lower miss rate on those shared checks wins; an equal miss rate goes to the model with fewer extra rules ("equal fits with more rules lose to the simpler model"). Rank is the number of head-to-head wins; then overall miss rate. Models with nothing tested are listed last, unranked. Not scorable counts No prediction, Not scorable, Not measured, Conditional, Fit, Upcoming and Pending.</p>`+
+   (gs&&gs.n?`<p>Globe vs stretchy sheet: ${gs.n} shared checks, ${gs.d<0?(gs.why==='rules'?'equal misses, so the globe wins on fewer rules (0 vs 4)':'the globe misses fewer'):gs.d>0?'the sheet misses fewer':'a tie'}. The redrawn globes (stretchy sheet, concentric rings, inside-out world) take the globe's verdict where their four rules reach. No RULES.md rule covers the earth-generator cavity checks, so those stay not tested for them; Tests 15 and 17 are No prediction for them (each needs a 5th rule).</p>`:'')+
+   `<p class="note">"Not tested" is not a pass: the electrical and dome models share the app's disk and spotlight, but no page has run the Evidence tests on them.</p>`;
+  $('equiv').innerHTML=`<p>${esc(B.equivalence)}</p><p class="note">Rule count: globe 0 extra rules; each redrawn globe 1 number (R) + 4 rules. Sources: ${B.equivalenceSrc.map(([t,u])=>`<a href="${u}">${esc(t)}</a>`).join(', ')}.</p>`;
+  const gm={};for(const r of scored)if(cellV(r,'globe')==='bad')gm[r.grp]=(gm[r.grp]||0)+1;const evT=Object.keys(gm).filter(k=>/^Evidence Test \d+$/.test(k)).map(k=>+k.split(' ').pop()).sort((a,b)=>a-b),oth=Object.keys(gm).filter(k=>!/^Evidence Test \d+$/.test(k));
+  const evN=evT.reduce((a,n)=>a+gm['Evidence Test '+n],0),list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  $('misses').innerHTML=`<p>The globe misses ${g.x} scored item${g.x===1?'':'s'} here: ${evT.length?`${evN} on the Evidence page, in ${evT.length} test${evT.length>1?'s':''} (${list(evT.map(String))})`:'none on the Evidence page'}${oth.length?`; ${oth.map(k=>gm[k]+' in '+k).join('; ')}`:''}. Each is listed with what would settle it. None is excused.</p>`+B.globeMisses.map(x=>`<div class="card2"><b>${typeof x.test==='number'?'Evidence Test '+x.test:'Earth as a generator, cavity'}: ${esc(x.item)}</b><div class="note">Measured: ${esc(x.measured)}</div><div class="note">Globe: ${esc(x.globe)}</div><p style="margin:6px 0">${esc(x.settle)}</p><ul class="src">${x.src.map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('')}<li><a href="${x.link}">Open the test →</a></li></ul></div>`).join('');
+  // needs
+  const fails={};for(const r of rows){if(r.info||r.stub)continue;for(const c of cols){const v=r.cells[c].v;if(v==='bad'||v==='np'||v==='cond'){(fails[c]=fails[c]||{});const k=r.grp;(fails[c][k]=fails[c][k]||{bad:0,np:0,cond:0})[v]++}}}
+  $('needs').innerHTML=cols.filter(c=>c!=='globe').map(c=>{const f=fails[c],ru=new Set();const items=f?Object.entries(f).map(([k,v])=>{const nd=B.needs[k]||{rule:'—',text:''};ru.add(nd.rule);return `<li><b>${esc(k)}</b>: ${v.bad?v.bad+' Miss':''}${v.np?(v.bad?', ':'')+v.np+' No prediction':''}${v.cond?' '+v.cond+' Conditional':''}. <i>Needs: ${esc(nd.rule)}.</i> ${esc(nd.text)} <a href="${nd.src||'#'}">source</a></li>`}).join(''):'';
+    const ut=B.untested[c];return `<details class="card" style="margin:6px 0"><summary><b>${COLN[c]}</b>&nbsp;<span class="note">${f?Object.keys(f).length+' test group(s) failed or unpredicted':'no failures recorded'}</span></summary><div class="in">${items?`<ul>${items}</ul><p class="note">Distinct rules needed: ${ru.size} (${esc([...ru].join(', '))}).</p>`:''}${ut?`<p class="note">${esc(ut)}</p>`:''}${['sheet','rings','inside'].includes(c)?'<p class="note">Already the globe redrawn: its misses are the globe\'s own (see above).</p>':''}</div></details>`}).join('')+
+   `<p class="note">Where a new model would start: RULES.md shows that the app's own disk plus 1 number and 4 rules (a ruler rule for rings, a light rule, moved Sun and Moon, magnetism carried point by point) becomes the concentric-rings map, which passes everything the globe passes, by construction. Star heights, an eclipse shadow and Moon orientation (Tests 3, 6, 7, 9) come along with its light rule and moved bodies. Rotation (Test 15) does not: none of the four rules turns the ground, so it needs a 5th rule (the ground's rotation carried over); Test 17's earthquake waves through the interior need one too, and no rule covers the cavity checks.</p>`;
+  // big table, grouped
+  const groups=[];for(const r of rows){let g=groups.find(x=>x.k===r.grp);if(!g){g={k:r.grp,rows:[]};groups.push(g)}g.rows.push(r)}
+  $('bigT').innerHTML=groups.map((g,gi)=>`<details class="card" style="margin:6px 0"${gi<1?' open':''}><summary><b>${esc(g.k)}</b>&nbsp;<span class="note">${esc(g.rows[0].test)} · ${g.rows.length} row${g.rows.length>1?'s':''}</span></summary><div class="in"><div class="tw"><table class="bt"><tr><th class="k">Check · measured</th>${cols.map(c=>`<th>${COLN[c]}</th>`).join('')}</tr>${g.rows.map(r=>`<tr><td class="k">${esc(r.check)}<span class="m">${esc(r.measured.length>140?r.measured.slice(0,137)+'…':r.measured)}${r.unit?' ['+esc(r.unit)+']':''}${r.table?' · computed table':''}</span></td>${cols.map(c=>{const x=r.cells[c],v=(direct&&r.table&&x.v!=='nt')?'ns':x.v,lab=VL[v]||VL.nt;return `<td><button class="chip ${lab[0]}" data-r="${esc(r.id)}" data-c="${c}">${x.eq?'= ':''}${x.val&&v==='info'?'#':lab[1]}</button></td>`}).join('')}</tr>`).join('')}</table></div></div></details>`).join('')}
+$('bigT').addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(!b)return;const r=window.__BEST.find(x=>x.id===b.dataset.r),x=r.cells[b.dataset.c];const ci=$('cellInfo');ci.hidden=false;
+  ci.innerHTML=`<b>${COLN[b.dataset.c]} · ${esc(r.check)}</b> ${chip(x.v)}${x.eq?' (= globe, by construction)':''}<div class="note">Measured: ${esc(r.measured)}${r.unit?' ['+esc(r.unit)+']':''}</div>${x.val?`<div class="note">${esc(x.val)}</div>`:''}${x.note?`<div class="note">${esc(x.note)}</div>`:''}<div class="note">From: ${esc(r.from)}</div><ul class="src">${(r.src||[]).map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('')}<li><a href="${x.src||r.link}">Open the page →</a></li></ul>`});
+$('directOnly').onchange=renderBest;
+// ---------------- time controls (shared)
+function syncTime(){const d=new Date(ST.day).toISOString().slice(0,10),h=Math.floor(ST.min/60),mm=ST.min%60,l=`${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')} UTC`;
+  for(const s of ['','2']){$('dt'+s).value=d;$('tm'+s).value=ST.min;$('tlbl'+s).textContent=l}}
+function redraw(){PANES.forEach(p=>{if(p.active)p.schedule()})}
+for(const s of ['','2']){$('dt'+s).onchange=e=>{const v=Date.parse(e.target.value+'T00:00:00Z');if(!isNaN(v)){ST.day=v;syncTime();redraw()}};$('tm'+s).oninput=e=>{ST.min=+e.target.value;syncTime();redraw()};
+  $('now'+s).onclick=()=>{const n=new Date();ST.day=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());ST.min=n.getUTCHours()*60+n.getUTCMinutes();syncTime();redraw()};
+  $('play'+s).onclick=()=>{ST.play=!ST.play;['play','play2'].forEach(i=>$(i).textContent=ST.play?'❚❚ Pause':'▶ Play');if(ST.play)tick()}}
+let lastTick=0;function tick(t){if(!ST.play)return;if(!t||t-lastTick>90){lastTick=t||0;ST.min=(ST.min+6)%1440;syncTime();redraw()}requestAnimationFrame(tick)}
+// overlays
+[['oRoutes','routes'],['oCities','cities'],['oLat','lat'],['oObs','obs']].forEach(([i,k])=>{$(i).onchange=e=>{ST.ov[k]=e.target.checked;if(k==='lat')$('latCard').open=e.target.checked;if(k==='routes')$('routeCard').open=e.target.checked;redraw()}});
+// tabs
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ST.tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  for(const t of ['explore','compare','best'])$('tab-'+t).hidden=t!==ST.tab;P1.active=ST.tab==='explore';PA.active=PB.active=ST.tab==='compare';
+  if(ST.tab==='compare'){PA.view={...ST.sync};PB.view={...ST.sync};PA.draw();PB.draw();renderScore(PA.model,PA.scEl,false);renderScore(PB.model,PB.scEl,false)}if(ST.tab==='explore')P1.draw();if(ST.tab==='best')renderBest()});
+let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>PANES.forEach(p=>{if(p.active){p.cache={};p.draw()}}),120)});
+// ---------------- boot
+fillSelect($('pick'),'globe');fillSelect($('pickA'),'globe');fillSelect($('pickB'),'flatpole');PA.model=X.byId.globe;PB.model=X.byId.flatpole;syncTime();
+const first=(location.hash||'').slice(1);choose(X.byId[first]?first:'globe');
+fetch('data/land-110m.json').then(r=>r.json()).then(t=>{buildMask(t);PANES.forEach(p=>{p.cache={};if(p.active)p.draw()})}).catch(()=>{});
+fetch('data/model-scores.json').then(r=>r.json()).then(j=>{SCORES=j;renderScore(P1.model,$('score'),true);if(ST.tab==='best')renderBest()});
+fetch('data/aviation-routes.json').then(r=>r.json()).then(j=>{ROUTES=j.routes;renderRoutes(P1.model)});
+fetch('data/magnetic-observatories.json').then(r=>r.json()).then(j=>{OBS=j.rows.map(r=>({name:r[1],lat:r[2],lon:X.wrap(r[3]),I:Math.atan2(r[4][0][2],r[4][0][0])/D}));renderField(P1.model);redraw()}).catch(()=>{});
+fetch('data/bestplane.json').then(r=>r.json()).then(j=>{BP=j;BPEXT=Math.max(...j.places.map(p=>Math.max(Math.abs(p[4]),Math.abs(p[5]))))*1.05;redraw()});
+// stubs: activate when their files exist on the site
+(async()=>{const files=['dome-light-core.js','dome-light.html','data/seismic.json','data/volcanoes.json','earth-generator.html'];const res=await Promise.all(files.map(exists));files.forEach((f,i)=>AV[f]=res[i]);
+  if(AV['dome-light-core.js']&&await loadScript('dome-light-core.js'))DL=window.DomeLight||null;
+  if(AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const mk=h.match(/const MODELS=\[(.*?)\];/);if(mk)DLPAGE=[...mk[1].matchAll(/\['([a-z]+)'/g)].map(x=>x[1]);const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T\d+)','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
+  if(AV['data/seismic.json'])try{SEIS=await (await fetch('data/seismic.json')).json()}catch(e){}
+  if(AV['data/volcanoes.json'])try{VOLC=await (await fetch('data/volcanoes.json')).json()}catch(e){}
+  const st=X.REG.filter(m=>m.needs).map(m=>`${m.name}: ${m.needs.layer?'dipole here; full field on the map\'s '+m.needs.layer+' layer':active(m)?'live':'waiting for '+(m.needs.file||'window.'+m.needs.global)}`);$('stubList').textContent='Model hookups: '+st.join(' · ')+'.';
+  fillSelect($('pick'),P1.model.id);fillSelect($('pickA'),PA.model.id);fillSelect($('pickB'),PB.model.id);choose(P1.model.id);if(ST.tab==='best')renderBest();window.__ready=true})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__ME={ST,P1,PA,PB,X,renderBest,choose};
+})();
+</script>
+</body></html>
