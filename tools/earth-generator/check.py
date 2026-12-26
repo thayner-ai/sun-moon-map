@@ -173,3 +173,95 @@ lon = np.radians(np.array([r[3] for r in obs])); la = np.radians(lat)
 pl, plo = np.radians(80.85), np.radians(-72.76)
 lm = np.arcsin(np.sin(la) * np.sin(pl) + np.cos(la) * np.cos(pl) * np.cos(lon - plo))
 p("tilted dipole rms deg", float(np.sqrt(np.mean((np.degrees(np.arctan(2 * np.tan(lm))) - I_meas) ** 2))))
+
+# =====================================================================================
+# ---- View D: Faraday-disk Earth ------------------------------------------------------
+# =====================================================================================
+import sys, re
+sys.path.insert(0, here)
+from wmm import field as wmm_field
+print("\n---- View D: Faraday-disk Earth ----")
+OMEGA = 7.2921151467064e-5      # rad/s, IERS nominal angular velocity (sidereal)
+p("omega check 2 pi / stellar day 86164.098903691 s (= IERS omega_N)", 2 * math.pi / 86164.098903691)
+a_m = RIM * MI * 1e3
+p("rim a km", a_m / 1e3)
+def emf_uniform(B): return 0.5 * OMEGA * B * a_m**2
+p("uniform B=4e-5 T: EMF V", emf_uniform(4e-5))
+for B in (2.5e-5, 6.5e-5): p(f"uniform B={B:g} T: EMF V", emf_uniform(B))
+# WMM2025 Z along meridians at 2027.0, sea level, every 1 deg; zonal mean over 72 longitudes
+YEAR = 2027.0
+LATS = list(range(90, -91, -1))
+MERID = {"105W": -105.0, "0E": 0.0, "75E": 75.0, "180E": 180.0}
+prof = {k: [wmm_field(la, lo, 0.0, YEAR)[2] for la in LATS] for k, lo in MERID.items()}
+zon = []; nonax = []
+for la in LATS:
+    zs = [wmm_field(la, lo, 0.0, YEAR)[2] for lo in range(-180, 180, 5)]
+    m_ = sum(zs) / len(zs); zon.append(m_); nonax.append(max(abs(z - m_) for z in zs))
+prof["zonal"] = zon
+p("max non-axisymmetric |Z - zonal mean| nT (and lat)", (round(max(nonax)), LATS[nonax.index(max(nonax))]))
+r_of = lambda la: (90 - la) * FE_MI * MI * 1e3   # metres from the pole on the flat map
+def emf_profile(lats, Z, r0=0.0, r1=None):
+    """omega * integral Z(r) r dr (trapezoid), Z in nT, between radii r0..r1 (m)"""
+    r1 = a_m if r1 is None else r1
+    pts = sorted((r_of(la), z * 1e-9) for la, z in zip(lats, Z))
+    rs = np.array([q[0] for q in pts]); zs = np.array([q[1] for q in pts])
+    grid = np.linspace(r0, r1, 20001)
+    zi = np.interp(grid, rs, zs)                    # holds end values outside the data range
+    return OMEGA * np.trapezoid(zi * grid, grid)
+for k in prof:
+    p(f"WMM {k}: hub-to-rim EMF V", round(emf_profile(LATS, prof[k])))
+    p(f"WMM {k}: Z at pole, 0, rim nT", (round(prof[k][0]), round(prof[k][90]), round(prof[k][-1])))
+# split: northern part (pole..equator) and southern part
+p("WMM zonal: EMF pole->equator V, equator->rim V",
+  (round(emf_profile(LATS, zon, 0, r_of(0))), round(emf_profile(LATS, zon, r_of(0), a_m))))
+# observatory Z (Evidence Test 12 data), placed at flat radii; ends held flat [Guessing]
+oZ = [r[4][0][2] for r in obs]; oL = [r[2] for r in obs]
+p("observatories: hub-to-rim EMF V", round(emf_profile(oL, oZ)))
+p("observatories: part beyond last station (MAW -67.6) V", round(emf_profile(oL, oZ, r_of(min(oL)), a_m)))
+p("observatory radius range mi", (round((90 - max(oL)) * FE_MI), round((90 - min(oL)) * FE_MI)))
+# equivalent uniform B for zonal profile
+p("equivalent uniform B (zonal) nT", emf_profile(LATS, zon) / (0.5 * OMEGA * a_m**2) * 1e9)
+
+# load / internal resistance example (slider defaults on the page)
+def disk_R(rho, t, r_hub=1e3): return rho * math.log(a_m / r_hub) / (2 * math.pi * t)
+for rho, t in ((0.25, 4000), (1000, 10000)):
+    p(f"disk R_int rho={rho} ohm-m t={t} m hub 1 km (ohm)", disk_R(rho, t))
+E0 = emf_uniform(4e-5)
+for RL in (1.0, 100.0, 1e4):
+    Ri = disk_R(0.25, 4000); I = E0 / (Ri + RL)
+    p(f"B=40uT, R_load={RL:g}, R_int(sea 4 km): I A, P_load W", (I, I * I * RL))
+
+# ---- corotation (globe) ----
+p("dipole-only corotation surface potential omega*|g10|*R^2 V (Maus: 88 kV)",
+  OMEGA * 29351.8e-9 * (6371.2e3) ** 2)
+p("corotation 91.5 kV / L at L=4, 5 (kV)", (91.5 / 4, 91.5 / 5))
+
+# ---- cables: lab-frame potential a rotating flat disk would carry between the ends ----
+# latitudes of cable ends: approximate town coordinates [Likely]
+CAB = [  # name, lat1, lat2, length km, measured |E| or limit mV/km, kind
+    ("Suva - Bamfield", -18.14, 48.83, 9660, 0.03, "limit"),
+    ("Suva - Auckland", -18.14, -36.85, 2250, 0.1, "limit"),
+    ("Tuckerton - Lands End (quiet)", 39.60, 50.07, 4471, 0.028 + 0.063, "value"),
+    ("Point Arena - Hanauma Bay (Ap<5)", 38.95, 21.27, 4050, 0.183 + 0.056, "value")]
+for name, l1, l2, L, Emeas, kind in CAB:
+    Vm = Emeas * 1e-3 * L
+    r1, r2 = sorted((r_of(l1), r_of(l2)))
+    Vlab_flat = abs(emf_profile(LATS, zon, r1, r2))
+    Vuni = 0.5 * OMEGA * 4e-5 * (r2**2 - r1**2)
+    th1, th2 = math.radians(90 - l1), math.radians(90 - l2)
+    Vlab_globe = abs(88e3 * (math.sin(th1)**2 - math.sin(th2)**2))
+    p(f"cable {name}: measured V ({kind}), flat lab V (WMM zonal), flat lab V (40 uT), globe lab V (Maus 88 kV sin^2)",
+      (round(Vm, 3), round(Vlab_flat), round(Vuni), round(Vlab_globe)))
+    p(f"cable {name}: flat lab / measured (orders of magnitude)", round(math.log10(Vlab_flat / Vm), 1))
+p("TAT-8 Mar 1989: 700 V / 0.12 V/km -> implied length km", 700 / 0.12)
+
+# ---- page consistency: embedded WMM table must match this recomputation ----
+html = open(os.path.join(here, '..', '..', 'earth-generator.html'), encoding='utf-8').read()
+m_ = re.search(r"const ZPROF=(\{.*?\});", html, re.S)
+if m_:
+    emb = json.loads(m_.group(1))
+    worst = max(abs(emb[k][i] - round(prof[k][i])) for k in prof for i in range(len(LATS)))
+    p("embedded ZPROF vs recomputed, worst |diff| nT", worst)
+    if worst > 1: print("FAIL: embedded ZPROF out of date")
+else:
+    print("ZPROF not embedded yet")
