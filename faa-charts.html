@@ -117,7 +117,7 @@ ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
   <div class="tol">Tolerance, set before comparing: a model Matches if its arc length is within ±2% of the measured length. Same rule for both models.</div>
   <div class="math" id="m6"></div>
   <p id="v6"></p>
-  <p class="note">The survey's reduction to the parallel used a spheroid. The corrections involved are far smaller than the 14% gap, but they aren't zero [Likely]. The arc's latitude is "about 39°" (Point Arena 38°55.9′). Moving 1° shifts the globe length by about 1.4% and the flat length by about 2%. The flat model would need the arc at about 46.9° N to match. Flight times between airports on these sheets are scored in Test 4 and aren't counted again.</p>
+  <p class="note">The 4,225 km is the triangulated length reduced to the parallel on Clarke's spheroid. It doesn't depend on assuming a globe, because the survey checked those distances against 37 telegraph-timed star longitudes, and the Earth's size came out of that match. A 14% error would have shown up as a longitude mismatch of about 7° (48.77° × 0.14 ≈ 6.8°). The 1911 Encyclopædia Britannica ("Earth, Figure of the," vol. 8, p. 812) gives the semi-axis from this arc's data as 6,377,897 ± 65 m (ellipticity 1/299.15 held fixed). The flat model would need the arc at about 45.4° N to match (44.0° N for the straight line). Flight times between airports on these sheets are scored in Test 4 and aren't counted again.</p>
 </section>
 
 <section class="card">
@@ -133,7 +133,7 @@ ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
   <p class="lbl">Sources</p>
   <ul class="srcs">
     <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf" target="_blank" rel="noopener">FAA / Interagency Air Committee, IAC 2 VFR chart specifications (21 Oct 2026): §1.2.2, §1.2.5–1.2.7, Tables 1.2–1.3, §2.1.3, §3.5.3</a></li>
-    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/productcatalog/digitalproducts/raster" target="_blank" rel="noopener">FAA raster chart metadata page: LCC 41.333333 / 46.666667, NAD 83 / GRS 80, georeferenced inside the neat line, RMS ≤ 2 pixels</a></li>
+    <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/productcatalog/digitalproducts/raster" target="_blank" rel="noopener">FAA raster chart metadata page: LCC 41.333333 / 46.666667, NAD 83 / GRS 80, image inside the neat line is georeferenced, RMS ≤ 2 pixels</a></li>
     <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/" target="_blank" rel="noopener">FAA VFR raster charts (GeoTIFF downloads; edition 24 Dec 2026, blocked from this build machine)</a></li>
     <li><a href="https://github.com/chartbundle/charts/blob/master/mapserv/mapfiles/includes/sec.inc" target="_blank" rel="noopener">chartbundle/charts sec.inc: per-chart GeoTIFF projection strings (2023-11-30 edition)</a></li>
     <li><a href="https://www.faa.gov/air_traffic/flight_info/aeronav/productcatalog/vfrcharts/sectional/" target="_blank" rel="noopener">FAA Sectional product page: 1:500,000, 6.86 nm per inch</a></li>
@@ -149,6 +149,7 @@ ul.srcs li{margin:2px 0;overflow-wrap:anywhere}
 (async function(){
 const D=await (await fetch('data/faa-charts.json')).json();
 const MI=D.mi_per_in, S=D.sheets, IDS=Object.keys(S);
+const pc=(x,d)=>{const v=Math.abs(x)<0.5*10**-d?0:x;return (v>0?'+':v<0?'':'')+f(v,d)+'%'};
 const f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const dms=v=>{const a=Math.abs(v),d=Math.floor(a+1e-9),m=Math.round((a-d)*60);return m?`${d}°${String(m).padStart(2,'0')}′`:`${d}°`};
 const COL={SEA:'#2f6fd6',GTF:'#1d7f53',BIL:'#b97700',LMT:'#7446ad',SLC:'#c23b33',CYS:'#0f8a8a',DEN:'#6b4f2a'};
@@ -186,7 +187,7 @@ function draw(){if(!view)setView();ctx.clearRect(0,0,cv.width,cv.height);const d
   if(mode!=='flat'){IDS.forEach(k=>{const t=T[k];poly(S[k].outline.map(p=>rot(t,p)));ctx.fillStyle=COL[k]+(k===sel?'26':'12');ctx.fill();
     ctx.strokeStyle=COL[k];ctx.lineWidth=(k===sel?2.4:1.4)*d;ctx.stroke();
     ctx.lineWidth=.5*d;ctx.strokeStyle=COL[k]+'66';S[k].grat.forEach(g=>{if(g.v%1)return;poly(g.p.map(p=>rot(t,p)),false);ctx.stroke()});
-    const c=toC(centroid(k,T));ctx.fillStyle=COL[k];ctx.font=`600 ${11*d}px system-ui`;ctx.textAlign='center';ctx.fillText(S[k].name,c[0],c[1])})}
+    const o4=S[k].outline,cc=[0,1,2,3].map(i=>rot(T[k],o4[i])),c=toC([(cc[0][0]+cc[1][0]+cc[2][0]+cc[3][0])/4,(cc[0][1]+cc[1][1]+cc[2][1]+cc[3][1])/4]);ctx.fillStyle=COL[k];ctx.font=`600 ${11*d}px system-ui`;ctx.textAlign='center';ctx.fillText(S[k].name,c[0],c[1])})}
   // gap markers
   if(mode!=='flat')gaps().forEach(g=>g.list.forEach(q=>{if(q.d<0.01)return;const a=toC(q.pa),b=toC(q.pb);ctx.strokeStyle='#c23b33';ctx.lineWidth=2*d;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}));
 }
@@ -229,7 +230,9 @@ document.getElementById('srcMath').textContent=IDS.map(k=>{const s=S[k],c=s.corn
 document.getElementById('m1').textContent=`Seattle, Great Falls, Billings, Klamath Falls, Salt Lake City, Cheyenne
 7 shared edges, ${rs.reduce((a,r)=>a+r.n,0)} tick points, best slide + turn:
 largest gap below 10⁻¹³ in (rounding error only) = 0.000 in
-Turn needed between east–west neighbors: n × 8° = ${f(sl.n,6)} × 8 = ${f(sl.n*8,3)}°
+Turn needed between east–west neighbors: n × the difference in central meridians
+  = ${f(sl.n,6)} × 8° = ${f(sl.n*8,3)}°; ${f(sl.n*(113-104-59/60),3)}° for Salt Lake City → Cheyenne
+  (Cheyenne's central meridian is 104°59′, so 8°01′)
 Scale on these sheets: k = ${f(sl.k_north,5)} at 44°30′ … ${f(sl.k_south,5)} at 40° (Salt Lake City)`;
 const dmax=Math.max(...rd.map(r=>r.max_in)),drms=Math.sqrt(rd.reduce((a,r)=>a+r.rms_in**2*r.n,0)/rd.reduce((a,r)=>a+r.n,0));
 document.getElementById('m2').textContent=`Radius of the printed 40° N arc (distance to the cone's apex):
@@ -239,7 +242,7 @@ Bow of the arc over 111°–104° W (chord ≈ ${f(C.SLC.chord_in,1)} in): sagit
   ${f(C.SLC.rho40_in,1)} × (1 − cos ${f(C.SLC.n*3.5,3)}°) = ${f(C.SLC.sag_in,3)} in
   ${f(C.DEN.rho40_in,1)} × (1 − cos ${f(C.DEN.n*3.5,3)}°) = ${f(C.DEN.sag_in,3)} in
   difference ${f(C.SLC.sag_in-C.DEN.sag_in,3)} in; the best fit splits it between the ends and the middle
-Best slide + turn of Denver on the Salt Lake City + Cheyenne pair (16 ticks):
+Best slide + turn of Denver on the Salt Lake City + Cheyenne pair (15 distinct ticks, 111° W to 104° W):
   largest gap ${f(dmax,3)} in = ${f(dmax*MI,2)} mi (ends and middle), RMS ${f(drms,3)} in
 Globe-based sheets predict this ${f(dmax,3)} in. The app's flat model predicts 0 for faithful sheets of a flat plane.`;
 document.getElementById('m3').textContent=`Angle between two printed meridians Δλ apart:
@@ -264,14 +267,16 @@ Miles per degree of longitude at 39° N:
   Denver sheet: ${f(A.paper_in_per_deg,3)} in × 7.8914 = ${f(A.ruler_mi_per_deg,2)} mi; ÷ k ${f(A.k39,6)} = ${f(A.ground_mi_per_deg_chart,2)} mi`;
 document.getElementById('dt').innerHTML='<tr><th>Sheet · line</th><th>Paper</th><th>Ruler</th><th>Globe</th><th>Flat</th></tr>'+D.dist.filter(x=>['GTF','SLC','DEN'].includes(x.sheet)).map(x=>
   `<tr><td>${S[x.sheet].name} · ${x.what}<br><span class="note">${dms(x.p[0])} N ${dms(-x.p[1])} W → ${dms(x.q[0])} N ${dms(-x.q[1])} W</span></td><td>${f(x.paper_in)} in</td><td>${f(x.ruler_mi,1)} mi</td><td>${f(x.globe_mi,1)} mi</td><td>${f(x.flat_mi,1)} mi (${x.flat_mi>=x.globe_mi?'+':''}${f((x.flat_mi/x.globe_mi-1)*100,1)}%)</td></tr>`).join('');
-const tolMi=A.measured_mi*0.02;
+const tolMi=A.measured_mi*0.02,P56=(38+56/60)*Math.PI/180,e2=(1/298.257222101)*(2-1/298.257222101),G56=6378137/Math.sqrt(1-e2*Math.sin(P56)**2)*Math.cos(P56)*A.amp_deg*Math.PI/180/1609.344,F56=(90-(38+56/60))*69.09*A.amp_deg*Math.PI/180;
 document.getElementById('m6').textContent=`Measured: about ${A.measured_km.toLocaleString()} km = ${A.measured_mi.toLocaleString()} mi for 48°46.0′ = ${f(A.amp_deg,4)}° of longitude (Schott 1900, p. 23)
   = ${f(A.measured_mi/A.amp_deg,2)} mi per degree; ±2% = ±${f(tolMi,1)} mi
-Flat model: along the 39° circle ${f(A.flat_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.flat_arc_mi,0)} mi (${f((A.flat_arc_mi/A.measured_mi-1)*100,1)}%)
-  straight across: 2 × 3,523.6 × sin(24.383°) = ${f(A.flat_chord_mi,0)} mi (${f((A.flat_chord_mi/A.measured_mi-1)*100,1)}%)
-Globe (GRS 80): ${f(A.globe_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.globe_mi,0)} mi (${f((A.globe_mi/A.measured_mi-1)*100,2)}%)
-Denver sheet ruler along 39° N: ${f(A.ruler_mi_per_deg,2)} mi per degree (${f((A.ruler_mi_per_deg/(A.measured_mi/A.amp_deg)-1)*100,2)}% vs measured)`;
-document.getElementById('v6').innerHTML=`<span class="chip c-bad">Flat Miss</span> ${f((A.flat_arc_mi/A.measured_mi-1)*100,1)}%, outside ±2% &nbsp; <span class="chip c-ok">Globe Match</span> ${f((A.globe_mi/A.measured_mi-1)*100,2)}%. The sheets print the ground the surveyors measured. A sheet of the app's flat disk would have to be about 14% wider east–west.`;
+Flat model: along the 39° circle ${f(A.flat_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.flat_arc_mi,0)} mi (${pc((A.flat_arc_mi/A.measured_mi-1)*100,1)})
+  straight across: 2 × 3,523.6 × sin(24.383°) = ${f(A.flat_chord_mi,0)} mi (${pc((A.flat_chord_mi/A.measured_mi-1)*100,1)})
+Globe (GRS 80): ${f(A.globe_mi_per_deg,3)} × ${f(A.amp_deg,4)} = ${f(A.globe_mi,0)} mi (${pc((A.globe_mi/A.measured_mi-1)*100,1)})
+At the arc's actual latitude, about 38°56′ (Point Arena 38°55.9′):
+  globe ${f(G56,1)} mi (${pc((G56/A.measured_mi-1)*100,2)}); flat ${f(F56,0)} mi (${pc((F56/A.measured_mi-1)*100,1)})
+Denver sheet ruler along 39° N: ${f(A.ruler_mi_per_deg,2)} mi per degree (${pc((A.ruler_mi_per_deg/(A.measured_mi/A.amp_deg)-1)*100,2)} vs measured)`;
+document.getElementById('v6').innerHTML=`<span class="chip c-bad">Flat Miss</span> ${pc((A.flat_arc_mi/A.measured_mi-1)*100,1)}, outside ±2% &nbsp; <span class="chip c-ok">Globe Match</span> ${pc((A.globe_mi/A.measured_mi-1)*100,1)}. The sheets print the ground the surveyors measured. A sheet of the app's flat disk would have to be about 14% wider east–west.`;
 document.getElementById('m7').textContent=`Lay every sheet of one band around its apex, all the way round:
   41°20′/46°40′ band: n × 360° = ${f(sl.n*360,1)}° → a ${f(sl.wedge_deg,1)}° wedge is left empty
   33°20′/38°40′ band: ${f(dn.n*360,1)}° → ${f(dn.wedge_deg,1)}° wedge

@@ -30,7 +30,7 @@ SEAMS=[ # (sheetA, sheetB, kind, fixed value, from, to)
  ('LMT','SLC','mer',-117,40,44.5),('SLC','CYS','mer',-109,40,44.5),
  ('SEA','GTF','mer',-117,dm(44,30),dm(48,59)),('GTF','BIL','mer',-109,dm(44,30),dm(48,59)),
  ('LMT','SEA','par',dm(44,26),-125,-117),('SLC','GTF','par',dm(44,26),-117,-109),('CYS','BIL','par',dm(44,26),-109,-101),
- ('SLC','DEN','par',40,-111,-109),('CYS','DEN','par',40,-109,-104),
+ ('SLC','DEN','par',40,-111,-109),('CYS','DEN','par',40,-108.5,-104),
 ]
 def seam_pts(s):
     a,b,kind,v,f,t=s
