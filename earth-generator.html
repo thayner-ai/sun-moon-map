@@ -94,7 +94,7 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 <tr><td>Batteries (EMF)</td><td colspan="2">Thunderstorms and electrified clouds push current up to the ionosphere: average 0.5–1 A per storm (range 0.1–6 A), 1,500–2,000 storms worldwide → about 750–2,000 A [nas]</td><td>Over-storm currents <span class="chip c-obs">observed</span>; the storm count is an estimate</td></tr>
 <tr><td>Outer plate / terminal</td><td>Ionosphere shell</td><td>Ionosphere as a flat upper plate</td><td>Ionospheric potential mean 280 kV, range 150–600 kV [nas]; "averages about 250 kilovolts" [eos] <span class="chip c-obs">observed</span> [Likely: by balloon and aircraft soundings]</td></tr>
 <tr><td>Load (return path)</td><td colspan="2">Fair-weather air: field points down, current flows down to the ground</td><td>100–150 V/m [nas p.217]; equator 120, 60° 155, South Pole 71 V/m [nas T15.1]; 1–2.4 pA/m² over land, 2.5 pA/m² over the Atlantic [nas] <span class="chip c-obs">observed</span></td></tr>
-<tr><td>Internal resistance</td><td colspan="2">Whole air column, ground to ionosphere</td><td>Global resistance 230 Ω without mountains, 200 Ω with them (Mühleisen 1977, in [nas] p.215) <span class="chip c-inf">inferred</span>. Check: R = V ÷ I = 280,000 V ÷ 1,400 A = 200 Ω</td></tr>
+<tr><td>Internal resistance</td><td colspan="2">Whole air column, ground to ionosphere</td><td>Global resistance 230 Ω without mountains, 200 Ω with them (Mühleisen 1977, in [nas] p.215) <span class="chip c-inf">inferred</span>. Check, R = V ÷ I: 280 kV ÷ 1,000 A [nas p.215] = 280 Ω; 250 kV ÷ 1,800 A [eos] = 139 Ω. Mühleisen's 200 Ω falls between them</td></tr>
 <tr><td>One clock for the whole circuit</td><td colspan="2">Carnegie curve: the fair-weather field "peaks at around 19:00 UTC and bottoms out at around 03:00 UTC", "regardless of where on Earth it's measured" [eos]</td><td><span class="chip c-obs">observed</span> on ships and at stations</td></tr>
 <tr><td>Moving conductors</td><td colspan="2">Ocean tides and the ground moving through the field; a tether unreeled from the Shuttle (section 3)</td><td>Swarm tide signal every 12.42 h [esa], [sabaka]; TSS-1R 3,500–3,700 V [tss1], [tss2] <span class="chip c-obs">observed</span></td></tr>
 <tr><td>Homopolar (Faraday) disk</td><td colspan="2">A conductor turning in a field makes DC between its center and rim. Faraday tried it with the Thames in 1832: a 960 ft copper wire on the parapet of Waterloo Bridge, plates in the water; he got "very irregular" galvanometer deflections and "could not ... obtain any satisfactory results" [faraday]. Io and Jupiter are a working one: Io as "an electric generator that can develop 400,000 volts across itself" and "an electric current of 3 million amperes" [io-w]; Voyager's magnetometer saw "a current of about a million amperes" [io-nasa]; model: Goldreich &amp; Lynden-Bell (1969) [io-gl]</td><td>Io current <span class="chip c-obs">observed</span>; Faraday's Thames signal too small to detect [pst]</td></tr>
@@ -116,13 +116,13 @@ Ratio flat ÷ globe = 485.9 ÷ 196.9 = <b>2.47</b></div>
 <div class="math" id="capMath"></div>
 <div class="tol"><b>Slider ranges.</b> V: 150–600 kV, the measured range [nas T15.1]. J: 1–2.5 pA/m², the measured range [nas]. h: <span class="chip c-nm">not measured</span>. There's no single measured "plate gap": the ionosphere's lowest layer, the D region, is about 75–95 km up [ngdc-iono], but most of the air's resistance sits in the lowest few km, so textbooks use an effective height well below that [Guessing: 1–90 km covers the spread]. The 2.47 ratio doesn't depend on h, J or V.</div>
 <h3>Are the published global totals circular?</h3>
-<p>Partly, yes. The NAS (1986) total "is generally estimated by integrating the measurable fair-weather vertical current density" over the oceans and land: "About 750 A is derived for the current flow over oceans and 250 A for the current flow over the continents" [nas p.215]. That's local J × globe area, so it assumes the globe's areas. On a flat map with the same J, the same sum gives about 2.47 × as much (1,000 A → 2,467 A; 1,400 A → 3,454 A).</p>
-<p>Two parts don't depend on the area:</p>
+<p>Partly, yes. The NAS (1986) total "is generally estimated by integrating the measurable fair-weather vertical current density" over the oceans and land: "About 750 A is derived for the current flow over oceans and 250 A for the current flow over the continents" [nas p.215]. That's local J × globe area, so it assumes the globe's areas. On a flat map with the same J, the same sum gives about 2.47 × as much (1,000 A → 2,467 A; 1,800 A → 4,441 A).</p>
+<p>What doesn't depend on the area, and what only partly does:</p>
 <ul>
-<li>The <b>storm count method</b>: 1,500–2,000 storms × 0.5–1.0 A = 750–2,000 A [nas p.215]. With J at 1–2.5 pA/m², the globe needs 510–1,275 A coming down and the flat disk 1,258–3,146 A. The storm sum overlaps both ranges, so it can't decide between them. [Likely: storm counts come from station and satellite climatology, and storm currents are measured one storm at a time.]</li>
+<li>The <b>storm count method</b>: 1,500–2,000 storms × 0.5–1.0 A = 750–2,000 A [nas p.215]. With J at 1–2.5 pA/m², the globe needs 510–1,275 A coming down and the flat disk 1,258–3,146 A. The storm sum overlaps both ranges, so it can't decide between them. It's also <b>partly circular</b>: the current per storm is measured one storm at a time, but global storm counts and flash rates come from a density per area × the globe's area [Likely].</li>
 <li><b>Voltage and current density</b> are measured locally, by balloons, aircraft and ground stations. They're the same on either map.</li>
 </ul>
-<p>Resistance check: R = V ÷ I. For the globe, 280 kV ÷ 1,400 A = 200 Ω, which matches Mühleisen's 200 Ω [nas]. For the flat area with the same J, the current is 2.47 × larger, so R would have to be 200 ÷ 2.47 ≈ 81 Ω. No independent measurement of R found decides between these.</p>
+<p>Resistance check: R = V ÷ I. Using sourced pairs for the globe: 280 kV ÷ 1,000 A [nas p.215] = 280 Ω, and 250 kV ÷ 1,800 A [eos] = 139 Ω. Mühleisen's 200 Ω [nas] falls between them. For the flat area with the same J, the current is 2.47 × larger, so R would have to be 200 ÷ 2.47 ≈ 81 Ω. No independent measurement of R found decides between these.</p>
 </div></details>
 
 <details class="card" id="s3"><summary>3. Moving conductors: tides and a tether in orbit<small>Salt water and wire cutting through the field</small></summary><div class="in">
@@ -155,7 +155,7 @@ His wave speed: 471,240 ÷ 299,792 = 1.572 × c (≈ π/2 × c = 1.571)</div>
 </div></details>
 
 <details class="card" id="s5"><summary>5. Magnetic poles and the Sun/Moon<small>Could the Sun's and Moon's seasonal paths offset the pole?</small></summary><div class="in">
-<p><b>What the Sun and Moon do.</b> Solar tidal winds in the upper air "can drive sufficiently strong ionospheric currents" to explain the daily Sq variation on the ground, 10–10² nT [yama]. At Swarm's height the solar daily field is "within the range of ±14 nT" and the lunar "within the range of ±2 nT", about one tenth of the solar [yama]. Both depend on local time, magnetic latitude, season (stronger in the summer hemisphere) and solar activity [yama]. At Hartland (UK), quiet-day total field is "perturbed by only a few tens of nT", about 0.1% of the field [bgs-f]. <span class="chip c-obs">observed</span></p>
+<p><b>What the Sun and Moon do.</b> Solar tidal winds in the upper air "can drive sufficiently strong ionospheric currents" to explain the daily Sq variation on the ground, 10–10² nT [yama]. At Swarm's height the solar daily field is "within the range of ±14 nT" and the lunar "within the range of ±2 nT", about one tenth of the solar [yama]. Both depend on local time, magnetic latitude, season and solar activity. For season, the solar part is stronger in the summer hemisphere, while the lunar part is strongest in northern-hemisphere winter [yama]. At Hartland (UK), quiet-day total field is "perturbed by only a few tens of nT", about 0.1% of the field [bgs-f]. <span class="chip c-obs">observed</span></p>
 <div class="math">Main field at the surface: 25,000–65,000 nT [ncei-faq] (BGS: 22,000–67,000 nT [bgs-f])
 Daily swing ÷ main field: 10 ÷ 65,000 = 0.015%  up to  100 ÷ 25,000 = 0.4%
 Typical (few tens of nT): ≈ 0.1% [bgs-f]</div>
@@ -181,6 +181,7 @@ Flat model distance from the center: north (90 − 85.762) × 69.09 = 293 mi; so
 <div class="res" id="ringRes"></div>
 <div class="math" id="ringMath"></div>
 <p class="note">Measured dips: I = atan(Z ÷ H) from INTERMAGNET one-minute means at 32 observatories, 2023-06-15 00:00 UTC, the same data as Evidence Test 12 [intermag]. Ring field: Biot–Savart for a circular loop (complete elliptic integrals), evaluated on the disk surface. The dip angle is a ratio, so the current doesn't matter. Both curves are the same around every meridian, so neither can follow the spread between longitudes.</p>
+<p class="note"><b>Fair comparison.</b> The ring has 2 fitted parameters (radius and depth); the axial dipole has none. A globe dipole tilted to the 2025 geomagnetic pole, 80.85°N 72.76°W [ncei-poles], also with no fitted parameters, gets the RMS shown in the fourth box. A full spherical-harmonic model like IGRF fits these observatories to under 1° [Likely: not recomputed here].</p>
 <h3>What one ring gives</h3>
 <ul>
 <li>The north dip pole (dip +90°) sits exactly at the center, over the axis. Measured: 85.762°N, 293 mi off center on the flat map [ncei-poles].</li>
@@ -204,13 +205,20 @@ Flat:  C = 2π × (90 − lat) × 69.09 mi</div>
 <p class="flag">Proposal only: this isn't scored as an Evidence test. Both cavities are ideal and lossless.</p>
 <p><b>Setup.</b> Ground and ionosphere as two perfectly conducting flat plates, gap h much smaller than the radius a = 12,436 mi = 20,014 km. In that limit the lowest modes have a vertical electric field E<sub>z</sub> that doesn't change with height (the same TM family that carries Schumann resonance on the globe), so the problem becomes 2D: E<sub>z</sub> = J<sub>m</sub>(k·r)·cos(mφ), f = c·k ÷ 2π, and h drops out.</p>
 <ul>
-<li><b>Closed rim</b> (a conducting wall, as a dome meeting the ice rim would give): E<sub>z</sub> lies along the wall, so it must be 0 there: J<sub>m</sub>(k·a) = 0 → f = j<sub>m,n</sub> × c ÷ (2π·a).</li>
+<li><b>Closed rim</b> (a conducting wall, as a dome meeting the ice rim would give if the dome conducts; a non-conducting dome leaves the rim open): E<sub>z</sub> lies along the wall, so it must be 0 there: J<sub>m</sub>(k·a) = 0 → f = j<sub>m,n</sub> × c ÷ (2π·a).</li>
 <li><b>Open rim</b> (the plates just end): to first order no current crosses the open edge, so H<sub>φ</sub> = 0: J<sub>m</sub>′(k·a) = 0 → f = j′<sub>m,n</sub> × c ÷ (2π·a).</li>
 </ul>
 <div class="math">c ÷ (2π·a) = 299,792 ÷ (2π × 20,014) = <b>2.384 Hz</b>
 Globe ideal: f = √(n(n+1)) × c ÷ (2π·R), R = 6,371 km → 7.489 × √(n(n+1))</div>
-<div class="tol"><b>Tolerance, the same for every model:</b> each successive-mode ratio f<sub>n</sub> ÷ f<sub>1</sub> (n = 2–5) must be within ±10% of the measured ratio. It was set in the check script before the flat cases were run, and chosen wide enough to cover the ideal globe's known loss shift (its ratios sit 4–7% low). Ratios are used because every real cavity loses energy, which lowers all its notes; in absolute Hz even the ideal globe sits 26–36% above the measured values [bt]. Absolute Hz is shown for information only. With a tighter ±5%, the ideal globe would miss too, and only the open-rim m = 0 series would pass.</div>
+<div class="tol"><b>Tolerance, the same for every model:</b> each successive-mode ratio f<sub>n</sub> ÷ f<sub>1</sub> (n = 2–5) must be within ±10% of the measured ratio. It was set in the check script before the flat cases were run, and chosen wide enough to cover the ideal globe's known loss shift (its ratios sit 4–7% low). Ratios are used because every real cavity loses energy, which lowers all its notes; in absolute Hz even the ideal globe sits 26–36% above the measured values [bt]. Absolute Hz is shown for information only. Because ±10% was picked to cover the globe's own shift, it isn't independent of the globe; the table further down shows every tolerance from ±3% to ±20% and a tolerance-free check.</div>
+<h3>Measured set 1: 7.8, 14.1, 20.3, 26.3, 32.5 Hz [bt]</h3>
 <div class="wrap"><table class="t" id="cavT"></table></div>
+<h3>Measured set 2: 7.83, 14.3, 20.8, 27.3, 33.8 Hz [skyatnight]</h3>
+<div class="wrap"><table class="t" id="cavT2"></table></div>
+<p class="note">Set 2 is the commonly quoted list. Its only source here is a popular magazine that doesn't say where the values come from, so it's shown for sensitivity only <span class="chip c-nm">source unverified</span>.</p>
+<h3>Every tolerance, plus a tolerance-free check (set 1)</h3>
+<p class="note">The tolerance-free check fits one free scale factor per model (a stand-in for how much losses slow the waves) and reports what's left over. Smaller is better.</p>
+<div class="wrap"><table class="t" id="tolT"></table></div>
 <div id="cavNote"></div>
 </div></details>
 
@@ -220,14 +228,14 @@ Globe ideal: f = √(n(n+1)) × c ÷ (2π·R), R = 6,371 km → 7.489 × √(n(n
 <li><b>The capacitor plate stays the ionosphere.</b> The measured voltage is between the ground and the ionosphere, so the plate area is still the disk's, and the 2.47 ratio holds.</li>
 <li><b>A conducting dome would add a second, outer capacitor</b> (ionosphere to dome). No measurement covers it: its voltage, gap and charge are all unknown.</li>
 <li><b>If the dome itself were the plate,</b> the gap would run from 0 at the rim to its full height at the center. For a hemisphere (an assumption), its surface is 2π × 12,436² = 971.8 M sq mi, and the gap would be √(12,436² − r²): over Darwin (r = 7,078 mi) about 10,225 mi, over Davis (r = 10,956 mi) about 5,884 mi, falling to 0 at the rim. Measured layers sit tens to a few hundred km up at both. They do vary: the textbook profile "is valid only for midlatitudes"; near the equator it's "distorted by the geomagnetic field" and near the poles "by ionization by energetic particles"; the D region is "present only during daylight hours" [afrl]. But these changes are tens of km, not thousands of miles, and they track the Sun and the magnetic field, not distance from a rim. [Likely: station-by-station heights at Darwin and Davis weren't pulled for this page.]</li>
-<li><b>The dome closes the cavity at the rim.</b> That picks the closed-wall rim in section 8.</li>
+<li><b>The dome closes the cavity at the rim, if it conducts.</b> A conducting dome picks the closed-wall rim in section 8. A non-conducting dome leaves the rim open.</li>
 </ul>
 </div></details>
 
 <details class="card" id="s10"><summary>10. What's circular and what's independent<small>Which numbers assume a shape</small></summary><div class="in">
 <ul>
-<li><b>Independent of shape:</b> ionospheric potential (soundings [Likely]), fair-weather field and current density (local), current per storm (aircraft over storms), the Carnegie curve's UTC timing, Schumann frequencies (any one station), tether voltage, ionosonde heights, observatory dip angles.</li>
-<li><b>Circular for this comparison:</b> the ~1,000 A global total from J × the globe's ocean and land areas [nas p.215], and Mühleisen's 200 Ω (global, built on the same areas). Swarm's tide maps are placed with globe orbit geometry [Likely].</li>
+<li><b>Independent of shape:</b> ionospheric potential (soundings [Likely]), fair-weather field and current density (local), current over a single storm (aircraft over storms), the Carnegie curve's UTC timing, Schumann frequencies (any one station), tether voltage, ionosonde heights, observatory dip angles.</li>
+<li><b>Circular for this comparison:</b> the ~1,000 A global total from J × the globe's ocean and land areas [nas p.215], and Mühleisen's 200 Ω (global, built on the same areas).</li><li><b>Partly circular:</b> the storm-count total (1,500–2,000 storms × 0.5–1 A): the current per storm is measured, but global storm counts and flash densities are a density × the globe's area [Likely]. Swarm's tide maps are placed with globe orbit geometry [Likely].</li>
 <li><b>Model-dependent:</b> the iron core (inferred from the field and from seismology, not seen), the capacitor's effective height, everything about the dome.</li>
 </ul>
 </div></details>
@@ -244,7 +252,7 @@ const fmt=(x,d=0)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFrac
 /* ---------- sources ---------- */
 const SRC={
 nas:['National Research Council (1986), The Earth\'s Electrical Environment, ch. 15 (Table 15.1 p. 211; pp. 215, 217–218), National Academy Press','https://nap.nationalacademies.org/read/898/chapter/134'],
-eos:['Eos, "Studying Earth\'s double electrical heartbeat"','https://eos.org/features/studying-earths-double-electrical-heartbeat'],
+eos:['Eos, "Studying Earth\'s double electrical heartbeat" (numbers confirmed; quote wording is from a tool extract and not checked word for word)','https://eos.org/features/studying-earths-double-electrical-heartbeat'],
 bering:['Bering, Few & Benbrook (1998), "The Global Electric Circuit," Physics Today 51(10)','https://physicstoday.aip.org/features/the-global-electric-circuit'],
 hald:['Haldoupis, Rycroft, Williams & Price (2017), "Is the Earth-ionosphere capacitor a valid component in the atmospheric global electric circuit?", JASTP 164, 127–131','https://cris.tau.ac.il/en/publications/is-the-earth-ionosphere-capacitor-a-valid-component-in-the-atmosp/'],
 landeau:['Landeau, Fournier, Nataf, Cébron & Schaeffer (2022), "Sustaining Earth\'s magnetic dynamo," Nature Reviews Earth & Environment 3, 255–269 (summary: IPGP)','https://www.ipgp.fr/en/news-and-agenda/news/towards-a-better-understanding-of-the-geodynamic-driving-force/'],
@@ -265,7 +273,8 @@ t2:['Tesla, US 649,621 (1900)','https://patents.google.com/patent/US649621A/en']
 t3:['Tesla, US 787,412 (1905)','https://patents.google.com/patent/US787412A/en'],
 'tesla-w':['Wikipedia, "Nikola Tesla" (Colorado Springs, 1899)','https://en.wikipedia.org/wiki/Nikola_Tesla'],
 jackson:['Jackson (2007), "Examples of the Zeroth Theorem of the History of Science," arXiv:0708.4249','https://arxiv.org/abs/0708.4249'],
-bt:['Madden & Thomson (1965) as quoted by Beamish & Tzanis (1986), JATP 48, 187–203 (measured 7.8/14.1/20.3/26.3/32.5 Hz; ideal 10.6/18.4/26.0 Hz)','https://en.wikipedia.org/wiki/Schumann_resonances'],
+bt:['Wikipedia, "Schumann resonances": peaks "around 7.83 Hz (fundamental), 14.1, 20.3, 26.3, and 32.5 Hz", citing Cole (1965), Radio Science 69D, 1345–1349. The app\'s Schumann layer credits the same values to Madden & Thomson (1965) via Beamish & Tzanis (1986), JATP 48, 187–203; that paper wasn\'t reopened for this page. The ideal globe values here are computed, not quoted','https://en.wikipedia.org/wiki/Schumann_resonances'],
+skyatnight:['BBC Sky at Night, "Schumann resonances": "approximately 7.83, 14.3, 20.8, 27.3 and 33.8Hz" (no primary source given)','https://www.skyatnightmagazine.com/space-science/schumann-resonances'],
 yama:['Yamazaki et al. (2022), Earth, Planets and Space 74:99, doi:10.1186/s40623-022-01656-9','https://link.springer.com/10.1186/s40623-022-01656-9'],
 'bgs-drift':['BGS (1 Jan 2025), "Update to essential scientific reference maps reveals new movement of the Earth\'s magnetic field"','https://www.bgs.ac.uk/news/update-to-essential-scientific-reference-maps-reveals-new-movement-of-the-earths-magnetic-field/'],
 sogf:['NOAA NCEI & BGS (Dec 2025), State of the Geomagnetic Field, doi:10.25923/2gcf-s393','https://repository.library.noaa.gov/view/noaa/72269/noaa_72269_DS1.pdf'],
@@ -300,14 +309,16 @@ fair:['Fair-weather current down',`<p>100–150 V/m downward and 1–2.5 pA/m² 
 ground:['Ground + oceans = lower plate',`<p>The ground is the lower plate. Ocean tides still move salt water through whatever field is there, so they still induce current (Swarm: every 12.42 h [esa]). ${OBS}</p><p>The North Pole is at the center, the ice rim at ${fmt(RIM)} mi.</p>`],
 rim:['Ice rim',`<p>The disk's edge at 180 × 69.09 = ${fmt(RIM)} mi from the North Pole. Its electrical role isn't defined by the model. Without a dome, the cavity is open here (open-rim case, section 8). ${NM}</p>`],
 below:['Below the disk',`<p>Not defined by the model. The globe puts its liquid iron dynamo here. ${NM}</p><p>A flat version is tried in <a href="#s6">Iron rivers</a>: one ring current under the disk.</p>`],
-dome:['Dome',`<p>Arches over the disk and meets the ice rim. Height and material: ${NM}.</p><ul><li>The capacitor plate stays the ionosphere, so the 2.47 area ratio holds.</li><li>A conducting dome would make a second, outer capacitor that no measurement covers.</li><li>If the dome were the plate, the gap would run from 0 at the rim to its maximum at the center. The measured layer heights argue against that (section 9).</li><li>Closing the cavity at the rim selects the closed-wall rim for the flat resonance (section 8).</li></ul>`]
+dome:['Dome',`<p>Arches over the disk and meets the ice rim. Height and material: ${NM}.</p><ul><li>The capacitor plate stays the ionosphere, so the 2.47 area ratio holds.</li><li>A conducting dome would make a second, outer capacitor that no measurement covers.</li><li>If the dome were the plate, the gap would run from 0 at the rim to its maximum at the center. The measured layer heights argue against that (section 9).</li><li>If the dome conducts, closing the cavity at the rim selects the closed-wall rim for the flat resonance (section 8). A non-conducting dome leaves the rim open.</li></ul>`]
 };
 const VIEWS={
 A:{note:'Not to scale: the air gap to the ionosphere is about 1% of the Earth\'s radius, so it\'s drawn much thicker. Tap a layer.',svg:()=>{
  const cx=200,cy=150,ring=(r,fill,id,extra='')=>`<circle class="hit" data-id="${id}" cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
  let s=ring(122,'rgba(116,70,173,.0)','iono','stroke="#7446ad" stroke-width="5" stroke-dasharray="6 4"');
+ const ionoHit=`<circle class="hit" data-id="iono" cx="${cx}" cy="${cy}" r="124" fill="none" stroke="rgba(116,70,173,.01)" stroke-width="14"/>`;
  s+=ring(118,'#e9f2fb','air')+ring(100,'#3f86c9','ocean')+ring(96,'#a1876b','mantle')+ring(52,'#d9822b','core')+ring(22,'#f2c14e','core');
- [-60,-25,20,200,235].forEach((a,i)=>{const t=a*Math.PI/180,x=cx+108*Math.cos(t),y=cy+108*Math.sin(t);s+=`<g class="hit" data-id="storm"><circle cx="${x}" cy="${y}" r="7" fill="#8a94a3"/><path d="M${x} ${y-2} l0 -7" stroke="#c23b33" stroke-width="2"/></g>`});
+ s+=ionoHit;
+ [-60,-25,20,200,235].forEach((a,i)=>{const t=a*Math.PI/180,x=cx+108*Math.cos(t),y=cy+108*Math.sin(t);s+=`<g class="hit" data-id="storm"><circle cx="${x}" cy="${y}" r="14" fill="rgba(0,0,0,.01)"/><circle cx="${x}" cy="${y}" r="7" fill="#8a94a3"/><path d="M${x} ${y-2} l0 -7" stroke="#c23b33" stroke-width="2"/></g>`});
  [110,150,300,330].forEach(a=>{const t=a*Math.PI/180;s+=`<path d="M${cx+116*Math.cos(t)} ${cy+116*Math.sin(t)} L${cx+103*Math.cos(t)} ${cy+103*Math.sin(t)}" stroke="#1d7f53" stroke-width="1.6" marker-end="url(#ah)" pointer-events="none"/>`});
  s+=`<text x="${cx}" y="${cy+4}" text-anchor="middle">iron core</text><text x="${cx}" y="${cy-70}" text-anchor="middle" class="sm">mantle</text>`;
  s+=`<text x="394" y="20" text-anchor="end">ionosphere ≈ +250 kV</text><text x="6" y="20" class="sm">red = storm current up</text><text x="6" y="32" class="sm">green = fair-weather down</text><text x="6" y="262" class="sm">blue ring = oceans + ground</text>`;
@@ -323,7 +334,7 @@ function flat(dome){
  const py=dome?92:66;
  s+=`<g${clip}><rect class="hit" data-id="plate" x="34" y="${py-6}" width="332" height="12" fill="rgba(116,70,173,.18)"/><line x1="34" y1="${py}" x2="366" y2="${py}" stroke="#7446ad" stroke-width="3" stroke-dasharray="6 4" pointer-events="none"/></g><text x="200" y="${py-10}" text-anchor="middle">ionosphere (flat plate, ~75–95 km)</text>`;
  s+=`<rect class="hit" data-id="fair" x="34" y="${py+6}" width="332" height="${172-py-6}" fill="#eef5fc"${clip}/>`;
- [[110,'storm'],[290,'storm']].forEach(([x])=>{s+=`<g class="hit" data-id="fstorm"><ellipse cx="${x}" cy="150" rx="16" ry="9" fill="#8a94a3"/><path d="M${x} 140 L${x} ${py+10}" stroke="#c23b33" stroke-width="2.2" marker-end="url(#ahr)"/></g>`});
+ [[110,'storm'],[290,'storm']].forEach(([x])=>{s+=`<g class="hit" data-id="fstorm"><circle cx="${x}" cy="150" r="18" fill="rgba(0,0,0,.01)"/><ellipse cx="${x}" cy="150" rx="16" ry="9" fill="#8a94a3"/><path d="M${x} 140 L${x} ${py+10}" stroke="#c23b33" stroke-width="2.2" marker-end="url(#ahr)"/></g>`});
  [70,160,200,240,330].forEach(x=>{s+=`<path d="M${x} ${py+14} L${x} 166" stroke="#1d7f53" stroke-width="1.6" marker-end="url(#ah)" pointer-events="none"/>`});
  s+=`<g class="hit" data-id="ground"><rect x="34" y="172" width="332" height="18" fill="#a1876b"/><rect x="60" y="172" width="40" height="6" fill="#3f86c9"/><rect x="150" y="172" width="30" height="6" fill="#3f86c9"/><rect x="250" y="172" width="70" height="6" fill="#3f86c9"/></g>`;
  s+=`<rect class="hit" data-id="rim" x="20" y="${dome?150:120}" width="14" height="${dome?40:70}" fill="#fff" stroke="#9aa6b5"/><rect class="hit" data-id="rim" x="366" y="${dome?150:120}" width="14" height="${dome?40:70}" fill="#fff" stroke="#9aa6b5"/>`;
@@ -366,22 +377,35 @@ const JZ=[[2.4048,5.5201,8.6537],[3.8317,7.0156,10.1735],[5.1356,8.4172,11.6198]
 const JPZ=[[3.8317,7.0156,10.1735],[1.8412,5.3314,8.5363],[3.0542,6.7061,9.9695],[4.2012,8.0152,11.3459],[5.3176,9.2824,12.6819],[6.4156,10.5199,13.9872]];
 const F0=C_KMS/(2*Math.PI*RIM*MI),G0=C_KMS/(2*Math.PI*6371);
 function first5(Z){const L=[];Z.forEach((row,m)=>row.forEach((z,i)=>L.push([z*F0,m,i+1])));L.sort((a,b)=>a[0]-b[0]);const o=[];let last=-1;for(const x of L){if(x[0]-last>0.05){o.push(x);last=x[0]}if(o.length===5)break}return o}
+const MEAS2=[7.83,14.3,20.8,27.3,33.8];
 const MODELS=[
  ['Globe ideal √(n(n+1))',[1,2,3,4,5].map(n=>G0*Math.sqrt(n*(n+1))),'n = 1–5'],
- ['Flat, closed rim (dome), all m',first5(JZ).map(x=>x[0]),first5(JZ).map(x=>`(${x[1]},${x[2]})`).join(' ')],
+ ['Flat, closed rim (conducting dome), all m',first5(JZ).map(x=>x[0]),first5(JZ).map(x=>`(${x[1]},${x[2]})`).join(' ')],
  ['Flat, open rim, all m',first5(JPZ).map(x=>x[0]),first5(JPZ).map(x=>`(${x[1]},${x[2]})`).join(' ')],
  ['Flat, closed rim, m = 0 only',[0,1,2].map(i=>JZ[0][i]*F0).concat([11.7915,14.9309].map(z=>z*F0)),'(0,1)…(0,5)'],
  ['Flat, open rim, m = 0 only',[0,1,2].map(i=>JPZ[0][i]*F0).concat([13.3237,16.4706].map(z=>z*F0)),'(0,1)…(0,5)']];
-{const mr=MEAS.map(x=>x/MEAS[0]);let h=`<tr><th>Model</th><th class="n">f₁</th><th class="n">f₂</th><th class="n">f₃</th><th class="n">f₄</th><th class="n">f₅</th><th>Ratios f₂…f₅ ÷ f₁ (Δ vs measured)</th><th>±10%</th></tr>`;
- h+=`<tr><td><b>Measured</b> [bt]</td>${MEAS.map(x=>`<td class="n">${x}</td>`).join('')}<td>${mr.slice(1).map(x=>x.toFixed(3)).join(' · ')}</td><td></td></tr>`;
- MODELS.forEach(([n,F,lab])=>{const r=F.map(x=>x/F[0]),d=r.slice(1).map((x,i)=>(x/mr[i+1]-1)*100),ok=d.every(x=>Math.abs(x)<=10);
-  h+=`<tr data-model="${n}"><td>${n}<br><span class="note">modes (m,n): ${lab}</span></td>${F.map((x,i)=>`<td class="n">${x.toFixed(2)}<br><span class="note">${((x/MEAS[i]-1)*100).toFixed(0)}%</span></td>`).join('')}<td>${r.slice(1).map((x,i)=>`${x.toFixed(3)} (${d[i]>=0?'+':''}${d[i].toFixed(1)}%)`).join(' · ')}</td><td><span class="chip ${ok?'c-ok':'c-bad'}">${ok?'Match':'Miss'}</span></td></tr>`});
- $('cavT').innerHTML=h;linkRefs($('cavT'))}
+const ratDev=(F,M)=>F.slice(1).map((x,i)=>((x/F[0])/(M[i+1]/M[0])-1)*100);
+const scaleFit=(F,M)=>{let a=0,b=0;F.forEach((f,i)=>{a+=f*M[i];b+=f*f});const s=a/b;return[s,Math.sqrt(F.reduce((t,f,i)=>t+((s*f-M[i])/M[i])**2,0)/F.length)*100]};
+const chip=(ok,cond,short)=>cond&&ok?(short?'<span class="chip c-nm">Conditional*</span>':'<span class="chip c-nm">Conditional: only if m≠0 modes are suppressed</span>'):`<span class="chip ${ok?'c-ok':'c-bad'}">${ok?'Match':'Miss'}</span>`;
+function cavTable(M,label){const mr=M.map(x=>x/M[0]);let h=`<tr><th>Model</th><th class="n">f₁</th><th class="n">f₂</th><th class="n">f₃</th><th class="n">f₄</th><th class="n">f₅</th><th>Ratios f₂…f₅ ÷ f₁ (Δ vs measured)</th><th>±10%</th></tr>`;
+ h+=`<tr><td><b>Measured</b> ${label}</td>${M.map(x=>`<td class="n">${x}</td>`).join('')}<td>${mr.slice(1).map(x=>x.toFixed(3)).join(' · ')}</td><td></td></tr>`;
+ MODELS.forEach(([n,F,lab],k)=>{const r=F.map(x=>x/F[0]),d=ratDev(F,M),ok=d.every(x=>Math.abs(x)<=10);
+  h+=`<tr data-model="${n}"><td>${n}<br><span class="note">modes (m,n): ${lab}</span></td>${F.map((x,i)=>`<td class="n">${x.toFixed(2)}<br><span class="note">${((x/M[i]-1)*100).toFixed(0)}%</span></td>`).join('')}<td>${r.slice(1).map((x,i)=>`${x.toFixed(3)} (${d[i]>=0?'+':''}${d[i].toFixed(1)}%)`).join(' · ')}</td><td>${chip(ok,k===4)}</td></tr>`});
+ return h}
+$('cavT').innerHTML=cavTable(MEAS,'[bt]');linkRefs($('cavT'));
+$('cavT2').innerHTML=cavTable(MEAS2,'[skyatnight]');linkRefs($('cavT2'));
+{let h=`<tr><th>Model</th><th class="n">±3%</th><th class="n">±5%</th><th class="n">±10%</th><th class="n">±20%</th><th class="n">Scale s</th><th class="n">Leftover RMS</th></tr>`;
+ MODELS.forEach(([n,F],k)=>{const d=ratDev(F,MEAS),mx=Math.max(...d.map(Math.abs)),[sc,rms]=scaleFit(F,MEAS);
+  h+=`<tr data-tol="${n}"><td>${n}</td>${[3,5,10,20].map(t=>`<td class="n">${chip(mx<=t,k===4,1)}</td>`).join('')}<td class="n">${sc.toFixed(3)}</td><td class="n">${rms.toFixed(1)}%</td></tr>`});
+ $('tolT').innerHTML=h;$('tolT').insertAdjacentHTML('afterend','<p class="note">* Conditional: only if m≠0 modes are suppressed.</p>')}
 $('cavNote').innerHTML=`<div class="math">Example, closed rim, first mode: j₀,₁ × 2.384 = 2.4048 × 2.384 = ${(2.4048*F0).toFixed(2)} Hz
 Open rim, first mode: j′₁,₁ × 2.384 = 1.8412 × 2.384 = ${(1.8412*F0).toFixed(2)} Hz
-Globe: 7.489 × √2 = ${(G0*Math.SQRT2).toFixed(2)} Hz</div>
-<p><b>Reading the table.</b> Lightning strikes all over the disk, mostly in the tropics (around the equator ring, ${fmt(90*FE_MI)} mi out), not at the center, so it rings modes of every m. With every m in play, both flat rims crowd their notes together: the ratios run 11–36% low, and both <b>Miss</b>. They also put a note below 7.8 Hz (5.73 Hz closed, 4.39 Hz open).</p>
-<p>The <b>open-rim m = 0 series</b> (rings centered on the North Pole) lands within 1.3–3.2% of the measured ratios, closer than the ideal globe (4–7%), and its absolute values sit 17–21% high, as a lossy cavity would. But a ring-only spectrum needs the source at the center, and the storms aren't there. Stations would also see the other m modes unless they all sat at the center [Likely]. The <b>closed-rim m = 0</b> series misses by 27–49%. So with the dome (closed rim), the flat cavity misses in every case tried here. Without a dome it matches only if every m ≠ 0 mode is left out.</p>
+Globe: 7.489 × √2 = ${(G0*Math.SQRT2).toFixed(2)} Hz
+Scale fit: s = Σ(f·m) ÷ Σ(f²) over the 5 modes (m = measured, first set); leftover RMS = √(mean(((s·f − m) ÷ m)²))</div>
+<p><b>Sphere vs disk, the key difference.</b> On a sphere, all the modes of one n share a single frequency, wherever the lightning is, so a station sees one clean note per n. On a disk, modes with different m (how many times the pattern repeats around the pole) have different frequencies, so they split into separate notes.</p>
+<p><b>Why every m counts.</b> A source at distance r₀ from the center excites mode m in proportion to J<sub>m</sub>(k·r₀), and a station at r sees it in proportion to J<sub>m</sub>(k·r). For m ≠ 0, both are zero only at the center. Lightning is mostly in the tropics, around the equator ring ${fmt(90*FE_MI)} mi out, and the stations are spread over the map, so every m gets rung and heard.</p>
+<p><b>Reading the tables.</b> With every m in play, both flat rims crowd their notes together: the ratios run 8–36% low, and both <b>Miss</b> at every tolerance up to ±20%. They also put a note below 7.8 Hz (5.73 Hz closed, 4.39 Hz open), which isn't in the measured list. The <b>open-rim m = 0 series</b> (rings centered on the North Pole) lands within 1.3–3.2% of the measured ratios, closer than the ideal globe, and its absolute values sit 17–21% high, as a lossy cavity would. But that only works if all the m ≠ 0 modes are suppressed, and by the physics above they aren't, so it's marked Conditional. The <b>closed-rim m = 0</b> series misses by 27–49%. So <b>with a conducting dome</b> (closed rim), the flat cavity misses in every case tried here. With no dome, or a non-conducting one (open rim), it matches only if every m ≠ 0 mode is left out.</p>
+<p><b>Fairness notes.</b> The ±10% was chosen to cover the globe's known loss shift, so it isn't independent of the globe. The globe's shift has a known explanation (a lossy cavity, whose leaky ionosphere slows the waves); no lossy flat model exists yet. The ideal globe's ratios also depend on which measured set is used: 4.2–7.0% low against the first set, 5.2–10.3% low against the second, so against set 2 it misses ±10%. The open-rim m = 0 series lands within 0.4% of set 2, but the same m ≠ 0 condition applies.</p>
 <p class="note">Assumptions: perfect conductors, h ≪ a, lowest (height-uniform) TM modes, no losses, the rim as either an ideal wall or an ideal open edge. A real test would need a lossy flat model fitted to station spectra; none is defined yet.</p>`;
 
 /* ---------- iron rivers ---------- */
@@ -403,10 +427,10 @@ function ringDraw(){const a=+$('raS').value,d=+$('rdS').value;$('raO').textConte
   if(lat>-89.5&&lat<89.5){const Id=Math.atan(2*Math.tan(lat*Math.PI/180))*180/Math.PI;pd+=(pd?'L':'M')+PX(lat).toFixed(1)+' '+PY(Id).toFixed(1)}}
  s+=`<path d="${pd}" fill="none" stroke="#2f6fd6" stroke-width="1.6" stroke-dasharray="5 3"/><path d="${pr}" fill="none" stroke="#d9822b" stroke-width="2.4"/>`;
  s+=`<line x1="${PX(90-a/FE_MI)}" x2="${PX(90-a/FE_MI)}" y1="20" y2="220" stroke="#d9822b" stroke-dasharray="2 3"/><text x="${PX(90-a/FE_MI)+3}" y="30" fill="#d9822b">ring</text>`;
- let rr=null,rd=null;
- if(OBSV){let e1=0,e2=0;OBSV.forEach(o=>{s+=`<circle cx="${PX(o.lat).toFixed(1)}" cy="${PY(o.I).toFixed(1)}" r="3" fill="#1d2430"><title>${o.name}: ${o.I.toFixed(1)}°</title></circle>`;e1+=(ringDip(a,d,(90-o.lat)*FE_MI)-o.I)**2;e2+=(Math.atan(2*Math.tan(o.lat*Math.PI/180))*180/Math.PI-o.I)**2});rr=Math.sqrt(e1/OBSV.length);rd=Math.sqrt(e2/OBSV.length)}
+ let rr=null,rd=null,rt=null;
+ if(OBSV){let e1=0,e2=0,e3=0;OBSV.forEach(o=>{s+=`<circle cx="${PX(o.lat).toFixed(1)}" cy="${PY(o.I).toFixed(1)}" r="3" fill="#1d2430"><title>${o.name}: ${o.I.toFixed(1)}°</title></circle>`;e1+=(ringDip(a,d,(90-o.lat)*FE_MI)-o.I)**2;e2+=(Math.atan(2*Math.tan(o.lat*Math.PI/180))*180/Math.PI-o.I)**2;const d2r=Math.PI/180,pl=80.85*d2r,plo=-72.76*d2r,lm=Math.asin(Math.sin(o.lat*d2r)*Math.sin(pl)+Math.cos(o.lat*d2r)*Math.cos(pl)*Math.cos(o.lon*d2r-plo));e3+=(Math.atan(2*Math.tan(lm))/d2r-o.I)**2});rr=Math.sqrt(e1/OBSV.length);rd=Math.sqrt(e2/OBSV.length);rt=Math.sqrt(e3/OBSV.length)}
  $('ringPlot').innerHTML=s;
- $('ringRes').innerHTML=`<div><span>Dip 0° circle (flat lat)</span><b>${zero===null?'none':(zero>=0?zero.toFixed(1)+'°N':(-zero).toFixed(1)+'°S')}</b></div><div><span>Steepest upward dip</span><b>${minI.toFixed(1)}°</b></div><div><span>RMS vs 32 obs, ring</span><b>${rr===null?'…':rr.toFixed(1)+'°'}</b></div><div><span>RMS, globe axial dipole</span><b>${rd===null?'…':rd.toFixed(1)+'°'}</b></div>`;
+ $('ringRes').innerHTML=`<div><span>Dip 0° circle (flat lat)</span><b>${zero===null?'none':(zero>=0?zero.toFixed(1)+'°N':(-zero).toFixed(1)+'°S')}</b></div><div><span>Steepest upward dip</span><b>${minI.toFixed(1)}°</b></div><div><span>RMS vs 32 obs, ring (2 fitted)</span><b>${rr===null?'…':rr.toFixed(1)+'°'}</b></div><div><span>RMS, globe axial dipole (0 fitted)</span><b>${rd===null?'…':rd.toFixed(1)+'°'}</b></div><div><span>RMS, globe tilted dipole (0 fitted)</span><b>${rt===null?'…':rt.toFixed(1)+'°'}</b></div>`;
  $('ringMath').textContent=`Ring (radius a, depth d), surface point at distance ρ from the pole:
 k² = 4aρ ÷ ((a+ρ)² + d²)
 B_down ∝ [K + (a² − ρ² − d²) ÷ ((a−ρ)² + d²) × E] ÷ √((a+ρ)² + d²)
@@ -417,7 +441,7 @@ Example, Boulder (40.14°N): ρ = (90 − 40.14) × 69.09 = ${fmt(49.86*FE_MI)} 
 $('ringBest').onclick=()=>{$('raS').value=5200;$('rdS').value=1300;ringDraw()};
 $('ringReset').onclick=()=>{$('raS').value=8000;$('rdS').value=300;ringDraw()};
 ringDraw();
-fetch('data/magnetic-observatories.json').then(r=>r.json()).then(j=>{OBSV=j.rows.map(r=>({name:r[1],lat:r[2],I:Math.atan2(r[4][0][2],r[4][0][0])*180/Math.PI}));ringDraw()}).catch(e=>{$('ringRes').insertAdjacentHTML('afterend','<p class="flag">Couldn\'t load the observatory data ('+e.message+').</p>')});
+fetch('data/magnetic-observatories.json').then(r=>r.json()).then(j=>{OBSV=j.rows.map(r=>({name:r[1],lat:r[2],lon:r[3],I:Math.atan2(r[4][0][2],r[4][0][0])*180/Math.PI}));ringDraw()}).catch(e=>{$('ringRes').insertAdjacentHTML('afterend','<p class="flag">Couldn\'t load the observatory data ('+e.message+').</p>')});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

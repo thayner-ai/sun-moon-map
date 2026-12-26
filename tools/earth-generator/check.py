@@ -23,11 +23,12 @@ p("globe area M sq mi", A_g / 1e6)
 p("flat area M sq mi", A_f / 1e6)
 p("area ratio flat/globe", A_f / A_g)
 p("dome hemisphere area M sq mi", 2 * math.pi * RIM**2 / 1e6)
-p("1400 A x ratio", 1400 * A_f / A_g)
+p("1800 A x ratio (Eos)", 1800 * A_f / A_g)
 p("1000 A x ratio", 1000 * A_f / A_g)
-# global resistance check (NAS 1986 Table 15.1 mean 280 kV, 750-2000 A)
-p("R = 280 kV / 1400 A (ohm)", 280e3 / 1400)
-p("R = 250 kV / 1250 A (ohm)", 250e3 / 1250)
+# global resistance from sourced V/I pairs
+p("R = 280 kV / 1000 A (NAS p.215) ohm", 280e3 / 1000)
+p("R = 250 kV / 1800 A (Eos) ohm", 250e3 / 1800)
+p("flat R = 200 / ratio ohm", 200 / (A_f / A_g))
 # storm sum (NAS 1986 p.215): 1500-2000 storms x 0.5-1.0 A
 p("storm sum A (lo, hi)", (1500 * 0.5, 2000 * 1.0))
 # J x area (globe vs flat) for J = 1, 2.5 pA/m2
@@ -95,6 +96,19 @@ score("flat open rim all m", [x[0] for x in o5])
 score("flat closed rim m=0 only", list(jn_zeros(0, 5) * f0))
 score("flat open rim m=0 only", list(jnp_zeros(0, 5) * f0))
 
+# tolerance sweep, scale fit, second measured set
+MODELS = {"globe ideal": glob, "closed all m": [x[0] for x in c5], "open all m": [x[0] for x in o5],
+          "closed m=0": list(jn_zeros(0, 5) * f0), "open m=0": list(jnp_zeros(0, 5) * f0)}
+meas2 = [7.83, 14.3, 20.8, 27.3, 33.8]   # BBC Sky at Night (unattributed)
+for setname, M in (("set1", meas), ("set2", meas2)):
+    for k, F in MODELS.items():
+        F = np.array(F, float); Mm = np.array(M)
+        dev = [(F[i] / F[0]) / (Mm[i] / Mm[0]) * 100 - 100 for i in range(1, 5)]
+        mx = max(abs(d) for d in dev)
+        s_ = (F * Mm).sum() / (F * F).sum(); rms = np.sqrt(np.mean(((s_ * F - Mm) / Mm) ** 2)) * 100
+        p(f"{setname} {k}: ratio dev %, pass at 3/5/10/20, scale, rms%",
+          ([round(d, 1) for d in dev], [mx <= t for t in (3, 5, 10, 20)], round(s_, 3), round(rms, 1)))
+
 # ---- latitude circles --------------------------------------------------------
 for lat in (60, 40, 0, -30, -45):
     g = 2 * math.pi * R_MI * math.cos(math.radians(lat))
@@ -153,3 +167,9 @@ for name, la in (("Darwin", -12.45), ("Davis", -68.58)):
     p(f"hemisphere dome gap over {name} mi (km)", (round(math.sqrt(RIM**2 - r**2)), round(math.sqrt(RIM**2 - r**2) * MI)))
 p("bessel zeros j(m,1..3) m=0..5", [[round(x, 4) for x in jn_zeros(m, 3)] for m in range(6)])
 p("bessel zeros j'(m,1..3) m=0..5", [[round(x, 4) for x in jnp_zeros(m, 3)] for m in range(6)])
+
+# tilted dipole (2025 geomagnetic pole 80.85N 72.76W, NCEI) vs observatory dips
+lon = np.radians(np.array([r[3] for r in obs])); la = np.radians(lat)
+pl, plo = np.radians(80.85), np.radians(-72.76)
+lm = np.arcsin(np.sin(la) * np.sin(pl) + np.cos(la) * np.cos(pl) * np.cos(lon - plo))
+p("tilted dipole rms deg", float(np.sqrt(np.mean((np.degrees(np.arctan(2 * np.tan(lm))) - I_meas) ** 2))))
