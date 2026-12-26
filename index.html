@@ -2513,7 +2513,7 @@ registerPlugin({name:'sats',
   const W_PERIOD=60e3,O_PERIOD=20e3,O_KEEP=15*60e3,W_KEEP=3*60e3,COARSE=matchMedia('(pointer:coarse)').matches,CAPW=COARSE?4000:8000;
   // long-haul (wide-body) ICAO types, as api/aircraft.js
   const LONG=new Set(['A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B744','B748','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','MD11','IL96']);
-  const LONG_COL='#1d2a44',OCEAN_COL='#0c8599';
+  const LONG_COL='#1d2a44',OCEAN_COL='#0c8599',OCEAN_HALO='rgba(21,170,191,.5)';
   const AC={on:false,area:'center',pick:null,picking:false,dist:250,list:[],fol:null,folLast:null,trail:[],src:'',now:0,got:0,err:'',
     areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0,
     mode:'area',W:new Map(),longOnly:false,oceanOn:true,wSrc:{},wGot:{},wErr:{},wN:{},oPt:null,kOff:0,tW:null,tJ:null,tO:null,busy:{},ver:0,msB:0,oc:null,ocN:0};
@@ -2553,7 +2553,8 @@ registerPlugin({name:'sats',
   function merge(j,grp){const tR=Date.now(),base=Math.min(tR,j.now||tR),src=j.source||'';
     for(const a of rowsOf(j)){if(!a||typeof a.hex!=='string'||!isFinite(a.lat)||!isFinite(a.lon))continue;
       const tP=base-(a.seen_pos||0)*1000,o=AC.W.get(a.hex);if(o&&o.tP>tP)continue;
-      AC.W.set(a.hex,{...a,tR,tP,g:grp,src,L:LONG.has(a.t),oc:o&&Math.abs(o.lat-a.lat)<0.25&&Math.abs(o.lon-a.lon)<0.25?o.oc:undefined})}
+      const near=o&&Math.abs(o.lat-a.lat)<0.25&&Math.abs(o.lon-a.lon)<0.25;
+      AC.W.set(a.hex,{...a,tR,tP,g:grp,src,L:LONG.has(a.t),oc:near?o.oc:undefined,ocAt:near?o.ocAt:undefined,hd:near?o.hd:undefined})}
     AC.ver++;worldList()}
   function worldList(){const now=Date.now(),L=[];
     for(const [h,a] of AC.W){if(now-a.tP>(a.g==='ocean'?O_KEEP:W_KEEP)){AC.W.delete(h);continue}if(AC.longOnly&&!a.L)continue;L.push(a)}
@@ -2638,44 +2639,65 @@ registerPlugin({name:'sats',
     if(lo>=-69&&lo<20)return la>=0?'North Atlantic':'South Atlantic';return la>=0?'North Pacific':'South Pacific'}
   const OCEANS=['North Atlantic','South Atlantic','North Pacific','South Pacific','Indian Ocean','Arctic Ocean','Southern Ocean'];
   function classify(){ // time-sliced: up to 2,500 planes a call (four calls a second); a plane is checked again after it moves 0.5°
-    let n=0;const cnt={};let tot=0;
+    let n=0,ch=0,tot=0;const cnt={};
     for(const a of AC.list){const [la,lo]=posNow(a);
       if(a.oc===undefined||!a.ocAt||Math.abs(a.ocAt[0]-la)>0.5||Math.abs(a.ocAt[1]-lo)>0.5){if(n>=2500){if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}continue}n++;
-        a.oc=a.alt_baro!=='ground'&&openOcean(la,lo)?oceanName(la,lo):null;a.ocAt=[la,lo]}
+        const o=a.alt_baro!=='ground'&&openOcean(la,lo)?oceanName(la,lo):null;if(o!==a.oc){a.oc=o;ch++}a.ocAt=[la,lo]}
       if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}}
-    AC.oc=cnt;AC.ocN=tot;if(n)AC.ver++}
+    AC.oc=cnt;AC.ocN=tot;if(ch)AC.ver++}
   // --- 🌍 World drawing: batched Path2D per color, rebuilt at most once a second or when the view changes ---
-  const SM=[[0,-1],[.16,-.25],[1,.2],[1,.34],[.14,.3],[.1,.72],[.42,.95],[0,.86],[-.42,.95],[-.1,.72],[-.14,.3],[-1,.34],[-1,.2],[-.16,-.25]]; // small glyph (14 points)
+  const LGS=[[0,-1],[.13,-.5],[1,.1],[1,.3],[.13,.12],[.1,.62],[.42,.9],[0,.8],[-.42,.9],[-.1,.62],[-.13,.12],[-1,.3],[-1,.1],[-.13,-.5]]; // long-haul: plane shape, 14 points
+  const SM=[[0,-1],[.8,.85],[0,.45],[-.8,.85]]; // small planes: an arrowhead (4 points, no outline) — at 4 px across it reads as well as the plane shape and paints fast
   const NB=9,BCOL=[...Array(NB)].map((_,k)=>altCol(k/(NB-1)*40000)).concat([altCol('ground'),altCol(undefined)]);
   const bucketOf=al=>al==='ground'?NB:typeof al!=='number'?NB+1:Math.max(0,Math.min(NB-1,Math.round(al/40000*(NB-1))));
   function addGlyph(P,sh,x,y,ang,s,kx){const ca=Math.cos(ang),sa=Math.sin(ang);for(let i=0;i<sh.length;i++){const u=sh[i][0],v=sh[i][1]; // as glyph()
-    const px=x+(u*ca-v*sa)*s*kx,py=y+(u*sa+v*ca)*s;i?P.lineTo(px,py):P.moveTo(px,py)}P.closePath()}
+    const px=x+(u*ca-v*sa)*s*kx,py=y+(u*sa+v*ca)*s;i?P.lineTo(px,py):P.moveTo(px,py)}
+    P.lineTo(x+(sh[0][0]*ca-sh[0][1]*sa)*s*kx,y+(sh[0][0]*sa+sh[0][1]*ca)*s)} // back to the nose instead of closePath(): in Chrome each Path2D closePath() costs time in proportion to the path so far (10,000 glyphs: 2 s instead of 5 ms)
   const WB={main:null,tex:null};
   function buildWorld(tex){
-    const t0=performance.now(),sm=tex?4.2*TXS:mk(4.6),lg=tex?7*TXS:mk(7.6);
+    const t0=performance.now(),sm=tex?4.4*TXS:mk(4.8),lg=tex?7*TXS:mk(7.6);
     const x0=VZ.x,y0=VZ.y,x1=VZ.x+W/VZ.z,y1=VZ.y+H/VZ.z,mg=lg*2,Lc=[],Oc=[];
     for(const a of AC.list){if(a.hex===FOLLOW.hex)continue;const [la,lo]=posNow(a);if(!visible(la))continue;const [x,y]=proj(la,lo);if(!isFinite(x)||!isFinite(y))continue;
       if(!tex&&(x<x0-mg||x>x1+mg||y<y0-mg||y>y1+mg))continue;(a.L?Lc:Oc).push([x,y,a,la,lo])}
     let sel=Lc.slice(0,CAPW);const room=CAPW-sel.length;
     if(room>0){if(Oc.length<=room)sel=sel.concat(Oc);else{const st_=Oc.length/room;for(let i=0;i<room;i++)sel.push(Oc[Math.floor(i*st_)])}} // spread evenly
-    const B=BCOL.map(()=>new Path2D()),LP=new Path2D(),OP=new Path2D(),hits=[];
+    const B=BCOL.map(()=>new Path2D()),LP=new Path2D(),LH=new Path2D(),OP=new Path2D(),hits=[];
+    // screen heading is cached per plane: it depends on the projection, not on pan or zoom, and changes little until the plane moves 0.3°
+    const hk=tex?'':`${st.proj}|${st.frame}|${Math.round(ROT*20)}|${isRoute()?RC.key:''}|${W}|${H}`;
     for(const h of sel){const [x,y,a,la,lo]=h,big=a.L,s=big?lg:sm,P=big?LP:B[bucketOf(a.alt_baro)];
       const kx=tex?1/Math.max(0.05,Math.cos(la*D2R)):1;let ang=null;
-      if(isFinite(a.track))ang=tex?a.track*D2R:heading(la,lo,x,y,a.track);
-      if(ang===null){P.moveTo(x+s*0.45*kx,y);P.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7)}else addGlyph(P,big?SHAPE:SM,x,y,ang,s,kx);
-      if(AC.oceanOn&&a.oc){const r=s*1.45;OP.moveTo(x+r*kx,y);OP.ellipse(x,y,r*kx,r,0,0,7)}
+      if(isFinite(a.track)){if(tex)ang=a.track*D2R;else{const c=a.hd;
+        if(c&&c.k===hk&&c.t===a.track&&Math.abs(c.la-la)<0.3&&Math.abs(c.lo-lo)<0.3)ang=c.v;else{ang=heading(la,lo,x,y,a.track);a.hd={k:hk,t:a.track,la,lo,v:ang}}}}
+      if(ang===null){P.moveTo(x+s*0.45*kx,y);P.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7);if(big){LH.moveTo(x+s*0.65*kx,y);LH.ellipse(x,y,s*0.65*kx,s*0.65,0,0,7)}}
+      else{addGlyph(P,big?LGS:SM,x,y,ang,s,kx);if(big)addGlyph(LH,LGS,x,y,ang,s*1.3,kx)} // LH: a white copy 1.3× under it (fills paint several times faster than strokes)
+      if(AC.oceanOn&&a.oc){const r=s*(big?1.5:1.7);OP.moveTo(x+r*kx,y);OP.ellipse(x,y,r*kx,r,0,0,7)}
       hits.push(h)}
-    return {B,LP,OP,hits,n:sel.length,cand:Lc.length+Oc.length,t:performance.now(),ms:performance.now()-t0}}
+    return {B,LP,LH,OP,hits,n:sel.length,cand:Lc.length+Oc.length,t:performance.now(),ms:performance.now()-t0}}
+  // the batched paths are painted once per rebuild into a device-size bitmap (one per target: map, 🌐 Globe texture); each frame copies it
+  function paintWorld(g,w,tex){
+    const z=tex?1:VZ.z,u=tex?TXS:1;g.lineJoin='round';g.lineCap='round';
+    if(AC.oceanOn){g.fillStyle=OCEAN_HALO;g.fill(w.OP)} // over open ocean: a cyan disc behind the plane
+    for(let i=0;i<w.B.length;i++){g.fillStyle=BCOL[i];g.fill(w.B[i])}
+    g.fillStyle='rgba(255,255,255,.95)';g.fill(w.LH);g.fillStyle=LONG_COL;g.fill(w.LP)}
+  const WBM={},WT={};
+  // Rebuild (paths + bitmap) when the projection changes, at most every 1 s (1.5 s on phones, longer if a rebuild is slow) for new data and
+  // movement, and after a pan or pinch settles (200 ms still, or every 700 ms during it); meanwhile the last bitmap is moved with the view.
   function drawWorld(c,tex){
-    const sig=tex?`t|${TXS.toFixed(4)}|${AC.longOnly}|${AC.oceanOn}`:`${st.proj}|${st.frame}|${VZ.z}|${VZ.x}|${VZ.y}|${W}|${H}|${isRoute()?RC.key:''}|${AC.longOnly}|${AC.oceanOn}|${TXS}`;
-    const k=tex?'tex':'main',now=performance.now();let w=WB[k];
-    if(!w||w.sig!==sig||(w.ver!==AC.ver&&now-w.t>250)||now-w.t>1000||Math.abs(ROT-w.rot)>0.05){w=WB[k]=buildWorld(tex);w.sig=sig;w.ver=AC.ver;w.rot=ROT;AC.msB=w.ms}
-    const z=tex?1:VZ.z,u=tex?TXS:1;c.lineJoin='round';
-    if(AC.oceanOn){c.lineWidth=1.6*u/z;c.strokeStyle=OCEAN_COL;c.stroke(w.OP)}
-    c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=0.7*u/z;
-    for(let i=0;i<w.B.length;i++){c.fillStyle=BCOL[i];c.fill(w.B[i]);c.stroke(w.B[i])}
-    c.fillStyle=LONG_COL;c.fill(w.LP);c.lineWidth=1*u/z;c.strokeStyle='rgba(255,255,255,.95)';c.stroke(w.LP);
-    AC.drawn=w.n;AC.cand=w.cand;return w.hits.slice()}
+    const cw=c.canvas.width,ch=c.canvas.height,m=c.getTransform(),k=tex?'tex':'main',now=performance.now();
+    const ps=(tex?`t|${TXS.toFixed(4)}`:`${st.proj}|${st.frame}|${W}|${H}|${isRoute()?RC.key:''}|${TXS}`)+`|${AC.longOnly}|${AC.oceanOn}|${cw}x${ch}`;
+    const ts=[m.a,m.b,m.c,m.d,m.e,m.f].map(v=>v.toFixed(2)).join();
+    if(!WT[k]||WT[k].ts!==ts)WT[k]={ts,t:now};
+    let w=WB[k];const iv=Math.max(COARSE?1500:1000,w?w.ms*10:0);
+    if(!w||w.ps!==ps||(w.ts!==ts&&(now-WT[k].t>200||now-w.t>700))||(w.ts===ts&&now-w.t>iv)||Math.abs(ROT-w.rot)>0.05){
+      w=WB[k]=buildWorld(tex);w.ps=ps;w.ts=ts;w.m=m;w.rot=ROT;
+      let o=WBM[k];if(!o)o=WBM[k]=document.createElement('canvas');if(o.width!==cw||o.height!==ch){o.width=cw;o.height=ch}
+      const g=o.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,ch);g.setTransform(m);paintWorld(g,w,tex);
+      w.B=w.LP=w.LH=w.OP=null;w.ms=performance.now()-now;w.t=performance.now();AC.msB=w.ms;AC.nB=(AC.nB||0)+1}
+    c.save();if(w.ts===ts)c.setTransform(1,0,0,1,0,0);else c.setTransform(m.multiply(w.m.inverse())); // the map's clip (rim or disc) still applies
+    c.drawImage(WBM[k],0,0);c.restore();
+    AC.drawn=w.n;AC.cand=w.cand;
+    if(w.ts===ts)return w.hits.slice();
+    const T=m.inverse().multiply(w.m);return w.hits.map(h=>{const q=T.transformPoint({x:h[0],y:h[1]});return [q.x,q.y,h[2],h[3],h[4]]})} // taps line up while the view moves
   function draw(c){
     if(!AC.on)return;const t0=performance.now(),tex=c.canvas!==cv;c.save();AC.tex=tex; // tex: drawing the 🌐 Globe texture (globeEq), sizes from TXS (units per CSS px there)
     if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
@@ -2815,7 +2837,7 @@ registerPlugin({name:'sats',
 #acFol .acSub{color:var(--mute);font-size:12px}.acErr{color:#a61e4d}
 #acNote{color:var(--mute);font-size:12px;margin:4px 0}
 #acOc div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}#acOc span{color:var(--mute)}#acOc .acOcL{display:flex;flex-wrap:wrap;gap:2px 12px}#acOc .acOcL b{color:var(--ink)}
-#acLeg .gl{font-style:normal;display:inline-block;line-height:1;vertical-align:-1px}#acLeg .ring{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid ${OCEAN_COL};vertical-align:-1px;margin-right:3px}
+#acLeg .gl{font-style:normal;display:inline-block;line-height:1;vertical-align:-1px}#acLeg .ring{display:inline-block;width:12px;height:12px;border-radius:50%;background:${OCEAN_HALO};vertical-align:-1px;margin-right:3px}
 #acCard{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(360px,calc(100% - 24px));line-height:1.35;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:10px;
   box-shadow:0 3px 14px rgba(0,0,0,.18);padding:8px 10px 6px;font-size:13px;font-variant-numeric:tabular-nums}
 #acCard .acT{font-weight:700;font-size:15px;margin:0 26px 4px 0}#acCard .acT i{font-style:normal;font-weight:600;font-size:12px;color:#8a6200;background:#fff3bf;border-radius:6px;padding:1px 6px}
@@ -2867,7 +2889,7 @@ registerPlugin({name:'sats',
   }
   registerPlugin({name:'aircraft',init,draw,info});
   // test hook
-  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB};
+  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB,buildWorld,heading:(la,lo,x,y,t)=>heading(la,lo,x,y,t)};
 })();
 
 }
