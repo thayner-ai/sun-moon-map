@@ -118,7 +118,7 @@ const DLV={v:{},tests:[],title:{},col:{},n:0,done:false,started:false};
 const DLKEY={globe:'globe',localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:'refl',blacksun:'black',sheet:'rule',rings:'rule',inside:'rule'};
 function loadDome(onUpd){if(DLV.started||!AV['dome-light.html'])return;DLV.started=true;const f=document.createElement('iframe');f.src='dome-light.html';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
   f.style.cssText='position:fixed;left:-2000px;top:0;width:1000px;height:800px;border:0;visibility:hidden';document.body.appendChild(f);const t0=Date.now();
-  const poll=()=>{let d=null;try{d=f.contentDocument}catch(e){}if(d){const bs=d.querySelectorAll('#tests button.chip');const v={};bs.forEach(b=>{const m=b.className.match(/c-(ok|bad|ns)/);if(m)v[b.dataset.k+'.'+b.dataset.t]={s:m[1],v:(b.textContent.split(': ').slice(1).join(': ')||'')}});
+  const poll=()=>{let d=null;try{d=f.contentDocument}catch(e){}if(d){const bs=d.querySelectorAll('#tests button.chip');const v={};bs.forEach(b=>{const m=b.className.match(/c-(ok|bad|ns|up)/);if(m)v[b.dataset.k+'.'+b.dataset.t]={s:m[1],v:(b.textContent.split(': ').slice(1).join(': ')||'')}});
       d.querySelectorAll('#tests .test').forEach(tt=>{const h=tt.querySelector('.h');if(h){const mm=h.textContent.match(/^(T\d+)\.\s*(.*)$/);if(mm){DLV.title[mm[1]]=mm[2];const m2=tt.querySelector('.m');if(m2)DLV.title[mm[1]+'m']=m2.textContent}}});
       d.querySelectorAll('#tests .cell').forEach(c=>{const b=c.querySelector('button.chip');if(b){const nm=c.firstChild&&c.firstChild.textContent;if(nm)DLV.col[b.dataset.k]=nm.trim()}});
       const n=Object.keys(v).length;if(n!==DLV.n){DLV.v=v;DLV.n=n;DLV.tests=[...new Set(Object.keys(v).map(k=>k.split('.')[1]))].sort((a,b)=>+a.slice(1)-+b.slice(1));onUpd()}
@@ -296,12 +296,14 @@ function renderRules(m){const b=baseOf(m);$('rules').innerHTML=`<p class="note">
   (m.geo&&b!==m?`<p class="note">Drawn on: ${esc(b.name)} (its layout, light and ruler).</p>`:'')+
   `<p class="note">Where these rules are defined:</p><ul class="src">${m.cite.map(([t,u])=>`<li><a href="${u}">${esc(t)}</a></li>`).join('')}</ul>`+(stubMsg(m)?`<p class="note">${stubMsg(m)}</p>`:'')}
 // ---------------- scorecards
-const VL={ok:['c-ok','Match'],bad:['c-bad','Miss'],np:['c-np','No prediction'],ns:['c-ns','Not scorable'],nm:['c-nm','Not measured'],cond:['c-cond','Conditional'],up:['c-up','Upcoming'],nt:['c-nt','not tested'],pending:['c-pend','Pending'],info:['c-info','Number only']};
+const VL={ok:['c-ok','Match'],bad:['c-bad','Miss'],np:['c-np','No prediction'],ns:['c-ns','Not scorable'],nm:['c-nm','Not measured'],cond:['c-cond','Conditional'],up:['c-up','Upcoming'],nt:['c-nt','not tested'],pending:['c-pend','Pending'],info:['c-info','Number only'],fit:['c-ns','Fit']};
 const chip=v=>{const x=VL[v]||VL.nt;return `<span class="chip ${x[0]}">${x[1]}</span>`};
 function liveRows(id){const out=[];
   if(DLV.done||DLV.n){const key=DLKEY[id];if(key)for(const t of DLV.tests){const r=DLV.v[key+'.'+t];if(!r)continue;out.push({check:`Dome light ${t}${DLV.title[t]?': '+DLV.title[t]:''}`,v:r.s,val:r.v,src:'dome-light.html',from:key==='rule'?'dome-light.html scorecard, "Light rule" column (the globe\'s numbers by construction)':`dome-light.html scorecard, "${DLV.col[key]||key}" column, read from the page itself`})}}
 
-  if(SEIS&&(id==='globe'||id==='flatpole'||id==='seismic')){for(const q of SEIS.quakes||[]){if(!q.score)continue;const g=q.score.g&&q.score.g.verdict,f=q.score.f&&q.score.f.verdict;
+  // Evidence Test 17 already carries the seismic verdicts once it is on evidence.html: never add the per-quake rows next to it; the fit quake is never a verdict
+  const ev17=SCORES&&SCORES.evidence&&SCORES.evidence.some(t=>t.n===17);
+  if(SEIS&&!ev17&&(id==='globe'||id==='flatpole'||id==='seismic')){for(const q of SEIS.quakes||[]){if(!q.score||q.role==='fit')continue;const g=q.score.g&&q.score.g.verdict,f=q.score.f&&q.score.f.verdict;
     if(id!=='flatpole'&&g)out.push({check:`Seismic shadow (globe): ${q.name}`,v:g,src:'seismic.html',from:'data/seismic.json quakes[].score.g'});if(id!=='globe'&&f)out.push({check:`Seismic shadow (flat): ${q.name}`,v:f,src:'seismic.html',from:'data/seismic.json quakes[].score.f'})}}
   return out}
 function renderScore(m,el,full){if(!el)return;if(!SCORES){el.innerHTML='<p class="note">Loading scores…</p>';return}
@@ -349,8 +351,8 @@ function bestRows(){const B=SCORES.bestfit,rows=B.rows.slice(),cols=B.cols;const
     else for(const c of Object.keys(DLKEY))C[c]={v:'pending',src:'dome-light.html'};
     rows.push({id:'dl.'+t,grp:'Dome light tests',test:'Dome light (local-Sun dome simulator)',check:`${t}${DLV.title[t]?': '+DLV.title[t]:''}`,measured:live?(DLV.title[t+'m']||'see dome-light.html'):(AV['dome-light.html']?'Tap "Load the dome-light scores" on a dome model to fill these in':'Activates when dome-light.html is on the site'),unit:'',src:[['dome-light.html','dome-light.html']],from:live?'dome-light.html scorecard, read from the page itself':'stub',link:'dome-light.html',cells:C,stub:!live})}}
   // seismic test 17
-  if(!rows.some(r=>/^Evidence Test 17/.test(r.grp))){if(SEIS){for(const q of SEIS.quakes||[]){if(!q.score)continue;const C=mk();C.globe={v:q.score.g.verdict,src:'seismic.html'};C.flatpole={v:q.score.f.verdict,src:'seismic.html'};
-      for(const c of ['sheet','rings','inside'])if(C.globe.v==='ok'||C.globe.v==='bad')C[c]={v:C.globe.v,eq:1,src:'https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md',note:'RULES.md: "Every proof then comes out equal to the globe\'s value"'};
+  if(!rows.some(r=>/^Evidence Test 17/.test(r.grp))){if(SEIS){for(const q of SEIS.quakes||[]){if(!q.score||q.role==='fit')continue;const C=mk();C.globe={v:q.score.g.verdict,src:'seismic.html'};C.flatpole={v:q.score.f.verdict,src:'seismic.html'};
+      for(const c of ['sheet','rings','inside'])if(C.globe.v==='ok'||C.globe.v==='bad')C[c]={v:'np',src:'https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/RULES.md',note:'RULES.md has four rules (rulers, light, moved bodies, magnetism); none covers Test 17: needs a 5th rule (the paths of seismic waves through the interior carried over)'};
       rows.push({id:'s.'+q.id,grp:'Evidence Test 17',test:'Earthquake shadow zones',check:q.name,measured:`${q.n_direct} direct and ${q.n_shadow} shadowed P arrivals (NEIC)`,unit:'stations',src:[['USGS event page',q.url||'seismic.html']],from:'data/seismic.json quakes[].score',link:'seismic.html',cells:C})}}
     else{const C=mk();C.globe={v:'pending'};C.flatpole={v:'pending'};rows.push({id:'s.stub',grp:'Evidence Test 17',test:'Earthquake shadow zones',check:'Seismic shadow (stub)',measured:'Activates when data/seismic.json is on the site',unit:'',src:[['seismic.html','seismic.html']],from:'stub',link:'seismic.html',cells:C,stub:true})}}
   // iron rivers live RMS
@@ -404,7 +406,7 @@ fetch('data/bestplane.json').then(r=>r.json()).then(j=>{BP=j;BPEXT=Math.max(...j
 // stubs: activate when their files exist on the site
 (async()=>{const files=['dome-light-core.js','dome-light.html','data/seismic.json','data/volcanoes.json','faraday-disk.html'];const res=await Promise.all(files.map(exists));files.forEach((f,i)=>AV[f]=res[i]);
   if(AV['dome-light-core.js']&&await loadScript('dome-light-core.js'))DL=window.DomeLight||null;
-  if(AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const mk=h.match(/const MODELS=\[(.*?)\];/);if(mk)DLPAGE=[...mk[1].matchAll(/\['([a-z]+)'/g)].map(x=>x[1]);const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T[1-7])','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
+  if(AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const mk=h.match(/const MODELS=\[(.*?)\];/);if(mk)DLPAGE=[...mk[1].matchAll(/\['([a-z]+)'/g)].map(x=>x[1]);const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T\d+)','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
   if(AV['data/seismic.json'])try{SEIS=await (await fetch('data/seismic.json')).json()}catch(e){}
   if(AV['data/volcanoes.json'])try{VOLC=await (await fetch('data/volcanoes.json')).json()}catch(e){}
   const st=X.REG.filter(m=>m.needs).map(m=>`${m.name}: ${active(m)?'live':'waiting for '+(m.needs.file||'window.'+m.needs.global)}`);$('stubList').textContent='Model hookups: '+st.join(' · ')+'.';

@@ -7,7 +7,7 @@
    - faa-charts.html: the "Score (Evidence Test 16)" card
    - earth-generator.html: the cavity table rule (±10%, plus the tolerance sweep), run with the page's own constants and code
    - alt-maps.html: the proof rows, each tagged "matches (by construction)" by the page
-   Pages on unmerged branches (dome-light, seismic) are scored live by the explorer once their files are on the site. */
+   Pages on unmerged branches (dome-light) are scored live by the explorer once their files are on the site. */
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const ROOT=path.resolve(__dirname,'..','..');
 const read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
@@ -61,9 +61,10 @@ const RULES='https://github.com/thayner-ai/sun-moon-map/blob/main/tools/altmaps/
 const EV=n=>`evidence.html#t${n}`;
 const evRows=(col)=>tests.map(t=>({check:`Evidence Test ${t.n}: ${t.title}`,v:t.pending?'up':(t[col].all==='np'?'np':t[col].all||'nm'),
   direct:t.pending?'up':(t[col].direct==='np'?'np':t[col].direct||'nm'),items:t[col].items,src:EV(t.n),from:`evidence.html TESTS[n=${t.n}], ${col==='f'?'flat':'globe'} column, verdict() rule`}));
-const fiR=col=>fiRows.map(r=>({check:`Flight instruments ${r.id.slice(1)}: ${r.title}`,v:r[col]||'nt',src:`flight-instruments.html#${r.id}`,from:`flight-instruments.html <details id="${r.id}"> chips: ${r.chips.join(', ')}`}));
-const faaR=col=>[{check:'FAA charts: 39th-parallel arc (Evidence Test 16)',v:faa[col]||'nt',src:'faa-charts.html',from:'faa-charts.html "Score (Evidence Test 16)" card: '+faa.scored},
-  {check:'FAA charts: sheet joins, Denver seam, meridian angle, ruler table, ring closure',v:'ns',src:'faa-charts.html',from:'faa-charts.html: '+faa.notScorable}];
+// s2/s3 carry Globe/Flat chips but are Evidence Test 15 items 5 and 6 (flight-instruments.html "Scored in Evidence Test 15"), so only unscored sections are listed here
+const fiR=col=>fiRows.filter(r=>!(r[col]==='ok'||r[col]==='bad')).map(r=>({check:`Flight instruments ${r.id.slice(1)}: ${r.title}`,v:r[col]||'nt',src:`flight-instruments.html#${r.id}`,from:`flight-instruments.html <details id="${r.id}"> chips: ${r.chips.join(', ')}`}));
+// the 39th-parallel arc is Evidence Test 16 itself (already in evRows), so only the not-scorable FAA checks are listed here
+const faaR=col=>[{check:'FAA charts: sheet joins, Denver seam, meridian angle, ruler table, ring closure',v:'ns',src:'faa-charts.html',from:'faa-charts.html: '+faa.notScorable}];
 const cavR=(idx,label)=>idx.map(i=>{const c=cav[i];return [{check:`Schumann cavity, ${c.name}, measured set 1 [bt], ±10%`,v:c.set1_10,val:`ratio misses ${c.dev1.map(x=>(x>=0?'+':'')+x+'%').join(', ')}`,src:'earth-generator.html#s8',from:'earth-generator.html cavTable(MEAS) rule: every ratio f₂…f₅ ÷ f₁ within ±10% of measured'+(i===4?'; Conditional as on the page':'')},
   {check:`Schumann cavity, ${c.name}, measured set 2 [skyatnight], ±10%`,v:c.set2_10,val:`ratio misses ${c.dev2.map(x=>(x>=0?'+':'')+x+'%').join(', ')}`,src:'earth-generator.html#s8',from:'earth-generator.html cavTable(MEAS2) rule'}]}).flat();
 const altR=altRows.filter(r=>!/^Now:/.test(r)).map(r=>({check:r,v:'ok',note:'by construction: the map is the globe redrawn under fixed rules',src:'alt-maps.html',from:'alt-maps.html proofs(): every row tagged "matches (by construction)"'}));
@@ -83,14 +84,16 @@ const S={
  battery:[...cavR([2,4])],
  flatdome:[...cavR([1,3])],
  iron:[],faraday:[],ringgen:[],
- seismic:pending('seismic','Evidence Test 17: earthquake shadow zones'),
+ seismic:tests.some(t=>t.n===17)?[evRows('g').find(r=>/Test 17:/.test(r.check)),{...evRows('f').find(r=>/Test 17:/.test(r.check)),check:'Evidence Test 17 (flat column): Earthquake shadow zones'}]:pending('seismic','Evidence Test 17: earthquake shadow zones'),
  volcano:[],magnetic:[evRows('g').find(r=>/Test 12:/.test(r.check)),{...evRows('f').find(r=>/Test 12:/.test(r.check)),check:'Evidence Test 12 (flat column): Compass declination and dip at three observatories'}]
 };
 
 // ---------- Best fit: every proof (item level) x every model ----------
 const COLS=['globe','flatpole','bestfit','sheet','rings','inside','localsun','mirror','snow','refr','reflected','blacksun','battery','flatdome','iron','faraday','ringgen'];
 const LIGHTRULE=['sheet','rings','inside'];
-const UNIT={1:'hours of sunlight',2:'local clock time',3:'degrees of altitude',4:'mph (distance ÷ block time)',5:'hours of daylight',6:'clock time (UTC)',7:'Moon orientation',8:'degrees of altitude',9:'degrees of altitude',10:'arcseconds',11:'path and seconds',12:'degrees (declination, dip)',13:'degrees of altitude',14:'feet hidden',15:'hertz / alignment',16:'miles'};
+// RULES.md gives each redrawn globe four rules (rulers, light, moved bodies, magnetism). None of them covers these tests, so the redrawn globes make no prediction there.
+const NORULE={15:'needs a 5th rule (the ground\'s rotation carried over)',17:'needs a 5th rule (the paths of seismic waves through the interior carried over)'};
+const UNIT={1:'hours of sunlight',2:'local clock time',3:'degrees of altitude',4:'mph (distance ÷ block time)',5:'hours of daylight',6:'clock time (UTC)',7:'Moon orientation',8:'degrees of altitude',9:'degrees of altitude',10:'arcseconds',11:'path and seconds',12:'degrees (declination, dip)',13:'degrees of altitude',14:'feet hidden',15:'hertz / alignment',16:'miles',17:'degrees of arc (globe) / miles (flat)'};
 const srcOf=k=>{if(k.startsWith('fc:')){const [,x,y]=k.split(':');return box.fc(x,y)}return box.S[k]};
 const ALT_TESTS={1:'McMurdo midnight sun',3:'Polaris altitude',4:'Southern Hemisphere flights',10:'Sun the same size at sunset',12:'Compass dip at 32 observatories (shapes page)',13:'Noon Sun angles at 15 schools'};
 const rows=[];
@@ -100,14 +103,15 @@ for(const t of box.TESTS){const items=t.flights?box.flightItems(t):t.items;
     const C={};for(const c of COLS)C[c]={v:'nt'};
     // an upcoming test, or an item nobody measured, can't be scored for any model
     if(t.pending){for(const c of COLS)C[c]={v:'up',src:`evidence.html#t${t.n}`}}
-    else if(!i.mv&&i.f!=='np'&&i.g!=='np'){for(const c of COLS)C[c]={v:'nm',src:`evidence.html#t${t.n}`}}
+    else if(!i.mv&&i.f!=='np'&&i.g!=='np'){for(const c of COLS)C[c]={v:i.ns?'ns':'nm',src:`evidence.html#t${t.n}`}}
     else{
       C.globe={v:i.mv?i.g||'nm':(i.g==='np'?'np':'nm'),src:`evidence.html#t${t.n}`};
       C.flatpole={v:i.f==='np'?'np':(i.mv?i.f||'nm':'nm'),src:`evidence.html#t${t.n}`};
       const g=C.globe.v;
-      for(const c of LIGHTRULE)if(g==='ok'||g==='bad'){C[c]={v:g,eq:1,src:ALT_TESTS[t.n]?'alt-maps.html':RULES,note:ALT_TESTS[t.n]?`alt-maps.html row "${ALT_TESTS[t.n]}": matches the globe by construction`:'RULES.md: "Every proof then comes out equal to the globe\'s value"'}}
+      if(NORULE[t.n]){if(g==='ok'||g==='bad')for(const c of LIGHTRULE)C[c]={v:'np',src:RULES,note:`RULES.md has four rules (rulers, light, moved bodies, magnetism); none covers Test ${t.n}: ${NORULE[t.n]}`}}
+      else for(const c of LIGHTRULE)if(g==='ok'||g==='bad'){C[c]={v:g,eq:1,src:ALT_TESTS[t.n]?'alt-maps.html':RULES,note:ALT_TESTS[t.n]?`alt-maps.html row "${ALT_TESTS[t.n]}": matches the globe by construction`:'RULES.md: "Every proof then comes out equal to the globe\'s value"'}}
     }
-    rows.push({id:`e${t.n}.${k+1}`,grp:`Evidence Test ${t.n}`,test:t.title,check:strip(i.h),measured:i.mv?strip(i.mv):(i.ns?'Not scorable: '+strip(i.nm||''):'Not measured'),unit:UNIT[t.n]||'',
+    rows.push({id:`e${t.n}.${k+1}`,grp:`Evidence Test ${t.n}`,test:t.title,check:strip(i.h),measured:i.mv?strip(i.mv):(i.ns?(/^Not scorable/.test(strip(i.nm||''))?strip(i.nm||''):'Not scorable: '+strip(i.nm||'')):'Not measured'),unit:UNIT[t.n]||'',
       table:i.st===box.SRC_TAB,src:(i.src||[]).map(srcOf).filter(Boolean),from:`evidence.html TESTS n=${t.n}, item ${k+1} (f = flat, g = globe)`,link:`evidence.html#t${t.n}`,cells:C})})}
 // cavity checks
 const BT=['Wikipedia, "Schumann resonances" [bt]','https://en.wikipedia.org/wiki/Schumann_resonances'],SAN=['BBC Sky at Night, "Schumann resonances" [skyatnight]','https://www.skyatnightmagazine.com/space-science/schumann-resonances'];
@@ -135,7 +139,7 @@ const bestfit={cols:COLS,rows,
   {test:'cavity',item:'Schumann cavity, ideal (lossless) globe: misses set 1 at ±3% and ±5%, and set 2 at ±10%',measured:'Set 1: 7.8, 14.1, 20.3, 26.3, 32.5 Hz; set 2: 7.83, 14.3, 20.8, 27.3, 33.8 Hz',globe:`Ideal ratios ${cav[0].dev1.map(x=>x+'%').join(', ')} vs set 1; ${cav[0].dev2.map(x=>x+'%').join(', ')} vs set 2`,
    settle:'The page models a perfect, lossless cavity. A lossy cavity (a leaky ionosphere slows the waves) is the known explanation of the shift, but it is not computed on the page, and the ±10% tolerance was chosen to cover that shift, so it is not independent of the globe. A lossy-cavity calculation fitted to station spectra would settle it, for the globe and for any flat cavity alike.',
    src:[BT,SAN],link:'earth-generator.html#s8'}],
- equivalence:'The stretchy-ruler sheet, the inside-out world and the concentric rings are the globe redrawn under fixed rules (one number, R, plus four rules each: rulers, light, moved Sun and Moon, magnetism). By construction they give exactly the globe\'s number on every check, so they take the globe\'s verdict, misses included. No measurement can choose between them and the globe; in this site\'s scoring, equal fits with more rules lose to the simpler model.',
+ equivalence:'The stretchy-ruler sheet, the inside-out world and the concentric rings are the globe redrawn under fixed rules (one number, R, plus four rules each: rulers, light, moved Sun and Moon, magnetism). By construction they give exactly the globe\'s number on every check their rules reach, so they take the globe\'s verdict there, misses included. Two Evidence tests lie outside those four rules: Test 15 (gyros sensing the ground turn) needs a 5th rule (the ground\'s rotation carried over), and Test 17 (earthquake shadow zones) needs one for seismic waves through the interior; no RULES.md rule covers the Schumann cavity either. Until such rules are written down, those cells are No prediction or not tested. No measurement can choose between them and the globe; in this site\'s scoring, equal fits with more rules lose to the simpler model.',
  equivalenceSrc:[['tools/altmaps/RULES.md',RULES],['alt-maps.html','alt-maps.html']]
 };
 
@@ -159,11 +163,11 @@ bestfit.needs={
  'Dome light tests':{rule:'Light rule',text:'See the failing check on the dome-light page; a light rule that gives the globe\'s sky angles passes T1–T7 by construction (the dome-light page\'s "light rule" column).',src:'dome-light.html'}
 };
 bestfit.untested={
- bestfit:'No light rule, star rule or field rule is defined for the best-fit plane, so only its distances can be checked. bestplane.html shows the southern routes at about 970–1,140 mph on the plane (no verdict there). To be scored it needs a light rule first.',
+ bestfit:'No light rule, star rule or field rule is defined for the best-fit plane, so only its distances can be checked. bestplane.html says "four of the five southern routes would need 940–1,310 mph" on the plane; London–Perth, mostly north–south, "comes out close" (no verdict there). To be scored it needs a light rule first.',
  battery:'Shares the app\'s disk and spotlight but is not scored on the Evidence tests; it would face the same Evidence misses as the app\'s flat model, plus the cavity checks shown.',
  flatdome:'Shares the app\'s disk and spotlight; scored here only on the cavity checks.',
  iron:'A field source for the flat disk with 2 fitted numbers (earth-generator.html s6); Test 12 was not rescored with it. The south dip pole comes out as a whole rim circle, not one point.',
- faraday:'A disk that does not turn makes no EMF (½ ω B a² with ω = 0). It needs the disk, or the field, to turn, which is also what Test 15 asks of the ground.',
+ faraday:'A disk that does not turn makes no EMF (½ ω B a² with ω = 0). Turning once a stellar day (ω = 7.292115 × 10⁻⁵ rad/s), a 20,014 km disk in a uniform field gives 584 kV at 40 µT, 365 kV at 25 µT and 949 kV at 65 µT (earth-generator.html view D, card D1); view D scores no Evidence test. It needs the disk, or the field, to turn, which is also what Test 15 asks of the ground.',
  ringgen:'Built on this page; no source page scores it. Its dip map can be compared with the 32 observatories live (RMS shown, no verdict).',
  localsun:'Scored only on dome-light T1–T7 once that page is live.',mirror:'Scored only on dome-light T1–T7 once that page is live.',snow:'Scored only on dome-light T1–T7 once that page is live.',refr:'Scored only on dome-light T1–T7 once that page is live.',
  reflected:'Being built on the dome-light branch.',blacksun:'Being built on the dome-light branch.'
