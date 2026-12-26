@@ -48,7 +48,8 @@ function azAt(lat,lon,v){const [x,y]=feXY(lat,lon),r=Math.hypot(x,y);const n=r<1
   return ((Math.atan2(v[0]*e[0]+v[1]*e[1],v[0]*n[0]+v[1]*n[1])/D)+360)%360}
 function inCone(M,dh,Hs){return M.emit==='iso'||Math.atan2(dh,Hs)/D<=M.alpha+1e-12}
 // elevation of the Sun's center and of its top and bottom points (vertical sphere extremes) for the model
-function directView(M,s,lat,lon){const [ox,oy]=feXY(lat,lon),sx=feXY(s.lat,s.lon);const v=[sx[0]-ox,sx[1]-oy],dh=Math.hypot(v[0],v[1]);
+function directView(M,s,lat,lon){if(M.kind==='refl')return reflView(M,s,lat,lon);if(M.kind==='black')return blackView(M,s,lat,lon);
+  const [ox,oy]=feXY(lat,lon),sx=feXY(s.lat,s.lon);const v=[sx[0]-ox,sx[1]-oy],dh=Math.hypot(v[0],v[1]);
   const L=Math.hypot(dh,M.H),diam=2*Math.atan(M.rSun/L)/D,az=azAt(lat,lon,v),cone=inCone(M,dh,M.H);let el,elTop,elBot;
   if(M.mode==='refr'){el=refrElev(M,dh,M.H);elTop=refrElev(M,dh,M.H+M.rSun);elBot=refrElev(M,dh,M.H-M.rSun)}
   else{el=Math.atan2(M.H,dh)/D;elTop=Math.atan2(M.H+M.rSun,dh)/D;elBot=Math.atan2(M.H-M.rSun,dh)/D}
@@ -69,19 +70,19 @@ function globeSetDuration(A,lat,lon,t0){const ob=new A.Observer(lat,lon,0);const
   return (root(+1)-root(-1))/1000}
 
 // ---------- flat events: scan one day (from t0 ms, 24 h) for the model's sunrise/sunset (visibility changes)
-function flatDay(A,M,lat,lon,t0,stepMin){stepMin=stepMin||4;const out={samples:[],rise:null,set:null,always:false,never:false};let prev=null,nUp=0,n=0;
+function flatDay(A,M,lat,lon,t0,stepMin){stepMin=stepMin||4;if(M.kind==='refl')stepMin=Math.max(stepMin,12);const out={samples:[],rise:null,set:null,always:false,never:false};let prev=null,nUp=0,n=0;
   const at=ms=>{const s=subsolar(A,new Date(ms));return directView(M,s,lat,lon)};
   const edge=(a,b,va)=>{for(let i=0;i<40;i++){const m=(a+b)/2;if(at(m).vis===va)a=m;else b=m}return (a+b)/2};
   for(let ms=t0;ms<=t0+864e5;ms+=stepMin*6e4){const v=at(ms);n++;if(v.vis)nUp++;out.samples.push({t:ms,...v});
     if(prev&&prev.vis!==v.vis){const te=edge(prev.t,ms,prev.vis),vv=at(prev.vis?te-500:te+500),after=at(prev.vis?te+500:te-500);
-      const ev={t:te,az:vv.az,el:vv.el,elTop:vv.elTop,elBot:vv.elBot,diam:vv.diam,cause:after.cone?'horizon':'cone'};
+      const ev={t:te,az:vv.az,el:vv.el,elTop:vv.elTop,elBot:vv.elBot,diam:vv.diam,L:vv.L,cause:M.kind==='refl'?((vv.el==null||vv.el<1.5)?'horizon':'cone'):M.kind==='black'?(after.dark?'dark':'horizon'):(after.cone?'horizon':'cone')};
       if(!prev.vis&&!out.rise)out.rise=ev;if(prev.vis&&!out.set)out.set=ev}
     prev={t:ms,vis:v.vis}}
   out.always=nUp===n;out.never=nUp===0;return out}
 // duration of the model's sunset: lower limb hidden -> upper limb hidden. Only a horizon sunset has one.
-function flatSetDuration(A,M,lat,lon,ev){if(!ev||ev.cause!=='horizon')return null; // went out at the spotlight edge, still high in the sky
+function flatSetDuration(A,M,lat,lon,ev){if(!ev||ev.cause!=='horizon')return null;const step=M.kind==='refl'?60e3:10e3; // went out at the spotlight edge, still high in the sky
   const at=ms=>directView(M,subsolar(A,new Date(ms)),lat,lon),setT=ev.t;let a=null;
-  for(let dt=10e3;dt<=3*3600e3;dt+=10e3){if(at(setT-dt).lowerVisible){a=setT-dt;break}}if(a===null)return null;let b=setT;
+  for(let dt=step;dt<=3*3600e3;dt+=step){if(at(setT-dt).lowerVisible){a=setT-dt;break}}if(a===null)return null;let b=setT;
   for(let i=0;i<40;i++){const m=(a+b)/2;if(at(m).lowerVisible)a=m;else b=m}return (setT-(a+b)/2)/1000}
 // light returned by the dome onto the night side (cells the Sun does not reach directly), as a fraction of the Sun overhead
 function nightReturned(A,M,ms,n){if(M.mode!=='mirror'&&M.mode!=='snow')return {mean:0,limit:0,n:0};const s=subsolar(A,new Date(ms)),tr=new Tracer(M,s,64);tr.run(n||40000);
@@ -206,6 +207,130 @@ function sidePaths(M,s,count){const tr=new Tracer(M,s,8);tr.seed=777;const S=tr.
     const rec=[S.slice()];tr.trace(S,d,1,rec);out.push(rec)}return {paths:out,ux,uy}}
 
 
+// ---------- (d) Reflected Sun: the light source sits elsewhere; the Sun we see is its image in the dome (a curved mirror)
+// Placements: 'above' (outside the dome; light gets in through a partly reflecting shell, R in, 1 - R through),
+// 'apex' (inside, under the top), 'below' (under the disk; light passes a ring gap between the rim and a closed firmament).
+const SUN_OMEGA=Math.PI*Math.pow(0.2666*D,2); // real Sun: 2 x 0.2666 deg wide (NASA mean, 1,919")
+function reflDefaults(place){const c={above:{rH:14000,rF:1,rR:0.5},apex:{rH:10000,rF:0.8,rR:1},below:{rH:3000,rF:1,rR:1}}[place||'apex'];
+  return {rPlace:place||'apex',rD:32,rHide:true,rGap:1000,...c}}
+function reflGeom(M){const below=M.rPlace==='below';return {a:below?RIM+M.rGap:RIM,c:M.domeC,below}}
+function reflSource(M,s){const p=feXY(s.lat,s.lon),f=M.rF;return [p[0]*f,p[1]*f,M.rPlace==='below'?-M.rH:M.rH]}
+function insideEll(p,a,c){return (p[0]*p[0]+p[1]*p[1])/(a*a)+p[2]*p[2]/(c*c)<1}
+// is the straight path S -> P (P on the upper dome, reflecting on its inner face) open? returns the transmission factor or 0
+function reflPathOK(M,S,P,G){const d=sub(P,S),Lp=len(d),u=mul(d,1/Lp);
+  if(M.rPlace==='below'){if(!insideEll(S,G.a,G.c))return 0;if(u[2]<=0)return 0;const t0=-S[2]/u[2],x=S[0]+u[0]*t0,y=S[1]+u[1]*t0,r=Math.hypot(x,y);
+    if(r<=RIM||r>=G.a)return 0;return 1}
+  if(insideEll(S,G.a,G.c))return 1; // apex (or any inside point): the ray meets the dome once, at P
+  // above: enter at Q (first root), cross the inside, reflect at P (second root)
+  const A_=(u[0]*u[0]+u[1]*u[1])/(G.a*G.a)+u[2]*u[2]/(G.c*G.c),B=2*((S[0]*u[0]+S[1]*u[1])/(G.a*G.a)+S[2]*u[2]/(G.c*G.c)),C=(S[0]*S[0]+S[1]*S[1])/(G.a*G.a)+S[2]*S[2]/(G.c*G.c)-1,ds=B*B-4*A_*C;
+  if(ds<0)return 0;const t1=(-B-Math.sqrt(ds))/(2*A_),t2=(-B+Math.sqrt(ds))/(2*A_);if(Math.abs(t2-Lp)>1e-6*Lp+1e-6||t1<=0)return 0;if(S[2]+u[2]*t1<0)return 0;return 1-M.rR}
+// all images of the source S seen from O (law of reflection on the dome's inner face), brightest first
+function reflImages(M,S,O,G,seeds){const a=G.a,c=G.c;
+  const err=(th,ph,SS)=>{const P=domeP(th,ph,a,c),n=domeN(P,a,c),u=nrm(sub(O,P)),w=nrm(sub(SS,P)),b=nrm(add(u,w));return 1+dot(b,n)};
+  let cand=[];if(seeds&&seeds.length)cand=seeds.map(q=>[q.th,q.ph]);else{const nt=24,np=48,Gr=[];for(let i=0;i<nt;i++){const row=[];for(let j=0;j<np;j++)row.push(err((i+0.5)/nt*Math.PI/2,j/np*2*Math.PI,S));Gr.push(row)}
+    for(let i=0;i<nt;i++)for(let j=0;j<np;j++){const e=Gr[i][j];let m=true;for(let di=-1;di<=1&&m;di++)for(let dj=-1;dj<=1;dj++){if(!di&&!dj)continue;const ii=i+di;if(ii<0||ii>=nt)continue;if(Gr[ii][(j+dj+np)%np]<e){m=false;break}}
+      if(m&&e<0.3)cand.push([(i+0.5)/nt*Math.PI/2,j/np*2*Math.PI])}}
+  const out=[];let minE=Infinity;for(const c0 of cand){const r=refineR((th,ph)=>err(th,ph,S),c0[0],c0[1],seeds?0.004:0.03);minE=Math.min(minE,r.e);if(r.e>1e-9)continue;
+    if(out.some(g=>Math.abs(g.th-r.th)<1e-4&&Math.abs(((g.ph-r.ph+3*Math.PI)%(2*Math.PI))-Math.PI)<1e-4))continue;
+    const P=domeP(r.th,r.ph,a,c);if(P[2]<0)continue;const T=reflPathOK(M,S,P,G);if(!(T>0))continue;
+    const u=nrm(sub(P,O)),w=nrm(sub(P,S));
+    const del=Math.max(0.5,M.rD*0.25),e1=nrm(cross(w,Math.abs(w[2])<0.9?[0,0,1]:[1,0,0])),e2=nrm(cross(w,e1));
+    const img=dS=>{const S2=add(S,dS),q=refineR((th,ph)=>err(th,ph,S2),r.th,r.ph,0.002);return nrm(sub(domeP(q.th,q.ph,a,c),O))};
+    const j1=sub(img(mul(e1,del)),u),j2=sub(img(mul(e2,del)),u),area=len(cross(j1,j2))/(del*del),rs=M.rD/2,omega=Math.PI*rs*rs*area;
+    const el=Math.asin(Math.max(-1,Math.min(1,u[2])))/D;
+    out.push({th:r.th,ph:r.ph,P,u,el,az:azDir(O,u),omega,diam:2*Math.sqrt(omega/Math.PI)/D,T,R:M.rR,flux:omega/SUN_OMEGA,L:len(sub(P,S))+len(sub(O,P)),
+      rho:Math.sqrt(omega/Math.PI)/D})}
+  out.sort((x,y)=>y.flux-x.flux);out.minErr=minE;return out}
+function refineR(f,th,ph,s0){let s=s0||0.02,e=f(th,ph);for(let it=0;it<600&&s>1e-12;it++){let best=e,bt=th,bp=ph;
+  for(const [dt,dp] of [[s,0],[-s,0],[0,s],[0,-s],[s,s],[-s,-s],[s,-s],[-s,s]]){const t2=Math.min(Math.PI/2,Math.max(1e-9,th+dt)),v=f(t2,ph+dp);if(v<best){best=v;bt=t2;bp=ph+dp}}
+  if(best<e){e=best;th=bt;ph=bp}else s*=0.5}return {th,ph,e}}
+function azDir(O,u){const r0=Math.hypot(O[0],O[1]),nn=r0<1e-6?[0,-1]:[-O[0]/r0,-O[1]/r0],E=r0<1e-6?[1,0]:[O[1]/r0,-O[0]/r0];
+  return ((Math.atan2(u[0]*E[0]+u[1]*E[1],u[0]*nn[0]+u[1]*nn[1])/D)+360)%360}
+// direct view of the source (when not hidden): straight, through the shell for 'above'; the disk blocks it for 'below'
+function reflDirect(M,S,O,G){if(M.rHide||M.rPlace==='below')return null;const d=sub(S,O),L=len(d),u=mul(d,1/L);if(u[2]<=0)return null;
+  const omega=Math.PI*Math.pow(M.rD/2/L,2),T=insideEll(S,G.a,G.c)?1:1-M.rR;if(!(T>0))return null;
+  return {direct:true,u,el:Math.asin(u[2])/D,az:azDir(O,u),omega,diam:2*Math.atan(M.rD/2/L)/D,T,flux:omega/SUN_OMEGA*T/Math.max(1e-9,M.rR*(M.rPlace==='above'?1-M.rR:1)),L,rho:Math.atan(M.rD/2/L)/D}}
+// the view used by every test: the brightest image is "the Sun"; its limbs come from the images of the source's edge
+function reflView(M,s,lat,lon){const G=reflGeom(M),S=reflSource(M,s),O=obs3(lat,lon);let ims=reflImages(M,S,O,G);const dv=reflDirect(M,S,O,G);if(dv)ims=ims.concat([dv]).sort((x,y)=>y.flux-x.flux);
+  const m=ims[0];if(!m&&!(ims.minErr<0.02))return {vis:false,cone:true,el:null,elTop:null,elBot:null,az:null,diam:0,L:null,bright:0,lowerVisible:false,images:[]};
+  if(!m){ // no image of the center: is any part of the source still imaged (the setting limb)?
+    let any=false;const w=nrm(sub([0,0,G.c*0.5],S)),e1=nrm(cross(w,[0,0,1])),e2=nrm(cross(w,e1));
+    for(const e of [[0,0,1],[0,0,-1],e1,e2]){if(reflImages(M,add(S,mul(e,M.rD/2)),O,G).length){any=true;break}}
+    return {vis:any,cone:true,el:null,elTop:null,elBot:null,az:null,diam:0,L:null,bright:0,lowerVisible:false,images:[],upperOnly:any}}
+  // lower limb: every edge point of the source still has an image
+  let low=true;if(!m.direct){const w=nrm(sub(m.P,S)),e1=nrm(cross(w,Math.abs(w[2])<0.9?[0,0,1]:[1,0,0])),e2=nrm(cross(w,e1));
+    for(const e of [e1,e2,mul(e1,-1),mul(e2,-1)]){const q=reflImages(M,add(S,mul(e,M.rD/2)),O,G,[m]);if(!q.length){low=false;break}}}
+  const bright=ims.reduce((t,q)=>t+q.flux*Math.max(0,Math.sin(q.el*D)),0);
+  return {vis:true,cone:true,el:m.el,elTop:m.el+m.rho,elBot:m.el-m.rho,az:m.az,diam:m.diam,L:m.L,dh:null,bright,lowerVisible:low&&m.el-m.rho>0,images:ims,main:m}}
+
+// ---------- (e) Black sun: an unseen dark body. Night = a dark circle around the point under it (opposite the Sun);
+// the Sun is a lamp (light in all directions). Eclipses: a dark "shadow object" (Rowbotham; Flat Earth Society wiki).
+function blackDefaults(){return {bR:9000,bH:3000,bD:32,bLE:'near',bQ:0.05,bLow:1000}}
+function antisolar(s){return {lat:-s.lat,lon:((s.lon+360)%360)-180}}
+function inDark(M,s,lat,lon){const p=feXY(lat,lon),q=feXY(...Object.values(antisolar(s)));return Math.hypot(p[0]-q[0],p[1]-q[1])<=M.bR}
+function blackView(M,s,lat,lon){const v=directView({...M,kind:null,emit:'iso',mode:'none'},s,lat,lon);const dark=inDark(M,s,lat,lon);
+  return {...v,vis:v.vis&&!dark,lowerVisible:v.lowerVisible&&!dark,cone:!dark,bright:dark?0:v.bright,dark}}
+
+// ---------- shared by the new tests
+function ghostsFor(M,s,c){if(M.kind==='black')return [];if(M.kind==='refl'){const v=reflView(M,s,c.lat,c.lon);return v.vis&&v.images?v.images.slice(1):[]}
+  return ghosts(M,sun3(M,s),obs3(c.lat,c.lon))}
+// T8: the model's dark area vs the globe's night (Sun's center 0.833 deg below the horizon), on a grid over the disk
+const DN_TIMES=[Date.UTC(2025,11,21,12),Date.UTC(2027,2,20,12),Date.UTC(2027,5,21,12)];
+function gridPts(G){const out=[];for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=-RIM+(i+0.5)*2*RIM/G,y=-RIM+(j+0.5)*2*RIM/G,r=Math.hypot(x,y);if(r>=RIM)continue;out.push({x,y,lat:90-r/MI,lon:Math.atan2(x,y)/D})}return out}
+function globeNight(s,lat,lon){return Math.sin(lat*D)*Math.sin(s.lat*D)+Math.cos(lat*D)*Math.cos(s.lat*D)*Math.cos((lon-s.lon)*D)<Math.sin(-0.833*D)}
+function dayNight(A,M,ms,G){const s=subsolar(A,new Date(ms)),pts=gridPts(G||(M.kind==='refl'?26:40));let both=0,either=0,mN=0,gN=0;
+  for(const p of pts){const g=globeNight(s,p.lat,p.lon),m=M.kind==='black'?inDark(M,s,p.lat,p.lon):!directView(M,s,p.lat,p.lon).vis;if(g)gN++;if(m)mN++;if(g&&m)both++;if(g||m)either++}
+  return {iou:either?both/either:1,modelNight:mN/pts.length,globeNight:gN/pts.length,n:pts.length}}
+function blackFit(A){let best=null;const pts=gridPts(40),S=DN_TIMES.map(ms=>subsolar(A,new Date(ms)));
+  for(let r=3000;r<=20000;r+=50){let t=0;for(const s of S){let b=0,e=0;for(const p of pts){const g=globeNight(s,p.lat,p.lon),m=inDark({bR:r},s,p.lat,p.lon);if(g&&m)b++;if(g||m)e++}t+=e?b/e:1}
+    if(!best||t/S.length>best.iou)best={bR:r,iou:t/S.length}}return best}
+// T9: total lunar eclipse of Mar 3, 2026 (NASA/Espenak: umbra 0.7018 deg, penumbra 1.2396 deg, Moon semi-diameter 15'37.0")
+const LE26={peak:Date.UTC(2026,2,3,11,33,40),U:['09:49:37','11:03:54','12:02:53','13:17:26'],ru:0.7018,rp:1.2396,sdm:(15+37/60)/60,
+  obs:[{n:'Price, Utah',lat:39.5994,lon:-110.8107},{n:'Ho Chi Minh City',lat:10.8231,lon:106.6297}]};
+LE26.kU=LE26.ru/LE26.sdm;LE26.kP=LE26.rp/LE26.sdm; // 2.696 and 4.762 Moon radii
+function sublunar(A,date){const t=A.MakeTime(date);const v=A.GeoVector(A.Body.Moon,t,true);const e=A.EquatorFromVector(A.RotateVector(A.Rotation_EQJ_EQD(t),v));
+  let lon=(e.ra-A.SiderealTime(t))*15;lon=((lon%360)+540)%360-180;return {lat:e.dec,lon}}
+const TOL9={ratio:0.10,minutes:2};
+function lunarFlat(A,M){const t=new Date(LE26.peak),s=subsolar(A,t),m=sublunar(A,t),Sp=sun3(M,s),mp=feXY(m.lat,m.lon),Mp=[mp[0],mp[1],M.H],dSM=len(sub(Mp,Sp)),rs=M.rSun,rm=16;
+  return {s,m,Sp,Mp,dSM,rs,rm}}
+function lunarCheck(A,M){const kind=M.kind;
+  if(kind!=='black')return {s:'ns',v:'no shadow body',m:'Nothing in this model casts a shadow on the Moon or covers it, so it gives no eclipse at all. Not scorable.'};
+  const g=lunarFlat(A,M),ruT=LE26.kU*g.rm,rpT=LE26.kP*g.rm,lo=1-TOL9.ratio,hi=1+TOL9.ratio,head=`Flat Sun ${Math.round(M.H).toLocaleString()} mi up over ${f1(Math.abs(g.s.lat))}° ${g.s.lat<0?'S':'N'}; flat Moon (32 mi, same height) over ${f1(Math.abs(g.m.lat))}° ${g.m.lat<0?'S':'N'}, ${f1(Math.abs(g.m.lon))}° ${g.m.lon<0?'W':'E'} at 11:33:40 UT\nSun–Moon distance ${Math.round(g.dSM).toLocaleString()} mi\n`;
+  if(M.bLE==='low'){ // Rowbotham: a dark body between the observer and the Moon, "at no great distance above the earth's surface"
+    const h=Math.min(M.bLow,M.H*0.999),o=LE26.obs.map(q=>{const p=feXY(q.lat,q.lon);return [p[0],p[1],0]}),f=h/M.H,P=o.map(O=>add(mul(O,1-f),mul(g.Mp,f))),Dsep=len(sub(P[0],P[1])),ratio=1+Dsep/(2*g.rm*f);
+    const ok=ratio>=LE26.kU*lo&&ratio<=LE26.kU*hi;
+    return {s:ok?'ok':'bad',v:`edge radius ${ratio.toFixed(0)} × Moon`,m:head+`In front of the Moon, ${Math.round(h).toLocaleString()} mi up (Rowbotham: "no great distance above the earth's surface").\nBoth towns photographed totality at once. Their sight lines to the Moon cross ${Math.round(h).toLocaleString()} mi up ${Math.round(Dsep).toLocaleString()} mi apart: |O₁O₂| × (1 − ${h.toFixed(0)} ÷ ${M.H.toFixed(0)}).\nOne body covering the Moon for both must be at least ${Math.round(Dsep).toLocaleString()} + 32 × ${f.toFixed(3)} = ${Math.round(Dsep+32*f).toLocaleString()} mi wide, so its edge is a curve of radius 1 + ${Math.round(Dsep)} ÷ (2 × 16 × ${f.toFixed(3)}) = ${ratio.toFixed(1)} Moon radii.\nRule: ${LE26.kU.toFixed(2)} ± 10% Moon radii (NASA umbra 0.7018° ÷ Moon 0.2603°).`,
+      detail:{h,Dsep,ratio}}}
+  const fit=M.bLE==='fit';let k,q;
+  if(fit){k=(rpT-ruT)/(2*g.rs);q=1/(1+k)}else{q=M.bQ;k=(1-q)/q}
+  const rb=(ruT+g.rs*k)/(1+k),rp=rb+(g.rs+rb)*k,ratioP=rp/g.rm,pos=add(g.Sp,mul(sub(g.Mp,g.Sp),q)),under=Math.hypot(pos[0],pos[1]);
+  const math=head+`${fit?'Placed where both measured shadow sizes come out (2 settings fitted to 2 numbers)':`Shadow object ${(q*100).toFixed(0)}% of the way from the Sun to the Moon (Flat Earth Society wiki: it "orbits close to the sun")`}: ${Math.round(q*g.dSM).toLocaleString()} mi from the Sun, ${Math.round((1-q)*g.dSM).toLocaleString()} mi from the Moon (ratio k = ${k.toFixed(3)})\n`+
+    `Size fitted to the umbra: dark radius 2.696 × 16 = ${ruT.toFixed(1)} mi on the Moon → body radius (${ruT.toFixed(1)} + 16 × ${k.toFixed(3)}) ÷ (1 + ${k.toFixed(3)}) = ${rb.toFixed(1)} mi (${(2*rb).toFixed(1)} mi wide)\n`+
+    `Penumbra it then casts: ${rb.toFixed(1)} + (16 + ${rb.toFixed(1)}) × ${k.toFixed(3)} = ${rp.toFixed(1)} mi = ${ratioP.toFixed(2)} Moon radii; NASA ${LE26.kP.toFixed(2)} (1.2396° ÷ 0.2603°)\n`+
+    `A shadow on the Moon is the same for every viewer, so totality is simultaneous for Utah and Ho Chi Minh City (matches the photos). No orbit is published, so no contact times are predicted.`;
+  if(fit)return {s:'ns',v:'fitted, not predicted',m:math+`\nBoth sizes were used to place it, so nothing is left to test. Not scorable. It would sit over a point ${Math.round(under).toLocaleString()} mi from the North Pole, ${Math.round(M.H).toLocaleString()} mi up.`,detail:{q,rb,rp,ratioP}};
+  const ok=ratioP>=LE26.kP*lo&&ratioP<=LE26.kP*hi;return {s:ok?'ok':'bad',v:`penumbra ${ratioP.toFixed(1)} × Moon`,m:math+`\nRule: ${LE26.kP.toFixed(2)} ± 10%`,detail:{q,rb,rp,ratioP}}}
+function lunarGlobe(A){const e=A.SearchLunarEclipse(new Date(Date.UTC(2026,2,1))),pk=e.peak.date.getTime(),U=[-e.sd_partial,-e.sd_total,e.sd_total,e.sd_partial].map(m=>pk+m*6e4);
+  const hms=ms=>new Date(ms).toISOString().slice(11,19),toS=x=>{const [h,m,s_]=x.split(':').map(Number);return h*3600+m*60+s_},offs=U.map((u,i)=>Math.abs(((u/1000)%86400)-toS(LE26.U[i]))/60);
+  const t=A.MakeTime(e.peak.date),dm=len(Object.values(A.GeoVector(A.Body.Moon,t,true)).slice(0,3))*A.KM_PER_AU,ds=len(Object.values(A.GeoVector(A.Body.Sun,t,true)).slice(0,3))*A.KM_PER_AU;
+  const pm=Math.asin(6378.14/dm)/D,ps=Math.asin(6378.14/ds)/D,ss=Math.asin(R_SUN_KM/ds)/D,ru=1.02*(pm+ps-ss),rp=1.02*(pm+ps+ss),sm=Math.asin(1737.4/dm)/D;
+  const alts=LE26.obs.map(o=>{const ob=new A.Observer(o.lat,o.lon,0),eq=A.Equator(A.Body.Moon,e.peak.date,ob,true,true);return A.Horizon(e.peak.date,ob,eq.ra,eq.dec,'normal').altitude});
+  const kU=ru/sm,kP=rp/sm,ok=Math.max(...offs)<=TOL9.minutes&&Math.abs(kU/LE26.kU-1)<=TOL9.ratio&&Math.abs(kP/LE26.kP-1)<=TOL9.ratio&&alts.every(a=>a>0);
+  return {s:ok?'ok':'bad',v:`contacts within ${Math.max(...offs).toFixed(1)} min`,U,m:`Astronomy Engine: U1 ${hms(U[0])}, U2 ${hms(U[1])}, U3 ${hms(U[2])}, U4 ${hms(U[3])} UT; NASA ${LE26.U.join(', ')} (UT = TD − 72.1 s)\nOff by ${offs.map(x=>x.toFixed(1)).join(', ')} min (rule: 2 min)\nEarth's shadow at the Moon (${Math.round(dm).toLocaleString()} km), 2% for the air: umbra 1.02 × (${pm.toFixed(4)} + ${ps.toFixed(4)} − ${ss.toFixed(4)}) = ${ru.toFixed(4)}°, penumbra ${rp.toFixed(4)}°; Moon ${sm.toFixed(4)}°\nRatios ${kU.toFixed(2)} and ${kP.toFixed(2)} Moon radii vs NASA ${LE26.kU.toFixed(2)} and ${LE26.kP.toFixed(2)} (rule: ±10%). The shadow edge is an arc of Earth's round shadow.\nMoon altitude at mid-eclipse: Price, Utah ${alts[0].toFixed(1)}°, Ho Chi Minh City ${alts[1].toFixed(1)}° (both above the horizon, same instant)`}}
+// T10: total solar eclipse of Aug 2, 2027 (upcoming; not scored). ecl = data/eclipse-2027-08-02.json
+function solarPredict(A,M,ecl){if(!ecl)return {s:'up',v:'…',m:'Loading the eclipse path…'};
+  if(M.kind==='globe'){const c=ecl.cities;return {s:'up',v:`Luxor ${Math.floor(c[0].dur/60)}m ${c[0].dur%60}s`,m:`NASA/Espenak: greatest eclipse 10:06:37 UT at 25°30.2′ N, 33°11.0′ E, 6m 22.6s, path 257.7 km.\nAstronomy Engine, totality: ${c.slice(0,7).concat(c.slice(-1)).map(q=>`${q.n} ${Math.floor(q.dur/60)}m ${String(q.dur%60).padStart(2,'0')}s from ${q.start} UT`).join('; ')}.\nCheckable on the day: time totality at these places, and note who sees it at all.`}}
+  if(M.kind!=='black')return {s:'up',v:'no prediction',m:'No body in this model passes in front of the Sun, so it predicts no eclipse path or duration.'};
+  // a dark body (Rahu-like) under the flat Sun casts the shadow; its track is laid on NASA's path mapped to the disk (the most favorable choice)
+  const H=M.H,hb=Math.min(M.bH2||H/2,H*0.95),kk=hb/(H-hb),C=ecl.center.map(q=>feXY(q[1],q[2])),N_=ecl.north.map(q=>feXY(q[0],q[1])),S_=ecl.south.map(q=>feXY(q[0],q[1]));
+  const near=(lat,lon)=>{const p=feXY(lat,lon);let bi=0,bd=1e18;for(let i=0;i<C.length;i++){const d=Math.hypot(p[0]-C[i][0],p[1]-C[i][1]);if(d<bd){bd=d;bi=i}}const i0=Math.max(0,bi-1),i1=Math.min(C.length-1,bi+1);
+    const tx=C[i1][0]-C[i0][0],ty=C[i1][1]-C[i0][1],tl=Math.hypot(tx,ty),dmin=(ecl.center[i1][0]-ecl.center[i0][0]);const perp=Math.abs((p[0]-C[bi][0])*ty-(p[1]-C[bi][1])*tx)/tl;
+    const w=Math.hypot(N_[bi][0]-S_[bi][0],N_[bi][1]-S_[bi][1]);return {i:bi,perp,v:tl/dmin,w}};
+  const L0=near(25.687,32.639),W=L0.w,Db=(W+2*M.rSun*kk)/(1+kk),rows=[];
+  for(const c of ecl.cities){const q=near(c.la,c.lo),half=W/2,ch=q.perp<half?2*Math.sqrt(half*half-q.perp*q.perp):0,dur=ch/q.v*60;
+    rows.push(`${c.n}: flat ${ch?`${Math.floor(dur/60)}m ${String(Math.round(dur%60)).padStart(2,'0')}s`:'partial only'} (NASA path ${Math.round(q.w)} mi wide here on the disk), globe ${Math.floor(c.dur/60)}m ${String(c.dur%60).padStart(2,'0')}s`)}
+  return {s:'up',v:`Luxor ${(()=>{const d=W/L0.v*60;return `${Math.floor(d/60)}m ${String(Math.round(d%60)).padStart(2,'0')}s`})()}`,m:`A dark body ${Math.round(hb).toLocaleString()} mi up under the ${Math.round(H).toLocaleString()} mi Sun [Guessing: no published height or orbit; Rahu is described as "completely black … about the same distance as we think the moon is" (krishna.org)].\nIts shadow is laid along NASA's center line drawn on the disk (the most favorable track) and sized to NASA's width at Luxor: ${Math.round(W)} mi on the disk → body ${Db.toFixed(1)} mi wide (umbra width = D − (32 − D) × ${kk.toFixed(3)}).\nA fixed-size shadow keeps that width; on the disk NASA's path widens and narrows, so the two predictions part ways:\n${rows.join('\n')}\nCheckable on the day (Aug 2, 2027).`}}
+
 // ---------- the scorecard: one rule per test, the same for every model
 const CITIES={Sydney:{lat:-33.8688,lon:151.2093,tz:11,tzn:'AEDT',rise:'05:40',set:'20:05',src:'timeanddate'},
   'Buenos Aires':{lat:-34.6037,lon:-58.3816,tz:-3,tzn:'ART',rise:'05:37',set:'20:06',src:'timeanddate'},
@@ -213,7 +338,7 @@ const CITIES={Sydney:{lat:-33.8688,lon:151.2093,tz:11,tzn:'AEDT',rise:'05:40',se
   'New York':{lat:40.7128,lon:-74.0060,tz:-5,tzn:'EST',rise:'07:16',set:'16:31',src:'timeanddate'},
   Tokyo:{lat:35.6581,lon:139.7414,tz:9,tzn:'JST',rise:'06:47',set:'16:31',src:'NAOJ'}};
 const OSTIA={lat:41.735,lon:12.282,tz:1};
-const TOL={eqAz:1.5,timeMin:10,sizeLo:0.95,sizeHi:1.05,durLo:171,durHi:209,ghost:1/MOON_SUN,night:1e-6};
+const TOL={iou:0.90,eqAz:1.5,timeMin:10,sizeLo:0.95,sizeHi:1.05,durLo:171,durHi:209,ghost:1/MOON_SUN,night:1e-6};
 const hm=(ms,tz)=>{const d=new Date(ms+tz*3600e3);return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
 const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const f1=x=>x==null?'—':x.toFixed(1),f2=x=>x.toFixed(2);
@@ -222,7 +347,7 @@ function scoreFlat(A,M,opt){opt=opt||{};const out={};
   // T1 Sun's size at sunset / at noon, Ostia, Feb 2 2011
   {const t0=Date.UTC(2011,1,2,-OSTIA.tz),d=flatDay(A,M,OSTIA.lat,OSTIA.lon,t0,4);let mx=null;for(const q of d.samples)if(q.vis&&(!mx||q.el>mx.el))mx=q;
    if(!d.set||!mx)out.T1={s:'ns',v:d.always?'Sun never sets here that day':'Sun never up',m:'No sunset in this model at Ostia on Feb 2, 2011, so there is no sunset size to compare.'};
-   else{const r=d.set.diam/mx.diam;out.T1={s:r>=TOL.sizeLo&&r<=TOL.sizeHi?'ok':'bad',v:`${r.toFixed(3)} ×`,m:`Noon: slant distance ${Math.round(mx.L).toLocaleString()} mi → 2·atan(${M.rSun} ÷ ${Math.round(mx.L)}) = ${mx.diam.toFixed(3)}°\nSunset (${hm(d.set.t,OSTIA.tz)} CET, ${d.set.cause==='cone'?'spotlight edge':'horizon'}): slant ${Math.round(Math.hypot(M.H,flatDist(A,M,OSTIA,d.set.t))).toLocaleString()} mi → ${d.set.diam.toFixed(3)}°\nRatio ${d.set.diam.toFixed(3)} ÷ ${mx.diam.toFixed(3)} = ${r.toFixed(3)} (rule: 0.95 to 1.05)`}}}
+   else{const r=d.set.diam/mx.diam;out.T1={s:r>=TOL.sizeLo&&r<=TOL.sizeHi?'ok':'bad',v:`${r.toFixed(3)} ×`,m:`${M.kind==='refl'?`Noon: image of the source in the dome, light path ${Math.round(mx.L).toLocaleString()} mi, size ${mx.diam.toFixed(3)}° (mirror magnification included)\nSunset (${hm(d.set.t,OSTIA.tz)} CET, ${d.set.cause==='cone'?'image ends high in the sky':'image reaches the horizon'}): size ${d.set.diam.toFixed(3)}°`:`Noon: slant distance ${Math.round(mx.L).toLocaleString()} mi → 2·atan(${M.rSun} ÷ ${Math.round(mx.L)}) = ${mx.diam.toFixed(3)}°\nSunset (${hm(d.set.t,OSTIA.tz)} CET, ${d.set.cause==='cone'?'spotlight edge':d.set.cause==='dark'?'black sun\'s dark circle':'horizon'}): slant ${Math.round(Math.hypot(M.H,flatDist(A,M,OSTIA,d.set.t))).toLocaleString()} mi → ${d.set.diam.toFixed(3)}°`}\nRatio ${d.set.diam.toFixed(3)} ÷ ${mx.diam.toFixed(3)} = ${r.toFixed(3)} (rule: 0.95 to 1.05)`}}}
   // T2 equinox: rises due east, sets due west
   {const rows=[];let ok=true;for(const [k,c] of Object.entries(CITIES)){const t0=Date.UTC(2027,2,20,-c.tz),d=flatDay(A,M,c.lat,c.lon,t0,4);
      if(!d.rise||!d.set){ok=false;rows.push(`${k}: ${d.always?'never sets':'never rises'}`);continue}
@@ -241,19 +366,23 @@ function scoreFlat(A,M,opt){opt=opt||{};const out={};
   // T5 sunset is bottom-first through the horizon; Ostia Feb 2 2011 took 190 ± 1 s
   {const t0=Date.UTC(2011,1,2,-OSTIA.tz),d=flatDay(A,M,OSTIA.lat,OSTIA.lon,t0,4);
    if(!d.set)out.T5={s:'bad',v:'no sunset',m:'The Sun never goes below the horizon in this model that day.'};
-   else if(d.set.cause==='cone')out.T5={s:'bad',v:`goes out at ${f1(d.set.el)}°`,m:`The light ends at the spotlight edge while the Sun's center is still ${f1(d.set.el)}° above the horizon (atan(${M.H.toLocaleString()} ÷ ${Math.round(flatDist(A,M,OSTIA,d.set.t)).toLocaleString()})). Nothing crosses the horizon.`};
+   else if(d.set.cause!=='horizon')out.T5={s:'bad',v:`goes out at ${f1(d.set.el)}°`,m:M.kind==='refl'?`The image stops (no reflection path) while it is still ${f1(d.set.el)}° above the horizon. Nothing crosses the horizon.`:`The light ends at the ${d.set.cause==='dark'?'edge of the black sun\'s dark circle':'spotlight edge'} while the Sun's center is still ${f1(d.set.el)}° above the horizon (atan(${M.H.toLocaleString()} ÷ ${Math.round(flatDist(A,M,OSTIA,d.set.t)).toLocaleString()})). Nothing crosses the horizon.`};
    else{const du=flatSetDuration(A,M,OSTIA.lat,OSTIA.lon,d.set);const ok=du!=null&&du>=TOL.durLo&&du<=TOL.durHi;out.T5={s:ok?'ok':'bad',v:du==null?'—':`${Math.round(du)} s`,m:`Crosses the horizon bottom-first; lower limb gone → upper limb gone = ${du==null?'—':Math.round(du)} s (rule: 171–209 s, measured 190 ± 1 s)`}}}
   // T6 ghost suns at local noon, Dec 21 2025
-  {let worst=null,rows=[];for(const [k,c] of Object.entries(CITIES)){const t=Date.UTC(2025,11,21,12-c.tz),s=subsolar(A,new Date(t)),g=ghosts(M,sun3(M,s),obs3(c.lat,c.lon));
-     const b=g[0];if(b&&(!worst||b.flux>worst.flux))worst={...b,city:k};rows.push(`${k}: ${g.length?`${g.length} image(s), brightest ${b.flux.toExponential(2)} Sun at ${f1(b.el)}° up, az ${f1(b.az)}° (reflectance ${b.R.toFixed(3)}${b.tir?', total internal reflection':''})`:'none'}`)}
+  {let worst=null,rows=[];for(const [k,c] of Object.entries(CITIES)){const t=Date.UTC(2025,11,21,12-c.tz),s=subsolar(A,new Date(t)),g=ghostsFor(M,s,c);
+     const b=g[0];if(b&&(!worst||b.flux>worst.flux))worst={...b,city:k};rows.push(`${k}: ${g.length?`${g.length} ${M.kind==='refl'?'extra image(s) besides the main one':'image(s)'}, brightest ${b.flux.toExponential(2)} Sun at ${f1(b.el)}° up, az ${f1(b.az)}°${b.R!=null?` (reflectance ${b.R.toFixed(3)}${b.tir?', total internal reflection':''})`:''}`:'none'}`)}
    const ok=!worst||worst.flux<=TOL.ghost;out.T6={s:ok?'ok':'bad',v:worst?`${worst.flux.toExponential(1)} Sun`:'none',m:rows.join('\n')+`\nRule: no image brighter than the full Moon, 1 ÷ ${Math.round(MOON_SUN).toLocaleString()} = ${TOL.ghost.toExponential(2)} of the Sun`}}
   // T7 night is dark: local midnight, Dec 21 2025 (direct Sun + light returned by the dome, traced)
   {const rows=[];let worst=0;const nightInd=opt.nightInd||{};for(const [k,c] of Object.entries(CITIES)){const t=Date.UTC(2025,11,21,-c.tz),s=subsolar(A,new Date(t)),v=directView(M,s,c.lat,c.lon);
      const ind=nightInd[k]!=null?nightInd[k]:0,tot=(v.vis?v.bright:0)+ind;worst=Math.max(worst,tot);rows.push(`${k}: direct ${v.vis?v.bright.toExponential(2):'0'}, returned (night-side mean at ${k} midnight) ${ind?ind.toExponential(2):'0'} → ${tot?tot.toExponential(2):'0'}`)}
    out.T7={s:worst<=TOL.night?'ok':'bad',v:worst?`${worst.toExponential(1)}`:'0',m:rows.join('\n')+'\n(fraction of the Sun overhead)\nRule: ≤ 1e-6. Measured: moonless clear night 0.002 lux ÷ direct sun 32,000–100,000 lux ≈ 2e-8 to 6e-8'}}
+  // T8 day-night line: overlap of the model's dark area with the globe's night, three dates
+  {const r=DN_TIMES.map(ms=>({ms,...dayNight(A,M,ms)})),lo=Math.min(...r.map(q=>q.iou));
+   out.T8={s:lo>=TOL.iou?'ok':'bad',v:`overlap ${(lo*100).toFixed(0)}%`,m:r.map(q=>`${new Date(q.ms).toISOString().slice(0,10)} 12:00 UT: model dark ${(q.modelNight*100).toFixed(0)}% of the disk, globe night ${(q.globeNight*100).toFixed(0)}%, overlap ÷ either = ${(q.iou*100).toFixed(1)}% (${q.n} grid points)`).join('\n')+`\nRule: overlap ≥ ${TOL.iou*100}% at all three${M.kind==='black'?`\nDark circle radius ${Math.round(M.bR).toLocaleString()} mi around the point opposite the Sun`:''}`}}
+  out.T9=lunarCheck(A,M);out.T10=solarPredict(A,M,opt.ecl);
   return out}
 function flatDist(A,M,o,ms){const s=subsolar(A,new Date(ms)),p=feXY(o.lat,o.lon),q=feXY(s.lat,s.lon);return Math.hypot(p[0]-q[0],p[1]-q[1])}
-function scoreGlobe(A){const out={},D1=2*R_SUN_KM;
+function scoreGlobe(A,opt){const out={},D1=2*R_SUN_KM;
   {const ob=new A.Observer(OSTIA.lat,OSTIA.lon,0),ss=A.SearchRiseSet(A.Body.Sun,ob,-1,new Date(Date.UTC(2011,1,2,6)),1).date,tr=A.SearchHourAngle(A.Body.Sun,ob,0,new A.AstroTime(new Date(Date.UTC(2011,1,2,0)))).time.date;
    const a=globeView(A,ss,OSTIA.lat,OSTIA.lon),b=globeView(A,tr,OSTIA.lat,OSTIA.lon),r=a.diam/b.diam;
    out.T1={s:'ok',v:`${r.toFixed(4)} ×`,m:`Distance at noon ${b.au.toFixed(6)} AU, at sunset ${a.au.toFixed(6)} AU\nSize ${(b.diam*3600).toFixed(1)}″ → ${(a.diam*3600).toFixed(1)}″, ratio ${r.toFixed(4)} (rule: 0.95 to 1.05)`}}
@@ -267,9 +396,11 @@ function scoreGlobe(A){const out={},D1=2*R_SUN_KM;
   out.T6={s:'ok',v:'none',m:'No dome, so no reflected Sun.'};
   {const rows=[];let worst=0;for(const [k,c] of Object.entries(CITIES)){const g=globeView(A,new Date(Date.UTC(2025,11,21,-c.tz)),c.lat,c.lon),dir=g.el>-0.833?Math.max(0,Math.sin(g.el*D)):0;worst=Math.max(worst,dir);rows.push(`${k}: direct ${dir?dir.toExponential(2):'0'} (Sun ${g.el.toFixed(1)}°), returned 0 (no dome) → ${dir?dir.toExponential(2):'0'}`)}
    out.T7={s:worst<=TOL.night?'ok':'bad',v:worst?worst.toExponential(1):'0',m:rows.join('\n')+'\n(fraction of the Sun overhead)\nRule: ≤ 1e-6, the same rule as the flat columns'}}
+  out.T8={s:'ok',v:'overlap 100%',m:'The night line is the globe\'s own (Sun\'s center 0.833° below the horizon); T4 checks it against published sunrise and sunset tables.'};
+  out.T9=lunarGlobe(A);out.T10=solarPredict(A,{kind:'globe'},opt&&opt.ecl);
   return out}
 
-const api={nightReturned,inCone,CITIES,OSTIA,TOL,scoreFlat,scoreGlobe,flatDist,hm,D,MI,RIM,R_E,R_SUN_KM,N,MOON_SUN,feXY,subsolar,defaults,hLayer,nTop,gradOf,refrRun,refrElev,directView,globeView,globeEvents,globeSetDuration,
+const api={ghostsFor,DN_TIMES,gridPts,globeNight,dayNight,blackFit,LE26,sublunar,lunarFlat,lunarCheck,lunarGlobe,solarPredict,reflDefaults,reflGeom,reflSource,reflImages,reflDirect,reflView,reflPathOK,insideEll,SUN_OMEGA,blackDefaults,antisolar,inDark,blackView,nightReturned,inCone,CITIES,OSTIA,TOL,scoreFlat,scoreGlobe,flatDist,hm,D,MI,RIM,R_E,R_SUN_KM,N,MOON_SUN,feXY,subsolar,defaults,hLayer,nTop,gradOf,refrRun,refrElev,directView,globeView,globeEvents,globeSetDuration,
   flatDay,flatSetDuration,fresnel,shellR,domeR,domeHit,domeN,reflect,refract,ghosts,obs3,sun3,Tracer,sidePaths,azAt};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DomeLight=api;
 })(typeof window!=='undefined'?window:globalThis);
