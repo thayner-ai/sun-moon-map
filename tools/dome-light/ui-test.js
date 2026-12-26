@@ -48,7 +48,7 @@ for(const vp of [{name:'phone',viewport:{width:412,height:915},deviceScaleFactor
   // back to defaults for the score screenshots
   await click('#hseg button[data-h="3000"]');await pg.locator('#dS').fill('32');await pg.locator('#dS').dispatchEvent('change');await click('#alApp');await click('#mseg button[data-m=snow]');await pg.selectOption('#inside','water');await pg.selectOption('#inside','air');
   await click('#dseg button[data-d=dec]');await pg.selectOption('#town','New York');
-  await pg.waitForFunction(()=>document.getElementById('scS').textContent.startsWith('Scored'),null,{timeout:60000});
+  await pg.waitForTimeout(1500);await pg.waitForFunction(()=>document.getElementById('scS').textContent.startsWith('Scored'),null,{timeout:60000});
   await click('#tests button.chip[data-t=T2][data-k=none]');ok(!(await pg.locator('#mx-T2').isHidden()),'chip opens');
   await pg.locator('#c4').screenshot({path:shots+`dome-${vp.name}-town.png`});await pg.locator('#c5').screenshot({path:shots+`dome-${vp.name}-score.png`});
   for(const id of ['c6','c7','c8']){await click(`#${id}>summary`)}ok(await pg.evaluate(()=>document.getElementById('c8').open),'details open');
