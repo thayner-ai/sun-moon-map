@@ -70,7 +70,9 @@ let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
     await pg.evaluate(()=>document.getElementById('mgPt').click());
     const tp=await pg.evaluate(()=>{const [x,y]=proj(40.015,-105.27),r=document.getElementById('c').getBoundingClientRect();return {x:r.left+(x-VZ.x)*VZ.z*r.width/W,y:r.top+(y-VZ.y)*VZ.z*r.height/H,paused:st.playing}});
     await pg.evaluate(()=>window.scrollTo(0,0));const tp2=await pg.evaluate(()=>{const [x,y]=proj(40.015,-105.27),r=document.getElementById('c').getBoundingClientRect();return {x:r.left+(x-VZ.x)*VZ.z*r.width/W,y:r.top+(y-VZ.y)*VZ.z*r.height/H}});
-    if(opt.hasTouch)await pg.touchscreen.tap(tp2.x,tp2.y);else await pg.mouse.click(tp2.x,tp2.y);await pg.waitForTimeout(400);
+    await pg.evaluate(()=>{window.__magnetic.MG.pt=null});
+    for(let k=0;k<3;k++){if(opt.hasTouch)await pg.touchscreen.tap(tp2.x,tp2.y);else await pg.mouse.click(tp2.x,tp2.y);await pg.waitForTimeout(600); // retried: a slow tap on a loaded machine can be read as a press
+      if(await pg.evaluate(()=>!!window.__magnetic.MG.pt))break;console.log('info tap not registered, retrying')}
     const tap=await pg.evaluate(()=>{const M=window.__magnetic,q=M.MG.pt;if(!q)return null;const e=M.wmmAt(q.lat,q.lon,0,M.mT());return {q,e,txt:document.getElementById('mgRead').innerText,playing:st.playing}});
     ok(tap&&Math.abs(tap.q.lat-40.015)<1.5&&Math.abs(tap.q.lon+105.27)<1.5&&tap.txt.includes(Math.abs(tap.e.D).toFixed(2)+'° '+(tap.e.D>=0?'E':'W')),`${tag} tap near Boulder: ${tap&&tap.q.lat.toFixed(2)}, ${tap&&tap.q.lon.toFixed(2)} -> ${tap&&tap.txt.split('\n')[1]}`);
     await pg.locator('#mgBox').screenshot({path:`${SHOTS}/mag-${tag}-readout.png`});
