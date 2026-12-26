@@ -166,7 +166,7 @@ Accessed Dec 26, 2026. Phase lists read from the USGS ComCat phase-data QuakeML 
 | Fiji quake | 2018-08-19 00:19:40.67 UTC, 18.1125° S, 178.153° W, 600 km, Mww 8.2 | https://earthquake.usgs.gov/earthquakes/eventpage/us1000gcii ; phases https://earthquake.usgs.gov/product/phase-data/us1000gcii/us/1540657326040/quakeml.xml (station codes for key picks from the same file's pick elements) | Catalog / observation |
 | Bolivia quake | 1994-06-09 00:33:16.23 UTC, 13.841° S, 67.553° W, 631.3 km, Mw 8.2 | https://earthquake.usgs.gov/earthquakes/eventpage/usp0006dzc ; phases https://earthquake.usgs.gov/product/phase-data/usp0006dzc/us/1415321740300/quakeml.xml | Catalog / observation |
 | Okhotsk boundary picks | last direct P SDDR 97.24° (res 0.0 s), BFZ 97.22°; first Pdif TAM 97.83° (−1.7 s) | Okhotsk phase data | Observation (label by NEIC) |
-| Fiji boundary picks | last direct P II.FFC 96.884° (−0.5 s); first Pdif NM.MGMO 97.544°; next pick KR.FRU1 PKPdf 114.608° | Fiji phase data | Observation (label by NEIC) |
+| Fiji boundary picks | last direct P II.FFC 96.884° (−0.5 s); first Pdif NM.MGMO 97.544°; next P-family pick KR.FRU1 PKPdf 114.608° | Fiji phase data | Observation (label by NEIC) |
 | Bolivia boundary picks | last direct P MMB 99.99° (0.5 s); first Pdiff UZH 100.15° (1.0 s) | Bolivia phase data | Observation (label by NEIC) |
 | Textbook shadow | no direct P 104°–140°; S stopped by the liquid core | https://www.usgs.gov/media/images/shadowzonegif | Agency |
 | S shadow | S not seen beyond ~103° | https://www.iris.edu/hq/inclass/animation/206 | Education |

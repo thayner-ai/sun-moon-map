@@ -244,7 +244,7 @@ function draw(){
     `${mode==='g'?'Globe':'Flat'} ring: ${u(mode==='g'?fg:ff)} ± ${mode==='g'?tol+'°':fmt(tm)+' mi'} → ${nW} station${nW===1?'':'s'} on the wrong side`+(q.role==='fit'?' (this is the fit quake).':'.');
   if(mode==='f'){const r1=(90-q.lat)*MI,r2=(90-fd.lat)*MI;let dl=Math.abs(fd.lon-q.lon);if(dl>180)dl=360-dl;
     t+=`\n${fd.c}: r₁ = (90 − ${q.lat}) × 69.09 = ${fmt(r1)} mi; r₂ = (90 − ${fd.lat}) × 69.09 = ${fmt(r2)} mi; Δλ = ${fmt(dl,3)}°\n  d = √(${fmt(r1)}² + ${fmt(r2)}² − 2·${fmt(r1)}·${fmt(r2)}·cos ${fmt(dl,3)}°) = ${fmt(Math.sqrt(r1*r1+r2*r2-2*r1*r2*Math.cos(dl*Math.PI/180)))} mi (globe ${fmt(fd.g,2)}° = ${fmt(fd.g*MI)} mi)`;
-    if(S.some(s=>s.pole))t+=`\nNot drawn on the disk: ${S.filter(s=>s.pole).map(s=>s.c).join(', ')} (within 1° of the South Pole, which the disk spreads around its whole rim).`;}
+    if(S.some(s=>s.pole))t+=`\nNot drawn on the disk: ${S.filter(s=>s.pole).map(s=>/^\d+$/.test(s.c)?'pick '+s.c:s.c).join(', ')} (within 1° of the South Pole, which the disk spreads around its whole rim).`;}
   $('read').textContent=t;
 }
 })();
