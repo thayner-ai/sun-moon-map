@@ -4087,6 +4087,315 @@ registerPlugin({name:'sats',
 })();
 
 }
+{/* plugin 78-volcanoes.js */
+// Plugin "volcanoes": 🌋 Volcanoes & plates layer (off by default), drawn on every map view through proj() (all flat views, Route true,
+// Sun fixed, zoom, and the 🌐 Globe texture, since the globe runs plugin draw on its equirectangular canvas). Data: data/volcanoes.json, built by
+// tools/volcanoes/build.py and fetched the first time the layer is turned on:
+//  * volcanoes: Smithsonian Global Volcanism Program, Volcanoes of the World 5.3.4, Basic List of Holocene Volcanoes (1,222 volcanoes)
+//  * plate boundaries: Bird (2003) PB2002 steps (5,824 steps, 260,795 km), colored by type: convergent (SUB subduction, OCB/CCB collision),
+//    divergent (OSR spreading ridge, CRB continental rift), transform (OTF/CTF); land vs underwater from the app's own LAND polygons
+//  * trenches: published deepest points (multibeam surveys where available, cited one by one) with the app's ETOPO 2022 readout next to them
+//  * plate motion: JPL GNSS station velocities (IGS14), measured; PB2002's relative speeds on a boundary tap are model values (labeled)
+//  * "iron rivers" ring test: are volcanoes, trenches and ridges laid out on rings around the North Pole (flat model r = (90 − lat) × 69.09 mi),
+//    or along the plate-boundary network? Numbers precomputed by build.py (200 ring-shuffles); the flat-plane count is re-checked in the browser.
+// One tap tool at a time (🔎 Identify turns the others off; they turn it off), as 75-schumann's "Pick a source".
+(function(){
+  const VP={on:false,vol:true,bnd:true,trn:true,rdg:true,gps:false,rings:false,color:'set',picking:false,data:null,loading:false,err:'',
+    sel:null,lastUI:0,ms:0,draws:0,check:null,openTest:false};
+  const MI=69.09,KMMI=1.609344,FT=3.28084,RKM=6371.0;
+  const SETC={subduction:'#e8590c',rift:'#1098ad',intraplate:'#9c36b5',unknown:'#adb5bd'};
+  const RECC={'1900':'#e03131',ce:'#f59f00',bce:'#868e96',unknown:'#dee2e6'};
+  const RECN={'1900':'since 1900 CE','ce':'1 CE to 1899 CE','bce':'before 1 CE (Holocene)',unknown:'no dated eruption (Unknown)'};
+  const KINDC={convergent:'#c92a2a',divergent:'#1971c2',transform:'#2b8a3e'};
+  const CK={SUB:'convergent',OCB:'convergent',CCB:'convergent',OSR:'divergent',CRB:'divergent',OTF:'transform',CTF:'transform'};
+  const CN={SUB:'subduction zone (convergent)',OCB:'oceanic collision (convergent)',CCB:'continental collision (convergent)',OSR:'oceanic spreading ridge (divergent)',
+    CRB:'continental rift (divergent)',OTF:'oceanic transform fault',CTF:'continental transform fault'};
+  const sg=s=>s.startsWith('Subduction')?'subduction':s.startsWith('Rift')?'rift':s.startsWith('Intraplate')?'intraplate':'unknown';
+  const n0=v=>Math.round(v).toLocaleString('en-US'),pct=(a,b)=>(a/b*100).toFixed(1)+'%';
+  const ftm=m=>`${n0(m)} m (${n0(m*FT)} ft)`;
+  // --- data ---
+  async function load(){
+    if(VP.data||VP.loading)return;VP.loading=true;VP.err='';ui();
+    try{const r=await fetch('data/volcanoes.json');if(!r.ok)throw new Error('HTTP '+r.status);prep(await r.json())}
+    catch(e){VP.err='Could not load the volcano and plate data ('+e.message+').';console.warn('volcanoes',e)}
+    finally{VP.loading=false;ui()}
+  }
+  function prep(j){
+    const v=j.v.map(r=>({n:r[0],name:r[1],ctry:r[2],lat:r[3],lon:r[4],el:r[5],type:j.types[r[6]],le:r[7],rc:r[8],ts:j.sets[r[9]],sg:sg(j.sets[r[9]])}));
+    const s=j.s.map(r=>({a:[r[0],r[1]],b:[r[2],r[3]],c:j.cls[r[4]],L:r[5],v:r[6],pb:r[7],land:!!r[8]}));
+    for(const q of s)q.k=CK[q.c];
+    const inT=new Uint8Array(s.length);j.trenches.forEach((t,i)=>{if(t.id!=='factorian')for(const k of t.steps)inT[k]=i+1});
+    VP.data={...j,v,s,inT};ui();
+  }
+  // --- geometry helpers ---
+  function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
+    const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
+    const lo2=lon*D2R+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));
+    return [la2/D2R,((lo2/D2R)%360+540)%360-180]}
+  const hidden=lat=>isFit()&&lat<-60;
+  const jumpOf=()=>st.proj==='flat'?W/2:isRoute()?R/2:Infinity;
+  function seg(c,a,b,J){ // one boundary step as a path piece (skips seams and the Best-fit cut at 60° S)
+    if(hidden(a[0])||hidden(b[0]))return;const p=proj(a[0],a[1]),q=proj(b[0],b[1]);
+    if(!isFinite(p[0])||!isFinite(q[0])||Math.abs(p[0]-q[0])>J||Math.abs(p[1]-q[1])>J)return;c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);
+  }
+  function latRing(c,lat){ // a circle of latitude (on the pole-centered flat maps: a ring r = (90 − lat) × 69.09 mi around the pole)
+    const J=jumpOf();let px=null,py=null;c.beginPath();
+    for(let i=0;i<=360;i++){const lo=-180+i;if(hidden(lat)){break}const [x,y]=proj(lat,lo);if(!isFinite(x)){px=null;continue}
+      if(px===null||Math.abs(x-px)>J||Math.abs(y-py)>J)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+    c.stroke();
+  }
+  // --- drawing ---
+  function draw(c,p){
+    if(!VP.on||!VP.data)return;const t0=performance.now(),D=VP.data,J=jumpOf();c.save();
+    if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+    c.lineCap='round';c.lineJoin='round';
+    if(VP.rings){c.setLineDash([6,6]);c.strokeStyle='rgba(8,96,92,.75)';c.lineWidth=1.6;
+      for(let r=1000;r<=12000;r+=1000)latRing(c,90-r/MI);c.setLineDash([])}
+    const showB=VP.bnd,showR=VP.rdg,showT=VP.trn;
+    if(showB||showR||showT){
+      // land casing under the boundary lines (on land vs underwater)
+      if(showB||showR){c.beginPath();for(const q of D.s)if(q.land&&(showB||q.k==='divergent'))seg(c,q.a,q.b,J);c.strokeStyle='rgba(176,124,48,.42)';c.lineWidth=7;c.stroke()}
+      for(const k of ['transform','divergent','convergent']){
+        if(!showB&&!(k==='divergent'&&showR))continue;
+        c.beginPath();for(const q of D.s)if(q.k===k)seg(c,q.a,q.b,J);
+        c.strokeStyle=KINDC[k];c.lineWidth=k==='transform'?1.4:2;c.setLineDash(k==='transform'?[5,4]:[]);c.stroke()}
+      c.setLineDash([]);
+      if(showT){c.beginPath();for(let i=0;i<D.s.length;i++)if(D.inT[i])seg(c,D.s[i].a,D.s[i].b,J);c.strokeStyle='rgba(95,61,196,.9)';c.lineWidth=4.2;c.stroke();
+        const a=mk(6);c.fillStyle='#5f3dc4';c.strokeStyle='#fff';c.lineWidth=1.5;
+        for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);c.beginPath();c.moveTo(x-a,y-a*0.8);c.lineTo(x+a,y-a*0.8);c.lineTo(x,y+a*0.9);c.closePath();c.fill();c.stroke()}}
+    }
+    if(VP.gps){const k=0.9;c.strokeStyle='#0b7285';c.fillStyle='#0b7285';
+      for(const g of D.gps){if(hidden(g.lat))continue;const sp=Math.hypot(g.vn,g.ve),az=Math.atan2(g.ve,g.vn)/D2R,[x,y]=proj(g.lat,g.lon),[la2,lo2]=dest(g.lat,g.lon,az,1),[x2,y2]=proj(la2,lo2);
+        let dx=x2-x,dy=y2-y;const dl=Math.hypot(dx,dy);if(!dl||dl>J)continue;dx/=dl;dy/=dl;const L=mk(sp*k),ex=x+dx*L,ey=y+dy*L,h=mk(5);
+        c.lineWidth=4;c.strokeStyle='rgba(255,255,255,.85)';c.beginPath();c.moveTo(x,y);c.lineTo(ex,ey);c.stroke();
+        c.lineWidth=2;c.strokeStyle='#0b7285';c.beginPath();c.moveTo(x,y);c.lineTo(ex,ey);c.stroke();
+        c.beginPath();c.moveTo(ex+dx*h*0.4,ey+dy*h*0.4);c.lineTo(ex-dx*h+dy*h*0.6,ey-dy*h-dx*h*0.6);c.lineTo(ex-dx*h-dy*h*0.6,ey-dy*h+dx*h*0.6);c.closePath();c.fill();
+        c.beginPath();c.arc(x,y,mk(2.6),0,7);c.fill()}}
+    if(VP.vol){const a=mk(4.6),cols=VP.color==='set'?SETC:RECC,key=VP.color==='set'?'sg':'rc',groups={};
+      for(const v of D.v){if(hidden(v.lat))continue;(groups[v[key]]||(groups[v[key]]=[])).push(v)}
+      c.lineWidth=0.9;c.strokeStyle='rgba(29,36,48,.85)';
+      for(const g of Object.keys(cols)){const L=groups[g];if(!L)continue;c.beginPath();
+        for(const v of L){const [x,y]=proj(v.lat,v.lon);c.moveTo(x,y-a);c.lineTo(x+a*0.9,y+a*0.62);c.lineTo(x-a*0.9,y+a*0.62);c.closePath()}
+        c.fillStyle=cols[g];c.fill();c.stroke()}}
+    labels(c);
+    if(VP.sel&&!hidden(VP.sel.lat)){const [x,y]=proj(VP.sel.lat,VP.sel.lon);c.beginPath();c.arc(x,y,mk(11),0,7);c.lineWidth=2.5;c.strokeStyle='#1d2430';c.stroke();
+      c.beginPath();c.arc(x,y,mk(11)+2,0,7);c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke()}
+    c.restore();VP.ms=performance.now()-t0;VP.draws++;
+  }
+  function labels(c){
+    const D=VP.data,fs=fpx(12,11),z=VZ.z;c.textAlign='center';c.textBaseline='middle';
+    if(VP.bnd){c.font=`italic 600 ${fpx(12.5,11)}px system-ui`;
+      for(const P of D.plates){if(hidden(P.lat))continue;const [x,y]=proj(P.lat,P.lon);haloText(c,P.name.toUpperCase(),x,y,'rgba(73,80,87,.95)',fs*0.3,'rgba(255,255,255,.85)')}}
+    c.font=`600 ${fs}px system-ui`;
+    if(VP.rdg){const MAJOR=new Set(['Mid-Atlantic Ridge','East Pacific Rise','East African Rift','Iceland','Southwest Indian Ridge','Southeast Indian Ridge','Gakkel Ridge']);
+      for(const g of D.ridges){if(hidden(g.lat)||(z<1.6&&!MAJOR.has(g.name)))continue;const [x,y]=proj(g.lat,g.lon);
+        haloText(c,g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
+        if(z>=1.6){c.font=`${fpx(11,10)}px system-ui`;haloText(c,g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
+    if(VP.trn&&z>=1.8){for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);
+      haloText(c,`${t.deep==='deepest point'||t.deep.startsWith('unnamed')?t.name:t.deep} · ${n0(t.d)} m`,x,y+mk(6)+fs*0.8,'#3b2a8a',fs*0.3,'rgba(255,255,255,.92)')}}
+    if(VP.rings){c.font=`600 ${fpx(11.5,11)}px system-ui`;const lo=-30;
+      for(let r=1000;r<=12000;r+=1000){const la=90-r/MI;if(hidden(la))continue;const [x,y]=proj(la,lo);if(isFinite(x))haloText(c,n0(r)+' mi',x,y,'#08605c',fs*0.3,'rgba(255,255,255,.9)')}}
+  }
+  // --- identify (tap tool) ---
+  function nearest(q,mx,my){ // q: tapped lat/lon; mx,my: map units (null for 🌐 Globe taps, which give only lat/lon)
+    const D=VP.data,tol=mx==null?null:16*TXS/VZ.z;let best=null;
+    const gcd=(a,b)=>Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*D2R)*Math.sin(b.lat*D2R)+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((a.lon-b.lon)*D2R))))/D2R;
+    const score=(lat,lon,pri)=>{if(hidden(lat))return Infinity;if(mx==null){const d=gcd(q,{lat,lon});return d<1.6?d/1.6+pri:Infinity}
+      const [x,y]=proj(lat,lon),d=Math.hypot(x-mx,y-my);return d<=tol?d/tol+pri:Infinity};
+    const take=(sc,o)=>{if(sc<(best?best.sc:Infinity))best={sc,...o}};
+    if(VP.trn)for(const t of D.trenches)take(score(t.lat,t.lon,0),{kind:'trench',o:t,lat:t.lat,lon:t.lon});
+    if(VP.vol)for(const v of D.v)take(score(v.lat,v.lon,0.05),{kind:'volcano',o:v,lat:v.lat,lon:v.lon});
+    if(VP.gps)for(const g of D.gps)take(score(g.lat,g.lon,0.1),{kind:'gps',o:g,lat:g.lat,lon:g.lon});
+    if(VP.rdg)for(const g of D.ridges)take(score(g.lat,g.lon,0.3),{kind:'ridge',o:g,lat:g.lat,lon:g.lon});
+    if(VP.bnd||VP.rdg||VP.trn)D.s.forEach((s,i)=>{if(!VP.bnd&&!(VP.rdg&&s.k==='divergent')&&!(VP.trn&&D.inT[i]))return;
+      const la=(s.a[0]+s.b[0])/2,lo=Math.abs(s.a[1]-s.b[1])<180?(s.a[1]+s.b[1])/2:s.a[1];
+      take(score(la,lo,D.inT[i]&&VP.trn?0.4:0.6),{kind:D.inT[i]&&VP.trn?'trench':'step',o:D.inT[i]&&VP.trn?D.trenches[D.inT[i]-1]:s,step:s,lat:la,lon:lo})});
+    if(VP.rings&&!best){const r=(90-q.lat)*MI;best={kind:'ring',lat:q.lat,lon:q.lon,r}}
+    return best;
+  }
+  function selHTML(b){
+    if(!b)return '<div><span>Tap</span> nothing of this layer here (try closer to a marker or line)</div>';
+    const r=lat=>`${n0((90-lat)*MI)} mi`;
+    if(b.kind==='volcano'){const v=b.o,url=`https://volcano.si.edu/volcano.cfm?vn=${v.n}`;
+      return `<div><span>🌋 Volcano</span> <b>${esc(v.name)}</b> (${esc(v.ctry)}) · ${fmtPt(v.lat,v.lon)}</div>`+
+        `<div><span>Type</span> ${esc(v.type||'—')} · <span>summit</span> ${v.el==null?'—':ftm(v.el)}</div>`+
+        `<div><span>Last known eruption</span> ${esc(v.le)} <span>(GVP list of 22 Mar 2026; the GVP page has the latest)</span></div>`+
+        `<div><span>Tectonic setting</span> ${esc(v.ts||'not given')}</div>`+
+        `<div><span>Flat model</span> (90 − ${v.lat.toFixed(2)}) × 69.09 = ${r(v.lat)} from the North Pole · <a href="${url}" target="_blank" rel="noopener">GVP page ↗</a></div>`}
+    if(b.kind==='trench'){const t=b.o,f=t.pm?` ± ${t.pm}`:'',e5=t.etopo5,e25=t.etopo25;
+      return `<div><span>Trench</span> <b>${esc(t.name)}</b> · ${esc(t.deep)}</div>`+
+        `<div><span>Published depth</span> <b>${n0(t.d)}${f} m</b> (${n0(t.d*FT)} ft) at ${fmtPt(t.lat,t.lon)}${t.loc_note?` (${esc(t.loc_note)})`:''}</div>`+
+        `<div><span>Source</span> ${esc(t.src)}</div>`+
+        `<div><span>App's ETOPO 2022 grids</span> deepest 5′ cell within 0.25°: ${e5==null?'—':n0(-e5)+' m'} (${e5==null?'':((t.d+e5)/t.d*100).toFixed(1)+'% shallower'}); deepest 0.25° cell: ${e25==null?'—':n0(-e25)+' m'}. `+
+        `A grid cell is an average over its whole area (5′ ≈ 6 mi, 0.25° ≈ 17 mi across), and a trench floor is narrow, so the grid reads shallower than a ship's sounding of the deepest spot.</div>`+
+        `<div><span>Trench line</span> PB2002 ${t.line_cls.join('/')} steps, ${n0(t.km/KMMI)} mi (${n0(t.km)} km)${t.r?` · flat model: from ${n0(t.r[0])} to ${n0(t.r[1])} mi from the pole`:''}</div>`}
+    if(b.kind==='gps'){const g=b.o,sp=Math.hypot(g.vn,g.ve),az=(Math.atan2(g.ve,g.vn)/D2R+360)%360;
+      return `<div><span>GPS station (measured)</span> <b>${g.id}</b> · ${fmtPt(g.lat,g.lon)}</div>`+
+        `<div><span>Velocity</span> north ${g.vn.toFixed(1)} ± ${g.sn.toFixed(1)}, east ${g.ve.toFixed(1)} ± ${g.se.toFixed(1)} mm/yr; speed √(${g.vn.toFixed(1)}² + ${g.ve.toFixed(1)}²) = <b>${sp.toFixed(1)} mm/yr</b> (${(sp/25.4).toFixed(2)} in/yr) toward ${az.toFixed(0)}° (${comp(az)})</div>`+
+        `<div><span>Frame</span> IGS14 (motion against the Earth as a whole), JPL GNSS time series</div>`}
+    if(b.kind==='ridge'){const g=b.o;return `<div><span>Ridge / rift</span> <b>${esc(g.name)}</b> · ${esc(g.type)}${g.land?' · on land':' · underwater'}</div>`+
+      `<div><span>PB2002 here</span> ${CN[g.cls]}; model opening rate ${Math.abs(g.vdiv).toFixed(1)} mm/yr (relative speed ${g.v.toFixed(1)} mm/yr; Bird 2003 model, not a measurement)</div>`}
+    if(b.kind==='step'){const s=b.step;return `<div><span>Plate boundary</span> <b>${CN[s.c]}</b> · ${s.pb.replace('-',' / ')} (${plateNames(s.pb)}) · ${s.land?'on land':'underwater'}</div>`+
+      `<div><span>Model</span> relative plate speed ${s.v.toFixed(1)} mm/yr here (PB2002 model, not a measurement) · step ${n0(s.L/KMMI)} mi</div>`}
+    if(b.kind==='ring')return `<div><span>Ring</span> (90 − ${b.lat.toFixed(2)}) × 69.09 = ${n0(b.r)} mi from the North Pole on the flat model</div>`;
+    return '';
+  }
+  function plateNames(pb){const D=VP.data,m=Object.fromEntries(D.plates.map(p=>[p.code,p.name]));return pb.split('-').map(c=>m[c]||c).join(' / ')}
+  const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  function setPicking(v){
+    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick','srPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}}
+    VP.picking=v;const b=$('vpPick');if(b){b.classList.toggle('on',v);b.textContent=v?'🔎 Identify: tap the map (tap here to stop)':'🔎 Identify'}
+    if(!v){VP.sel=null;VP.selH=''}VP.lastUI=0;
+  }
+  // --- ring test card: numbers from build.py, the flat-plane count re-checked here ---
+  function recheck(){
+    const D=VP.data;if(!D||VP.check)return;const t0=performance.now(),S=D.s,n=S.length,ax=new Float64Array(n),ay=new Float64Array(n),bx=new Float64Array(n),by=new Float64Array(n);
+    const fx=(la,lo)=>{const r=(90-la)*MI;return [r*Math.sin(lo*D2R),r*Math.cos(lo*D2R)]};
+    for(let i=0;i<n;i++){const a=fx(S[i].a[0],S[i].a[1]),b=fx(S[i].b[0],S[i].b[1]);ax[i]=a[0];ay[i]=a[1];bx[i]=b[0];by[i]=b[1]}
+    const th=D.ring.th_mi,cnt=th.map(()=>0);
+    for(const v of D.v){const [px,py]=fx(v.lat,v.lon);let m=Infinity;
+      for(let i=0;i<n;i++){const dx=bx[i]-ax[i],dy=by[i]-ay[i],l2=dx*dx+dy*dy||1e-9;let t=((px-ax[i])*dx+(py-ay[i])*dy)/l2;t=t<0?0:t>1?1:t;const ex=px-ax[i]-t*dx,ey=py-ay[i]-t*dy,d=ex*ex+ey*ey;if(d<m)m=d}
+      m=Math.sqrt(m);th.forEach((t,k)=>{if(m<=t)cnt[k]++})}
+    VP.check={cnt,ms:performance.now()-t0};
+  }
+  function testHTML(){
+    const D=VP.data,G=D.ring,N=G.n;const tk=G.th_km,tm=G.th_mi;
+    const rowK=tk.map((t,i)=>`<tr><td>${t} km (${tm[i]} mi)</td><td><b>${G.real_km[i]}</b> (${pct(G.real_km[i],N)})</td><td>${G.ring_km[i].mean} ± ${G.ring_km[i].sd} (${pct(G.ring_km[i].mean,N)}); most ${G.ring_km[i].max}</td><td>${(G.real_km[i]/G.ring_km[i].mean).toFixed(1)}×</td></tr>`).join('');
+    const rowF=tm.map((t,i)=>`<tr><td>${t} mi</td><td><b>${G.real_fl[i]}</b> (${pct(G.real_fl[i],N)})</td><td>${G.ring_fl[i].mean} ± ${G.ring_fl[i].sd}; most ${G.ring_fl[i].max}</td><td>${(G.real_fl[i]/G.ring_fl[i].mean).toFixed(1)}×</td></tr>`).join('');
+    const sec=['180°W','150°W','120°W','90°W','60°W','30°W','0°','30°E','60°E','90°E','120°E','150°E'];
+    const mx=Math.max(...G.table.flat());
+    const heat=G.table.map((row,b)=>{const B=G.bands[b];if(!B.n)return '';return `<tr><th>${n0(b*G.band_mi)}–${n0((b+1)*G.band_mi)}</th>${row.map(v=>`<td style="background:rgba(232,89,12,${v?0.12+0.88*v/mx:0})">${v||''}</td>`).join('')}<td><b>${B.n}</b></td><td>${pct(B.top3,B.n)}</td><td>${B.empty}</td><td>${B.chi}</td></tr>`}).join('');
+    const O=G.orient,sp=G.ridge_spans,T=D.totals,bk=T.by_kind;
+    const bb=G.bands.filter(x=>x.n>=10),pk=G.hist.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(a=>a[1]*G.hist_bin_mi).sort((a,b)=>a-b).map(r=>n0(r)+' mi').join(', ');
+    const chk=VP.check?`Re-checked in this browser just now: ${VP.check.cnt.map((c,i)=>`${c} within ${tm[i]} mi`).join(', ')} (${VP.check.cnt.every((c,i)=>c===G.real_fl[i])?'same as the build':'differs from the build'}; ${VP.check.ms.toFixed(0)} ms).`:'';
+    const tr=D.trenches.filter(t=>t.r&&t.id!=='factorian').map(t=>`<tr><td>${esc(t.name)}</td><td>${n0(t.r[0])}–${n0(t.r[1])}</td><td>${n0(t.r[1]-t.r[0])}</td><td>${n0(t.km/KMMI)}</td></tr>`).join('');
+    return `<p><b>The idea.</b> If molten-iron "rivers" flowed in rings around the North Pole under a flat Earth and fed the volcanoes, the volcanoes would sit on rings: their distances from the pole, r = (90 − latitude) × 69.09 mi, would bunch at a few set radii, <i>and</i> each bunch would be spread all the way around, the same at every longitude. Trenches and ridges fed the same way would run along the rings.</p>
+<p><b>1. Distance from the pole.</b> ${N.toLocaleString()} Holocene volcanoes (GVP), counted in ${G.hist_bin_mi}-mi steps of r:</p>
+<div style="width:100%;max-width:560px"><canvas id="vpHist" aria-label="Volcano count by distance from the North Pole"></canvas></div>
+<p class="note">There are peaks (the busiest steps start at ${pk}), so the first half of the prediction could look like it fits. The second half is the real test.</p>
+<p><b>2. Around each ring.</b> Volcano count by flat-model distance band (rows) and 30° of longitude (columns). Rings would fill each row evenly; with 12 columns, the 3 busiest columns would hold about 25% of a row.</p>
+<div class="tw"><table class="heat"><thead><tr><th>r, mi</th>${sec.map(s=>`<th>${s}</th>`).join('')}<th>all</th><th>top 3</th><th>empty</th><th>χ²</th></tr></thead><tbody>${heat}</tbody></table></div>
+<p class="note">Every band with at least 10 volcanoes (${bb.length} bands, ${bb.reduce((a,x)=>a+x.n,0).toLocaleString()} volcanoes) is lopsided: its busiest 3 of 12 columns hold ${Math.round(Math.min(...bb.map(x=>x.top3/x.n))*100)}% to ${Math.round(Math.max(...bb.map(x=>x.top3/x.n))*100)}% of its volcanoes, and ${Math.min(...bb.map(x=>x.empty))} to ${Math.max(...bb.map(x=>x.empty))} of its columns are empty. χ² (11 degrees of freedom) measures how far a row is from even; 24.7 is the 1% chance level for an even ring, and the lowest of these rows is ${Math.min(...bb.map(x=>x.chi))}. Example, 2,000–3,000 mi: ${G.table[2][11]} in 150°E–180° (Kamchatka, Kurils, western Aleutians) and ${G.table[2][0]} in 180°–150°W (Alaska), but ${G.table[2].slice(2,6).join(', ')} in the four columns from 120°W to 0°.</p>
+<p><b>3. Along the plate boundaries.</b> Distance from each volcano to the nearest PB2002 plate boundary, against a "ring shuffle": every volcano keeps its own ring (its distance from the pole) and gets a random longitude, ${G.trials} times. If rings were what mattered, the shuffled volcanoes would be just as close to the boundaries as the real ones.</p>
+<div class="tw"><table><thead><tr><th>within</th><th>real volcanoes</th><th>ring-shuffled (mean ± sd)</th><th>ratio</th></tr></thead><tbody>${rowK}</tbody></table></div>
+<p class="note">Globe distances (great circle). Same test measured on the flat map's plane (straight lines on the flat model):</p>
+<div class="tw"><table><thead><tr><th>within</th><th>real</th><th>ring-shuffled</th><th>ratio</th></tr></thead><tbody>${rowF}</tbody></table></div>
+<p class="note">${chk} Ratio for 250 km: ${G.real_km[1]} ÷ ${G.ring_km[1].mean} = ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)}; the real count is ${((G.real_km[1]-G.ring_km[1].mean)/G.ring_km[1].sd).toFixed(0)} standard deviations above the shuffles, and none of the ${G.trials} shuffles came within ${G.real_km[1]-G.ring_km[1].max} of it.</p>
+<p><b>4. Trenches and ridges.</b> Each PB2002 step's direction on the flat map, measured against the ring through it (0° = along the ring, 90° = straight out from the pole), weighted by length. Rings predict about 0°. Directions with no pattern give 45° on average, with 16.7% within 15° of the ring.</p>
+<div class="tw"><table><thead><tr><th></th><th>length</th><th>mean angle</th><th>within 15° of a ring</th><th>within 15° of radial</th></tr></thead><tbody>
+<tr><td>Trenches (subduction)</td><td>${n0(O.sub.km/KMMI)} mi</td><td><b>${O.sub.mean}°</b></td><td>${O.sub.near}%</td><td>${O.sub.radial}%</td></tr>
+<tr><td>Ridges and rifts</td><td>${n0(O.div.km/KMMI)} mi</td><td><b>${O.div.mean}°</b></td><td>${O.div.near}%</td><td>${O.div.radial}%</td></tr>
+<tr><td>All boundaries</td><td>${n0(O.all.km/KMMI)} mi</td><td><b>${O.all.mean}°</b></td><td>${O.all.near}%</td><td>${O.all.radial}%</td></tr></tbody></table></div>
+<p class="note">Trenches average ${O.sub.mean}° and ridges ${O.div.mean}°: close to no pattern (45°), far from rings (0°). A ring keeps one r; these features cross many rings:</p>
+<div class="tw"><table><thead><tr><th>feature</th><th>r from–to, mi</th><th>crosses, mi</th><th>length, mi</th></tr></thead><tbody>${tr}${sp.map(s=>`<tr><td>${s.name}</td><td>${n0(s.r[0])}–${n0(s.r[1])}</td><td>${n0(s.r[1]-s.r[0])}</td><td>${n0(s.km/KMMI)}</td></tr>`).join('')}</tbody></table></div>
+<p><b>Result.</b> Volcanoes, trenches and ridges do not lie on rings around the North Pole. Volcanoes line up along the plate boundaries: ${G.real_km[1]} of ${N.toLocaleString()} (${pct(G.real_km[1],N)}) are within 250 km (155 mi) of one, about ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)} times what rings would give (${G.ring_km[1].mean}). The rest are mostly intraplate hotspots such as Hawaii, more than 3,200 km from the nearest boundary (USGS). The Mid-Atlantic Ridge runs from ${n0(sp[0].r[0])} to ${n0(sp[0].r[1])} mi from the pole on the flat map, crossing ${n0(sp[0].r[1]-sp[0].r[0])} mi of rings.</p>
+<p><b>What a flat model would need.</b> This test checks the ring-river idea, not the Earth's shape. The plate-boundary network is the same set of lines on any map, so a flat model could keep volcanoes by giving up the rings: its molten sources would have to follow the plate-boundary network (zigzag, crossing every ring), sit a few tens to a couple hundred km down (see ℹ About), and line up with where plates are measured to pull apart, slide past, or dive under one another (trenches, earthquakes along the sinking slab, the GPS arrows). Concentric rivers centered on the pole don't produce that pattern.</p>
+<p><b>Above ground vs below the ocean.</b> Using the app's land outlines: ${n0(T.land_km/KMMI)} mi (${n0(T.land_km)} km, ${pct(T.land_km,T.km)}) of the ${n0(T.km/KMMI)} mi of plate boundary is on land and ${n0(T.sea_km/KMMI)} mi (${n0(T.sea_km)} km, ${pct(T.sea_km,T.km)}) is underwater. By type: convergent ${n0(bk.convergent.land)} km land / ${n0(bk.convergent.sea)} km sea; divergent ${n0(bk.divergent.land)} / ${n0(bk.divergent.sea)}; transform ${n0(bk.transform.land)} / ${n0(bk.transform.sea)}. Check: PB2002's own elevation for each step (above or below sea level) agrees with the land outlines for ${T.elev_agree}% of steps.</p>`;
+  }
+  function hist(){
+    const cvs=$('vpHist');if(!cvs||!VP.data)return;const H_=VP.data.ring.hist,bin=VP.data.ring.hist_bin_mi;
+    const cw=Math.min(560,Math.floor(cvs.parentNode.clientWidth||320)),ch=170,dpr=Math.min(window.devicePixelRatio||1,3),k=cw+'|'+dpr;if(cvs._k===k)return;cvs._k=k;
+    cvs.width=Math.round(cw*dpr);cvs.height=Math.round(ch*dpr);cvs.style.width=cw+'px';cvs.style.height=ch+'px';
+    const g=cvs.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
+    const L=30,Rr=8,T=14,B=26,pw=cw-L-Rr,ph=ch-T-B,n=H_.length,ym=Math.ceil(Math.max(...H_)/20)*20,X=i=>L+i/n*pw,Y=v=>T+ph-v/ym*ph;
+    g.font='12px system-ui';g.fillStyle='#4a5566';g.strokeStyle='#e3e8ef';g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+    for(let v=0;v<=ym;v+=20){g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();g.fillText(v,L-4,Y(v))}
+    g.fillStyle='#e8590c';for(let i=0;i<n;i++)if(H_[i])g.fillRect(X(i)+0.5,Y(H_[i]),pw/n-1,T+ph-Y(H_[i]));
+    g.fillStyle='#4a5566';g.textAlign='center';g.textBaseline='top';for(let r=0;r<=12000;r+=2000)g.fillText(r.toLocaleString(),X(r/bin),T+ph+5);
+    g.textAlign='left';g.fillText('volcanoes',2,0);g.textAlign='right';g.fillText('mi from the North Pole (flat model)',L+pw,0);
+  }
+  // --- UI ---
+  function legend(){
+    const l=$('vpLeg');if(!l)return;const it=(c,t,ln)=>`<span><i style="${ln?`height:0;border-top:3px ${ln} ${c};box-shadow:none;vertical-align:3px`:`background:${c}`}"></i>${t}</span>`;let h='';
+    if(VP.vol)h+=VP.color==='set'?it(SETC.subduction,'▲ subduction')+it(SETC.rift,'▲ rift')+it(SETC.intraplate,'▲ intraplate (hotspot)')+it(SETC.unknown,'▲ not given'):
+      Object.keys(RECC).map(k=>it(RECC[k],'▲ '+RECN[k])).join('');
+    if(VP.bnd)h+=it(KINDC.convergent,'convergent','solid')+it(KINDC.divergent,'divergent','solid')+it(KINDC.transform,'transform','dashed');
+    else if(VP.rdg)h+=it(KINDC.divergent,'ridges and rifts','solid');
+    if(VP.bnd||VP.rdg)h+=`<span><i style="background:rgba(176,124,48,.5)"></i>tan edge = on land (else underwater)</span>`;
+    if(VP.trn)h+=it('#5f3dc4','trench','solid')+`<span>▼ deepest point</span>`;
+    if(VP.gps)h+=it('#0b7285','GPS station motion (measured; 1 mm/yr ≈ 0.9 map units, tap for numbers)','solid');
+    if(VP.rings)h+=it('#08605c','rings every 1,000 mi from the pole (flat model)','dashed');
+    if(l._h!==h){l._h=h;l.innerHTML=h}
+  }
+  function ui(){
+    const m=$('vpMore');if(!m)return;m.hidden=!VP.on;
+    $('vpSet').classList.toggle('on',VP.color==='set');$('vpRec').classList.toggle('on',VP.color==='rec');
+    legend();VP.lastUI=0;info();
+  }
+  function info(){
+    if(!VP.on)return;const now=performance.now();if(now-VP.lastUI<300)return;VP.lastUI=now;const el=$('vpRead');if(!el)return;
+    let h;if(VP.err)h=VP.err;else if(!VP.data)h='Loading volcano and plate data…';
+    else{const D=VP.data,T=D.totals,sc=D.v.reduce((a,v)=>(a[v.sg]=(a[v.sg]||0)+1,a),{});
+      h=`<div><span>Volcanoes</span> <b>${D.v.length.toLocaleString()}</b> Holocene (GVP): ${sc.subduction} subduction, ${sc.rift} rift, ${sc.intraplate} intraplate, ${sc.unknown||0} not given</div>`+
+        `<div><span>Plate boundaries</span> ${n0(T.km/KMMI)} mi (${n0(T.km)} km): <b>${pct(T.sea_km,T.km)} underwater</b>, ${pct(T.land_km,T.km)} on land (${n0(T.land_km/KMMI)} mi)</div>`+
+        (VP.picking?'':`<div><span>Tip</span> 🔎 Identify, then tap a volcano, trench ▼, GPS arrow or line</div>`)+(VP.selH||'')}
+    if(el._h!==h){el._h=h;el.innerHTML=h}
+    if(VP.openTest&&VP.data){const tb=$('vpTestBody');if(tb&&!tb._d){recheck();tb._d=1;tb.innerHTML=testHTML()}hist()}
+  }
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#vpBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#vpBox .vpt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#vpBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#vpBox input{width:18px;height:18px}
+#vpBox .vpt>label:first-child{font-weight:600}
+#vpMore .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0}
+#vpLeg{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--mute);margin:4px 0}#vpLeg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.2)}
+#vpRead div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#vpRead span{color:var(--mute)}
+#vpBox details summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 4px}
+#vpBox details p,#vpBox details li{margin:5px 0;line-height:1.4}#vpBox .note{color:var(--mute);font-size:12px}
+#vpBox .tw{overflow-x:auto;max-width:100%}#vpBox table{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vpBox th,#vpBox td{padding:3px 6px;border-top:1px solid var(--line);text-align:left}#vpBox th{color:var(--mute);font-weight:600}
+#vpBox table.heat td,#vpBox table.heat th{padding:2px 4px;text-align:center;font-size:12px}
+#vpHist{display:block;max-width:100%}#vpPick.on{background:#fff3bf}
+@media (max-width:600px){#vpBox .note{font-size:13px}}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#vpBox{margin:4px 0;padding:2px 10px}}`;
+    document.head.appendChild(css);
+    const b=document.createElement('div');b.id='vpBox';
+    b.innerHTML=`<div class="vpt"><label><input type="checkbox" id="vpOn"> 🌋 Volcanoes &amp; plates</label></div>
+<div id="vpMore" hidden>
+<div class="row"><label><input type="checkbox" id="vpVol" checked> 🌋 Volcanoes</label><label><input type="checkbox" id="vpBnd" checked> Plate boundaries</label>
+<label><input type="checkbox" id="vpTrn" checked> Trenches</label><label><input type="checkbox" id="vpRdg" checked> Ridges &amp; rifts</label>
+<label><input type="checkbox" id="vpGps"> Plate motion (GPS)</label><label><input type="checkbox" id="vpRng"> Iron-river rings</label></div>
+<div class="row"><span>Volcano color:</span><div class="seg"><button id="vpSet">Tectonic setting</button><button id="vpRec">Last eruption</button></div>
+<button class="solo" id="vpPick">🔎 Identify</button></div>
+<div id="vpLeg"></div><div id="vpRead"></div>
+<details id="vpTest"><summary>〇 Iron rivers test: rings or plate boundaries? ▾</summary><div id="vpTestBody">Loading…</div></details>
+<details id="vpInfo"><summary>ℹ About volcanoes, plates and the core ▾</summary>
+<p><b>What feeds a volcano.</b> Volcanoes are fed by rock that melts in the upper mantle, tens of km to a couple hundred km down, in three main settings:</p>
+<ul><li><b>Subduction zones</b> (most volcanoes on this map): a plate sinks under another at a trench, and the volcanoes rise where the sinking slab is about 65 to 130 km (40 to 81 mi) below them (England, Engdahl &amp; Thatcher 2004, a survey of arcs worldwide).</li>
+<li><b>Ridges and rifts</b>: plates pull apart and the mantle rises and melts as the pressure drops. Dry mantle starts to melt at about 60 to 80 km (37 to 50 mi); with water and CO₂ in it, melting starts at about 100 to 150 km (Langmuir &amp; Forsyth 2007).</li>
+<li><b>Hotspots</b> (intraplate, such as Hawaii): rock melts about 100 to 120 km (60 to 70 mi) down; the heat may come from much deeper, perhaps from the core–mantle boundary about 2,900 km (1,800 mi) down, but "the magma [forms] at relatively shallow depth" (USGS Hawaiian Volcano Observatory, 2001 and 2014). The Hawaiian Islands are more than 3,200 km from the nearest plate boundary (USGS, This Dynamic Earth).</li></ul>
+<p><b>The iron core is much deeper.</b> The liquid-iron outer core starts at the core–mantle boundary, about 2,900 km (1,800 mi) down (USGS HVO). That is about 2,900 ÷ 130 ≈ 22 times deeper than where arc magma forms, and the mantle between is solid rock that carries earthquake S-waves. Volcanic lava is molten silicate rock, not iron.</p>
+<p><b>Flat-model idea.</b> The question was whether rivers of molten iron could flow in rings around the North Pole under a flat Earth and feed the volcanoes. The test above checks the ring part against where volcanoes, trenches and ridges really are. It doesn't need the Earth's shape: it uses the flat model's own distances from the pole.</p>
+<p class="note">Related, built separately: the <b>seismic shadow-zone test</b> (Evidence page), which asks what earthquake waves say about a liquid core, and the <b>magnetic field layer</b> on this map, which shows the field that the moving iron in the outer core is thought to make.</p>
+<p class="note">Sources. Volcanoes: Global Volcanism Program (2025), Volcanoes of the World v. 5.3.4 (31 Dec 2025), Basic List of Holocene Volcanoes downloaded 22 Mar 2026, Smithsonian Institution, compiled by E. Venzke, <a href="https://volcano.si.edu" target="_blank" rel="noopener">volcano.si.edu</a> (Smithsonian terms: personal, educational, non-commercial use, with citation); last eruptions are as of that list (the GVP pages update weekly). Plate boundaries: Bird, P. (2003), An updated digital model of plate boundaries, Geochem. Geophys. Geosyst. 4(3), 1027, doi:10.1029/2001GC000252, GeoJSON by H. Ahlenius (github.com/fraxen/tectonicplates, Open Data Commons Attribution 1.0); its speeds are model values. GPS: JPL GNSS station velocities, IGS14, epoch 1 Jan 2026 (sideshow.jpl.nasa.gov), 102 stations. Trench depths: Bongiovanni, Stewart &amp; Jamieson (2022), Geoscience Data Journal 9, 108–123, doi:10.1002/gdj3.122; Jamieson &amp; Stewart (2021), Hadal zones of the Northwest Pacific Ocean, Progress in Oceanography; Jamieson, Giles &amp; Stewart (2024), Marine Geophysical Research 45:17, doi:10.1007/s11001-024-09550-7; Caladan Oceanic (2022) Atacama Trench press release; depth readouts from the app's ETOPO 2022 grids (NOAA NCEI). Depths: England, Engdahl &amp; Thatcher (2004), Geophys. J. Int., doi:10.1111/j.1365-246X.2003.02132.x; Langmuir &amp; Forsyth (2007), Oceanography 20(1), 78–89, doi:10.5670/oceanog.2007.82; USGS HVO Volcano Watch, 14 Jun 2001 and 9 Jan 2014; USGS, This Dynamic Earth (Hotspots). Land outlines: Natural Earth 110 m.</p>
+</details></div>`;
+    host.appendChild(b);
+    $('vpOn').onchange=e=>{VP.on=e.target.checked;if(VP.on)load();else setPicking(false);ui()};
+    const tg=(id,k)=>{$(id).onchange=e=>{VP[k]=e.target.checked;VP.sel=null;VP.selH='';ui()}};
+    tg('vpVol','vol');tg('vpBnd','bnd');tg('vpTrn','trn');tg('vpRdg','rdg');tg('vpGps','gps');tg('vpRng','rings');
+    $('vpSet').onclick=()=>{VP.color='set';ui()};$('vpRec').onclick=()=>{VP.color='rec';ui()};
+    $('vpPick').onclick=()=>{setPicking(!VP.picking);ui()};
+    $('vpTest').addEventListener('toggle',e=>{VP.openTest=e.target.open;VP.lastUI=0;info()});
+    addEventListener('resize',()=>{const c=$('vpHist');if(c)c._k=''});
+    // taps: with 🔎 Identify on, a tap (flat map or 🌐 Globe, which calls cv.onclick with GTAP set) reads this layer and does nothing else
+    const prevClick=cv.onclick;
+    cv.onclick=e=>{
+      if(!VP.picking||!VP.on||!VP.data)return prevClick&&prevClick(e);
+      let q,mx=null,my=null;if(GTAP)q={lat:GTAP.lat,lon:GTAP.lon};else{const m=mapPt(e);mx=m.x;my=m.y;q=unproj(m.x,m.y)}
+      if(!q)return;const b=nearest(q,mx,my);VP.sel=b&&b.kind!=='ring'?{lat:b.lat,lon:b.lon}:null;VP.selH=selHTML(b);VP.lastUI=0;info();
+    };
+    // any other tap tool or a route pick turns Identify off
+    document.addEventListener('click',e=>{if(VP.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    $('route').addEventListener('change',()=>{if(VP.picking)setPicking(false)});
+    ui();
+  }
+  registerPlugin({name:'volcanoes',init,draw,info});
+  // test hook (checks and timing)
+  window.__volc={VP,load,nearest,selHTML,setPicking,recheck,testHTML};
+})();
+
+}
 for(const pl of PLUGINS){try{pl.init&&pl.init()}catch(e){console.error(pl.name,e)}}
 // ===== 🌐 Globe and ⧉ Compare =====
 // A 3D Earth that shows the SAME picture as the map, from the same code. three.js r187 (MIT, mrdoob and contributors), tree-shaken and minified into
