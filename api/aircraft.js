@@ -9,18 +9,67 @@
 //   lastPosition {lat, lon, seen_pos} when lat/lon are older than 60 s.
 // Area lookups are rounded to 0.5° (and the radius to whole nm) so nearby users share one cached response; Vercel's edge keeps it 10 s.
 // Query: ?lat=&lon=&dist= (nm, 1–250) or ?hex=a9ae8b[,…]. Returns {source, now (ms), ac:[{hex,flight,r,t,lat,lon,alt_baro,gs,track,seen_pos}]}.
+//
+// World view (the panel's 🌍 World mode). No free network offers a keyless worldwide snapshot that may be relayed: adsb.fi's /api/v2/snapshot is
+// for feeders only ("Your feeder IP address is automatically given access", 1 request every 30 s), OpenSky's REST API is "for non-profit research
+// and educational use only" and may not be redistributed, and adsb.lol allows 500 requests a day per IP without a key. So the world view is built
+// from public endpoints, each asked at most once a minute per Vercel cache region, whatever the number of users:
+//   ?world=long  airplanes.live /v2/type/{wide-body ICAO types}: every long-haul jet the network sees, worldwide (one request)
+//   ?world=jets  airplanes.live /v2/type/{common narrow-body and regional jet types}: most other airliners, worldwide (one request)
+//   ?ocean=K     one ≤250 nm circle of a fixed list of ocean-corridor points (OCEAN below), K = the 20-second window number
+//                floor(time/20 s); the point is OCEAN[K mod n]. adsb.fi first (keeps load off airplanes.live), airplanes.live as the fallback.
+//                K must be within 2 of the server's window, so the URL changes every 20 s and a client can't sweep the list faster.
+// World answers are compact rows: {source, now, fmt:'row', f:[field names], ac:[[hex,lat,lon,track,alt,gs,t,r,flight,seen]], n, cap}
+// (alt in feet or 'g' for on the ground; lat/lon to 0.001°), capped, cached at the edge for 60 s (s-maxage) so all users share one upstream call.
+// Every upstream call from one warm function instance is spaced at least 1.1 s apart per network (airplanes.live and adsb.fi both allow 1/s).
 const PRIMARY = {
   name: 'airplanes.live',
   point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`,
   hex: h => `https://api.airplanes.live/v2/hex/${h.join(',')}`,
 };
+PRIMARY.type = t => `https://api.airplanes.live/v2/type/${t.join(',')}`;
 const FALLBACK = {
   name: 'adsb.fi',
   point: (la, lo, d) => `https://opendata.adsb.fi/api/v3/lat/${la}/lon/${lo}/dist/${d}`,
   hex: h => `https://opendata.adsb.fi/api/v2/hex/${h.join(',')}`,
 };
 const TIMEOUT_MS = 4000; // two tries (primary + fallback) stay under 10 s
+const WORLD_TIMEOUT_MS = 8000; // one try: a worldwide type list is a large answer
 const MAX_AC = 1500;
+// Long-haul (wide-body) ICAO type designators (ICAO Doc 8643; checked against Wikipedia's list of aircraft type designators, 2026-12-26)
+const LONG = ['A332', 'A333', 'A338', 'A339', 'A342', 'A343', 'A345', 'A346', 'A359', 'A35K', 'A388', 'B744', 'B748', 'B763', 'B764',
+  'B772', 'B77L', 'B773', 'B77W', 'B778', 'B779', 'B788', 'B789', 'B78X', 'MD11', 'IL96'];
+// Common narrow-body and regional jets (the bulk of other airliner traffic)
+const JETS = ['A319', 'A320', 'A321', 'A19N', 'A20N', 'A21N', 'B737', 'B738', 'B739', 'B37M', 'B38M', 'B39M', 'B3XM', 'B752', 'B753',
+  'BCS1', 'BCS3', 'E170', 'E75L', 'E75S', 'E190', 'E195', 'E290', 'E295', 'CRJ7', 'CRJ9', 'CRJX', 'AT76', 'DH8D'];
+const WORLD = { long: { types: LONG, cap: 6000 }, jets: { types: JETS, cap: 10000 } };
+// Ocean corridors: ≤250 nm circles where receivers on coasts and islands see oceanic traffic (mid-ocean has no ground receivers)
+const OCEAN = [
+  [52.5, -14, 'North Atlantic: west of Ireland (Shannon)'], [57, -20, 'North Atlantic: Rockall'], [63, -22, 'North Atlantic: Iceland'],
+  [65, -36, 'North Atlantic: Denmark Strait'], [59, -42, 'North Atlantic: Cape Farewell'], [53, -50, 'North Atlantic: Labrador Sea'],
+  [47.5, -48, 'North Atlantic: east of Newfoundland (Gander)'], [38.7, -27.5, 'North Atlantic: Azores'], [32.4, -64.7, 'North Atlantic: Bermuda'],
+  [43, -60, 'North Atlantic: off Nova Scotia'], [28, -16, 'North Atlantic: Canary Islands'],
+  [52.5, 175, 'North Pacific: western Aleutians'], [55, -162, 'North Pacific: Cold Bay'], [57, -145, 'North Pacific: Gulf of Alaska'],
+  [38, -127, 'North Pacific: off California'], [40, 148, 'North Pacific: east of Japan'], [21.3, -157.9, 'North Pacific: Hawaii'],
+  [13.5, 144.8, 'North Pacific: Guam'], [9, 168, 'North Pacific: Marshall Islands'],
+  [-17.5, -149.6, 'South Pacific: Tahiti'], [-14, -171.5, 'South Pacific: Samoa'], [-18, 178, 'South Pacific: Fiji'], [-22, 166, 'South Pacific: New Caledonia'],
+  [-37, 162, 'Tasman Sea: west'], [-40, 170, 'Tasman Sea: east'],
+  [-4.6, 55.5, 'Indian Ocean: Seychelles'], [-20.2, 57.5, 'Indian Ocean: Mauritius'], [4.2, 73.5, 'Indian Ocean: Maldives'],
+  [-12.2, 96.8, 'Indian Ocean: Cocos Islands'], [15, 64, 'Indian Ocean: Arabian Sea'], [-32, 112, 'Indian Ocean: off Perth'],
+  [-7.9, -14.4, 'South Atlantic: Ascension'], [-15.9, -5.7, 'South Atlantic: St Helena'], [-3.9, -32.4, 'South Atlantic: Fernando de Noronha'],
+  [-35, -52, 'South Atlantic: off Uruguay'], [-34, 17, 'South Atlantic: off Cape Town'],
+];
+const SLOT_MS = 20000;
+const ROW_F = ['hex', 'lat', 'lon', 'track', 'alt', 'gs', 't', 'r', 'flight', 'seen'];
+// at most one call per network per SPACING ms from this instance; a reservation more than 3 s out is refused (counts as that network failing)
+const SPACING = { ms: 1100 };
+const nextFree = {};
+async function slot(name) {
+  const now = Date.now(), t = Math.max(now, nextFree[name] || 0);
+  if (t - now > 3000) throw new Error('busy (1 request per second)');
+  nextFree[name] = t + SPACING.ms;
+  if (t > now) await new Promise(r => setTimeout(r, t - now));
+}
 // Only serve the app itself: browsers mark same-site requests with Sec-Fetch-Site; fall back to a Referer host check (as api/tle.js).
 const ALLOWED_HOSTS = ['sun-moon-map.vercel.app'];
 function allowed(req) {
@@ -35,8 +84,19 @@ function allowed(req) {
 }
 const half = v => Math.round(v * 2) / 2; // 0.5° steps
 const num = v => (typeof v === 'number' && isFinite(v) ? v : undefined);
-function parse(q) {
+function parse(q, now) {
   q = q || {};
+  if (q.world != null && q.world !== '') {
+    const w = String(q.world);
+    if (!WORLD[w]) return { err: 'world must be long or jets' };
+    return { world: w };
+  }
+  if (q.ocean != null && q.ocean !== '') {
+    const k = Number(q.ocean), K = Math.floor((now || Date.now()) / SLOT_MS);
+    if (!/^\d{1,12}$/.test(String(q.ocean)) || Math.abs(k - K) > 2) return { err: 'ocean must be the current 20-second window number', k: K };
+    const i = k % OCEAN.length, [lat, lon, name] = OCEAN[i];
+    return { ocean: k, i, lat, lon, dist: 250, name };
+  }
   if (q.hex != null && q.hex !== '') {
     const hex = String(q.hex).toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
     if (!hex.length || hex.length > 20 || !hex.every(h => /^[0-9a-f]{6}$/.test(h))) return { err: 'hex must be 1-20 six-digit hex codes' };
@@ -52,7 +112,8 @@ function parse(q) {
   if (lo >= 180) lo = -180; // keep 180°E and 180°W as one cache key
   return { lat: la, lon: lo, dist };
 }
-function trim(j) {
+function trim(j, cap) {
+  cap = cap || MAX_AC;
   const list = Array.isArray(j && j.ac) ? j.ac : Array.isArray(j && j.aircraft) ? j.aircraft : null;
   if (!list) return null;
   const out = [];
@@ -70,18 +131,25 @@ function trim(j) {
       lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5, alt_baro: alt,
       gs: num(a.gs), track: num(a.track), seen_pos: seen,
     });
-    if (out.length >= MAX_AC) break;
+    if (out.length >= cap) break;
   }
   let now = num(j.now);
   if (now === undefined) now = Date.now(); else if (now < 1e11) now = Math.round(now * 1000); // seconds -> ms
-  return { now, ac: out };
+  return { now, ac: out, n: list.length };
 }
-async function get(url) {
-  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), TIMEOUT_MS);
+// compact rows for the world view (about 60 bytes an aircraft)
+const r3 = v => (v === undefined ? null : Math.round(v * 1000) / 1000);
+function rows(ac) {
+  return ac.map(a => [a.hex, r3(a.lat), r3(a.lon), a.track === undefined ? null : Math.round(a.track), a.alt_baro === 'ground' ? 'g' : a.alt_baro === undefined ? null : Math.round(a.alt_baro / 25) * 25,
+    a.gs === undefined ? null : Math.round(a.gs), a.t || null, a.r || null, a.flight || null, a.seen_pos === undefined ? null : Math.round(a.seen_pos)]);
+}
+async function get(url, name, timeout, cap) {
+  await slot(name);
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), timeout || TIMEOUT_MS);
   try {
     const r = await fetch(url, { headers: { 'User-Agent': 'sun-moon-map personal app', Accept: 'application/json' }, signal: ac.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const t = trim(await r.json());
+    const t = trim(await r.json(), cap);
     if (!t) throw new Error('unexpected response');
     return t;
   } finally { clearTimeout(tm); }
@@ -89,15 +157,26 @@ async function get(url) {
 async function handler(req, res) {
   if (!allowed(req)) { res.status(403).send('forbidden'); return; }
   const p = parse(req.query);
-  if (p.err) { res.setHeader('Cache-Control', 'no-store'); res.status(400).json({ error: p.err }); return; }
+  if (p.err) { res.setHeader('Cache-Control', 'no-store'); res.status(400).json(p.k != null ? { error: p.err, k: p.k } : { error: p.err }); return; }
   const errs = [];
-  for (const S of [PRIMARY, FALLBACK]) {
-    const url = p.hex ? S.hex(p.hex) : S.point(p.lat, p.lon, p.dist);
+  let plan;
+  if (p.world) { const W = WORLD[p.world]; plan = [[PRIMARY, PRIMARY.type(W.types), WORLD_TIMEOUT_MS, W.cap]]; }
+  else if (p.ocean != null) plan = [FALLBACK, PRIMARY].map(S => [S, S.point(p.lat, p.lon, p.dist), TIMEOUT_MS, MAX_AC]);
+  else plan = [PRIMARY, FALLBACK].map(S => [S, p.hex ? S.hex(p.hex) : S.point(p.lat, p.lon, p.dist), TIMEOUT_MS, MAX_AC]);
+  for (const [S, url, tmo, cap] of plan) {
     try {
-      const t = await get(url);
-      res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=20');
+      const t = await get(url, S.name, tmo, cap);
       res.setHeader('Vary', 'Sec-Fetch-Site, Referer');
-      res.status(200).json({ source: S.name, now: t.now, ac: t.ac });
+      if (p.world || p.ocean != null) {
+        res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=30');
+        const body = { source: S.name, now: t.now, fmt: 'row', f: ROW_F, ac: rows(t.ac), n: t.n, cap };
+        if (p.world) body.world = p.world;
+        else { body.ocean = p.ocean; body.pt = { i: p.i, of: OCEAN.length, lat: p.lat, lon: p.lon, dist: p.dist, name: p.name }; }
+        res.status(200).json(body);
+      } else {
+        res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=20');
+        res.status(200).json({ source: S.name, now: t.now, ac: t.ac });
+      }
       return;
     } catch (e) { errs.push(S.name + ': ' + (e.name === 'AbortError' ? 'timeout' : e.message)); }
   }
@@ -107,3 +186,9 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.parse = parse;
 module.exports.trim = trim;
+module.exports.rows = rows;
+module.exports.LONG = LONG;
+module.exports.JETS = JETS;
+module.exports.OCEAN = OCEAN;
+module.exports.SLOT_MS = SLOT_MS;
+module.exports.SPACING = SPACING;
