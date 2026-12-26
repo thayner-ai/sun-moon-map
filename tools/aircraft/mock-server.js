@@ -1,6 +1,8 @@
 // Local test server: serves the app from the repo root and runs the real api/aircraft.js with fetch mocked by an
 // ADS-B Exchange v2-style generator (fields per adsbexchange.com/?p=1897). Not deployed (Vercel serves only api/ as functions).
-// Run: node tools/aircraft/mock-server.js [port]   env MOCK=fail (both networks down) | primaryfail | nofollow | dense
+// Run: node tools/aircraft/mock-server.js [port]   env MOCK=fail (both networks down) | primaryfail | nofollow | dense | worldfail
+// World: a fixed population of 10,000 airliners worldwide (WORLD_N), about 30% wide-bodies, flying straight great circles; /v2/type/ returns
+// those of the asked types and point queries include those inside the circle.
 const http = require('http'), fs = require('fs'), path = require('path'), url = require('url');
 const ROOT = path.join(__dirname, '../..'), PORT = +process.argv[2] || 13594;
 const handler = require(path.join(ROOT, 'api/aircraft.js'));
@@ -21,6 +23,24 @@ function gen(lat0, lon0, dist, n) {
   }
   return ac;
 }
+const WORLD_N = +process.env.WORLD_N || 10000;
+const LONGT = ['B77W', 'B772', 'B77L', 'B788', 'B789', 'B78X', 'A359', 'A35K', 'A388', 'B744', 'B748', 'A332', 'A333', 'A339', 'A346', 'B763'];
+const JETT = ['A320', 'A321', 'A20N', 'A21N', 'B738', 'B38M', 'B737', 'E75L', 'CRJ9', 'A319', 'BCS3', 'B739'];
+const POP = (() => { const r = rnd(4242), P = [];
+  const hubs = [[40, -95, 18, 25], [50, 10, 10, 18], [35, 115, 12, 20], [25, 78, 10, 12], [-25, 135, 10, 15], [-15, -55, 15, 15], [5, 20, 15, 20], [50, -35, 8, 25], [30, -155, 15, 40], [-10, 75, 15, 25]];
+  for (let i = 0; i < WORLD_N; i++) { const h = hubs[i % 10 < 7 ? i % 7 : 7 + (i % 3)], long = r() < 0.3;
+    const lat = Math.max(-75, Math.min(80, h[0] + (r() - 0.5) * 2 * h[2])), lon = ((h[1] + (r() - 0.5) * 2 * h[3]) + 540) % 360 - 180;
+    P.push({ hex: (0x100000 + i * 37).toString(16).padStart(6, '0'), t: long ? LONGT[Math.floor(r() * LONGT.length)] : JETT[Math.floor(r() * JETT.length)],
+      lat, lon, trk: r() * 360, gs: long ? 470 + r() * 60 : 380 + r() * 80, alt: r() < 0.03 ? 'ground' : Math.round((long ? 33000 : 26000) + r() * 9000), fl: ['UAL', 'DAL', 'BAW', 'QFA', 'SIA', 'UAE', 'AFR', 'JAL'][i % 8] + (100 + i % 900) }); }
+  return P; })();
+function popNow() { const t = (Date.now() / 1000) % 3600, out = [];
+  for (const p of POP) { const d = p.alt === 'ground' ? 0 : p.gs * t / 3600 / 60, b = p.trk * Math.PI / 180, la1 = p.lat * Math.PI / 180, dd = d * Math.PI / 180;
+    const la2 = Math.asin(Math.sin(la1) * Math.cos(dd) + Math.cos(la1) * Math.sin(dd) * Math.cos(b));
+    const lo2 = p.lon + Math.atan2(Math.sin(b) * Math.sin(dd) * Math.cos(la1), Math.cos(dd) - Math.sin(la1) * Math.sin(la2)) * 180 / Math.PI;
+    const trk = (Math.atan2(Math.sin(b) * Math.cos(dd) * Math.cos(la1) - 0, Math.cos(la1) * Math.cos(dd) * Math.cos(b) - Math.sin(la1) * Math.sin(dd)) * 180 / Math.PI + 360) % 360; // track at the new point (approx.)
+    out.push({ hex: p.hex, type: 'adsb_icao', flight: p.fl.padEnd(8), r: 'X-' + p.hex.slice(2).toUpperCase(), t: p.t, alt_baro: p.alt, gs: Math.round(p.gs * 10) / 10,
+      track: Math.round(trk * 10) / 10, lat: la2 * 180 / Math.PI, lon: ((lo2 + 540) % 360) - 180, seen_pos: 1.2, seen: 0.2, rssi: -20, messages: 1000 }); }
+  return out; }
 function follow() { // N72288 flying a 40 nm circle around Idaho Falls, one lap per 20 min
   const t = Date.now() / 1000, a = (t % 1200) / 1200 * 2 * Math.PI, R = 40 / 60;
   return { hex: 'a9ae8b', type: 'adsb_icao', flight: 'N72288  ', r: 'N72288', t: 'P206', alt_baro: 9500, gs: 145.0, track: ((a * 180 / Math.PI) + 90) % 360,
@@ -30,8 +50,15 @@ global.fetch = async (u) => {
   log.push(u); const M = process.env.MOCK || '';
   if (M === 'fail' || (M === 'primaryfail' && u.includes('airplanes.live'))) return { ok: false, status: 503, json: async () => ({}) };
   let m, ac = [];
+  if (u.includes('/v2/type/')) {
+    if (M === 'worldfail') return { ok: false, status: 503, json: async () => ({}) };
+    const want = new Set(u.split('/v2/type/')[1].split(',')); ac = popNow().filter(a => want.has(a.t));
+    return { ok: true, status: 200, json: async () => ({ ac, msg: 'No error', now: Date.now(), total: ac.length, ctime: Date.now(), ptime: 40 }) };
+  }
   if ((m = u.match(/point\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)/)) || (m = u.match(/lat\/(-?[\d.]+)\/lon\/(-?[\d.]+)\/dist\/(\d+)/))) {
     ac = gen(+m[1], +m[2], +m[3], M === 'dense' ? 1100 : Math.round(40 + (+m[3]) * 0.9));
+    const la0 = +m[1], lo0 = +m[2], dr = +m[3] / 60, c0 = Math.cos(la0 * Math.PI / 180);
+    for (const a of popNow()) { const dl = Math.abs(((a.lon - lo0 + 540) % 360) - 180) * c0; if (Math.abs(a.lat - la0) < dr && Math.hypot(a.lat - la0, dl) < dr) ac.push(a); }
     const f = follow(); if (M !== 'nofollow' && Math.hypot(f.lat - m[1], (f.lon - m[2]) * Math.cos(m[1] * Math.PI / 180)) * 60 < +m[3]) ac.push(f);
   } else if (u.includes('/hex/')) { if (M !== 'nofollow' && u.includes('a9ae8b')) ac.push(follow()); }
   const body = u.includes('adsb.fi') ? { aircraft: ac, now: Date.now(), total: ac.length } : { ac, msg: 'No error', now: Date.now(), total: ac.length, ctime: Date.now(), ptime: 2 };
