@@ -2659,10 +2659,11 @@ registerPlugin({name:'sats',
   // --- tap tools ---
   const OTHER=['wpPtBtn','ofPtBtn','gvPick'];
   function otherToolOn(){if(meas.on)return true;for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))return true}
-    return !!(window.__schumann&&window.__schumann.SR.picking)}
+    return !!(window.__schumann&&window.__schumann.SR.picking)||!!(window.__magnetic&&window.__magnetic.MG.ptOn)}
   function setPicking(v){
     if(v){if(meas.on)$('meas').click();for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
-      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false)} // one tap tool at a time
+      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false);
+      if(window.__magnetic&&window.__magnetic.MG.ptOn)window.__magnetic.setPt(false)} // one tap tool at a time
     AC.picking=v;const b=$('acPick');if(b){b.classList.toggle('on',v||AC.area==='pick');b.textContent=v?'Tap the map…':'📌 Pick a spot'}
   }
   function hit(e){ // nearest drawn aircraft to the tap: within 16 CSS px on the map, or 16 px of the Globe's radius on the Globe
@@ -2719,7 +2720,7 @@ registerPlugin({name:'sats',
     $('acCtr').onclick=centerOn;
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(AC.on)start()});
     // any other tap tool or a route pick cancels a pending pick
-    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#mgPt'))setPicking(false)},true);
     $('route').addEventListener('change',()=>{if(AC.picking)setPicking(false)});
     // map taps (and 🌐 Globe taps, which run cv.onclick with GTAP set): a pick, or a tap on a plane opens its card; anything else goes on as before
     const prevClick=cv.onclick;
@@ -4159,12 +4160,13 @@ const POLES={"N":[[1590,73.92,-111.83],[1595,74.6,-111.81],[1600,75.21,-111.62],
 // MAG-POLES-END
 // POLES: dip poles [year, lat, lon] on the WGS84 ellipsoid (H = 0), built by tools/magnetic/build-poles.js with the code above:
 // gufm1 (Jackson, Jonkers & Walker 2000) for 1590-1895, IGRF-14 for 1900-2025. WMM2025 continues the path from 2025 to the map date.
-const MG={on:false,dec:true,dip:true,str:false,ndl:false,zones:true,poles:true,ptOn:false,pt:null,
-  G:null,ver:0,paths:new Map(),labs:new Map(),lastUI:0,open:false,ms:{grid:0,contour:0,draw:0},builds:0};
+const MG={on:false,dec:true,dip:false,str:false,ndl:false,zones:true,poles:true,ptOn:false,pt:null,
+  G:null,ver:0,paths:new Map(),labs:new Map(),bm:new WeakMap(),blits:0,renders:0,lastUI:0,open:false,ms:{grid:0,contour:0,draw:0},builds:0};
 const T0=2025.0,T1=2030.0,NR=181,NC=361,NW=NC-1,MONTH=1/12;
 const NOAA25={N:{lat:85.762,lon:139.298},S:{lat:-63.851,lon:135.078}}; // NOAA NCEI, Wandering of the geomagnetic poles (WMM2025, 2025.0)
 const COL={E:'#c92a2a',W:'#1864ab',ag:'#087f5b',dip:'#7048e8',eq:'#5f3dc4',F:'#d9480f',blk:'#a61e4d',cau:'#e8590c',pole:'#1d2430'};
 const mYear=()=>wmmYear(st.t),mT=()=>Math.min(T1,Math.max(T0,mYear()));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mon=t=>{const y=Math.floor(t);return MON[Math.min(11,Math.floor((t-y)*12))]+' '+y}; // decimal year -> "Dec 2026"
 const LATS=new Float64Array(NR).map((_,j)=>Math.max(-89.9,Math.min(89.9,-90+j))); // row j: latitude −90 + j (poles nudged to ±89.9°)
 const ixg=(j,i)=>j*NC+i;
 // ---------- the model on a 1° grid ----------
@@ -4217,7 +4219,7 @@ function contour(A,lev,cut){
   const used=new Uint8Array(segs.length),out=[];
   const walk=(k,from)=>{const pts=[from];let cur=from;while(k>=0&&!used[k]){used[k]=1;const s=segs[k],nx=s[0]===cur?s[1]:s[0];pts.push(nx);cur=nx;
       const l=adj.get(cur);k=-1;if(l)for(const q of l)if(!used[q]){k=q;break}}return pts};
-  const emit=ids=>{if(ids.length<2)return;const f=new Float32Array(ids.length*2);ids.forEach((id,q)=>{const p=P.get(id);f[q*2]=p[0];f[q*2+1]=p[1]});out.push(simplify(f,0.05))};
+  const emit=ids=>{if(ids.length<2)return;const f=new Float32Array(ids.length*2);ids.forEach((id,q)=>{const p=P.get(id);f[q*2]=p[0];f[q*2+1]=p[1]});out.push(f)};
   for(const [id,l] of adj)if(l.length===1&&!used[l[0]])emit(walk(l[0],id)); // open lines first
   for(let k=0;k<segs.length;k++)if(!used[k])emit(walk(k,segs[k][0])); // then closed loops
   return out;
@@ -4232,12 +4234,12 @@ function simplify(f,tol){ // Douglas-Peucker, 0.05° (longitude scaled by cos la
   let m=0;for(let i=0;i<n;i++)m+=keep[i];const o=new Float32Array(m*2);let q=0;for(let i=0;i<n;i++)if(keep[i]){o[q++]=f[i*2];o[q++]=f[i*2+1]}return o;
 }
 function lines(G){
-  const L={dec:[],dip:[],F:[],zone:[]};
-  for(let v=-175;v<=175;v+=5){const ls=contour(G.D,v,180);if(ls.length)L.dec.push({v,ls,txt:v===0?'0° agonic':`${Math.abs(v)}° ${v>0?'E':'W'}`,col:v===0?COL.ag:v>0?COL.E:COL.W,w:v===0?3:v%10?1:1.5})}
-  for(let v=-80;v<=80;v+=10){const ls=contour(G.I,v,0);if(ls.length)L.dip.push({v,ls,txt:v===0?'0° magnetic equator':`dip ${Math.abs(v)}° ${v>0?'down':'up'}`,col:v===0?COL.eq:COL.dip,w:v===0?3:1.2})}
-  for(let v=25000;v<=65000;v+=5000){const ls=contour(G.F,v,0);if(ls.length)L.F.push({v,ls,txt:`${(v/1000).toFixed(0)},000 nT`,col:COL.F,w:1.4})}
-  L.zone.push({v:2000,ls:contour(G.H,2000,0),txt:'blackout: H < 2,000 nT',col:COL.blk,w:2.6});
-  L.zone.push({v:6000,ls:contour(G.H,6000,0),txt:'caution: H < 6,000 nT',col:COL.cau,w:1.8,dash:[6,4]});
+  const L={dec:[],dip:[],F:[],zone:[]},sm=ls=>ls.map(f=>simplify(f,0.05)),cs=ls=>ls.map(f=>simplify(f,0.12)); // fine lines when zoomed in (z ≥ 2), coarser at 1×
+  for(let v=-175;v<=175;v+=5){const r=contour(G.D,v,180),ls=sm(r);if(ls.length)L.dec.push({v,ls,lc:cs(r),txt:v===0?'0° agonic':`${Math.abs(v)}° ${v>0?'E':'W'}`,col:v===0?COL.ag:v>0?COL.E:COL.W,w:v===0?3:v%10?1:1.5})}
+  for(let v=-80;v<=80;v+=10){const r=contour(G.I,v,0),ls=sm(r);if(ls.length)L.dip.push({v,ls,lc:cs(r),txt:v===0?'0° magnetic equator':`dip ${Math.abs(v)}° ${v>0?'down':'up'}`,col:v===0?COL.eq:COL.dip,w:v===0?3:1.2})}
+  for(let v=25000;v<=65000;v+=5000){const r=contour(G.F,v,0),ls=sm(r);if(ls.length)L.F.push({v,ls,lc:cs(r),txt:`${(v/1000).toFixed(0)},000 nT`,col:COL.F,w:1.4})}
+  {const r=contour(G.H,2000,0);L.zone.push({v:2000,ls:sm(r),lc:cs(r),txt:'blackout: H < 2,000 nT',col:COL.blk,w:2.6})}
+  {const r=contour(G.H,6000,0);L.zone.push({v:6000,ls:sm(r),lc:cs(r),txt:'caution: H < 6,000 nT',col:COL.cau,w:1.8,dash:[6,4]})}
   return L;
 }
 // ---------- drawing ----------
@@ -4249,12 +4251,12 @@ function addLine(P,L){ // one polyline through proj(), broken at the Rectangle s
     else if(!flat&&Math.hypot(x-px,y-py)>jump)P.moveTo(x,y);else P.lineTo(x,y);
     px=x;py=y}
 }
-const vkey=()=>[st.proj,W,H,isRoute()?RC.key:'',MG.ver].join('|');
+const fine=()=>VZ.z>=2,vkey=()=>[st.proj,W,H,isRoute()?RC.key:'',MG.ver,fine()?'f':'c'].join('|');
 function paths(){ // Path2D per line set, built with ROT = 0 and turned with the view when drawn; cached per view (map, Globe texture, Compare)
   const k=vkey();let V=MG.paths.get(k);if(V)return V;
   const R0=ROT;ROT=0;V={};
   try{for(const set of ['dec','dip','F','zone']){const grp=new Map(); // one Path2D per style (color, width, dash): a few strokes instead of one per level
-      for(const o of MG.G.lines[set]){const k=[o.col,o.w,o.dash||''].join('|');let g=grp.get(k);if(!g){g={col:o.col,w:o.w,dash:o.dash,P:new Path2D()};grp.set(k,g)}for(const l of o.ls)addLine(g.P,l)}
+      for(const o of MG.G.lines[set]){const k=[o.col,o.w,o.dash||''].join('|');let g=grp.get(k);if(!g){g={col:o.col,w:o.w,dash:o.dash,P:new Path2D()};grp.set(k,g)}for(const l of (fine()?o.ls:o.lc))addLine(g.P,l)}
       V[set]=[...grp.values()]}}finally{ROT=R0}
   if(MG.paths.size>=4)MG.paths.delete(MG.paths.keys().next().value);MG.paths.set(k,V);return V;
 }
@@ -4276,19 +4278,22 @@ function labels(c){ // label spots: a few per line, greedy, no overlaps; cached 
   const k=[vkey(),ROT.toFixed(1),VZ.z.toFixed(3),VZ.x.toFixed(1),VZ.y.toFixed(1),sets.join(','),TXS.toFixed(3)].join('|');let out=MG.labs.get(k);if(out)return out;
   out=[];const box=[];c.save();c.font=`600 ${fs}px system-ui`;
   const free=(x,y,hw,hh)=>{for(const b of box)if(Math.abs(x-b[0])<hw+b[2]+fs*0.4&&Math.abs(y-b[1])<hh+b[3]+fs*0.2)return false;return true};
-  for(const b of POLE_SPOTS(fs))box.push(b);
+  for(const b of POLE_SPOTS(fs,true))box.push(b);
   for(const set of sets){const pr=o=>o.v===0||o.v===2000?0:set==='dec'&&o.v%10?2:1,order=[...MG.G.lines[set]].sort((a,b)=>pr(a)-pr(b)); // emphasized lines first, then every 10°
-    for(const o of order){const hw=c.measureText(o.txt).width/2+fs*0.25,hh=fs*0.6,maxN=o.v===0?4:2;let n=0;const mine=[];
+    for(const o of order){if(VZ.z<2&&(set==='dec'?o.v%10:set==='dip'?o.v%20:0))continue; // 1×: every 10° of declination, every 20° of dip; z ≥ 2: every 10°; z ≥ 4: every 5°
+      if(VZ.z<4&&set==='dec'&&o.v%10)continue;
+      const hw=c.measureText(o.txt).width/2+fs*0.25,hh=fs*0.6,maxN=o.v===0?2:(VZ.z<2?1:2);let n=0;const mine=[];
       for(const l of o.ls){const np=l.length/2,stp=Math.max(1,Math.floor(np/12));
         for(let q=0;q<np&&n<maxN;q+=stp){const qq=(Math.floor(np/2)+q)%np,la=l[qq*2],lo=l[qq*2+1];if(!visLL(la))continue;const [x,y]=proj(la,lo);
           if(!onMap(x,y,hw+4,la))continue;if(mine.some(m=>Math.hypot(m[0]-x,m[1]-y)<fs*14))continue;if(!free(x,y,hw,hh))continue;
           box.push([x,y,hw,hh]);mine.push([x,y]);out.push([x,y,o.txt,o.col]);n++}}}}
   c.restore();if(MG.labs.size>=6)MG.labs.delete(MG.labs.keys().next().value);MG.labs.set(k,out);return out;
 }
-function POLE_SPOTS(fs){ // boxes [x, y, half width, half height] kept clear for the dip-pole markers and their labels
+function POLE_SPOTS(fs,years){ // boxes [x, y, half width, half height] kept clear for the dip-pole markers and their labels (and the century labels of the path)
   if(!MG.poles)return [];const G=MG.G,o=[];
+  if(years)for(const h of ['N','S'])for(const [t,la,lo] of POLES[h])if(t%100===0&&visLL(la)){const [x,y]=proj(la,lo);if(onMap(x+fs*1.7,y,fs*1.3,la))o.push([x+fs*1.7,y,fs*1.3,fs*0.55])}
   for(const p of [G.pn,G.ps,NOAA25.N,NOAA25.S])if(visLL(p.lat)){const q=proj(p.lat,p.lon);if(!isFinite(q[0]))continue;o.push([q[0],q[1],fs*0.9,fs*0.9]);
-    if(p===G.pn||p===G.ps)o.push([q[0],q[1]+mk(7)+fs*0.9,fs*4.6,fs*0.6])}
+    if(p===G.pn||p===G.ps){const r=mk(7);o.push([q[0],q[1]+r+fs*1.4,fs*5.4,fs*1.2],[q[0],q[1]-r-fs*1.4,fs*5.4,fs*1.2],[q[0]-r-fs*5.4,q[1],fs*5.4,fs*1.2],[q[0]+r+fs*5.4,q[1],fs*5.4,fs*1.2])}} // wherever the pole label lands
   return o}
 function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
   const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
@@ -4311,19 +4316,21 @@ function poleLayer(c){
   const line=(pts,dash,col,w)=>{c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=w;c.beginPath();let px=null,py=null;const flat=st.proj==='flat';
     for(const [t,la,lo] of pts){if(!visLL(la)){px=null;continue}const [x,y]=proj(la,lo);if(px===null||(flat&&Math.abs(x-px)>W/2)||Math.hypot(x-px,y-py)>Math.max(W,H)/5)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
     c.stroke();c.setLineDash([])};
-  const taken=POLE_SPOTS(fs),free=(x,y,hw,hh)=>!taken.some(b=>Math.abs(b[0]-x)<b[2]+hw&&Math.abs(b[1]-y)<b[3]+hh);
+  const taken=POLE_SPOTS(fs,false),free=(x,y,hw,hh)=>!taken.some(b=>Math.abs(b[0]-x)<b[2]+hw&&Math.abs(b[1]-y)<b[3]+hh);
   for(const h of ['N','S']){const P=POLES[h],wm=h==='N'?G.wN:G.wS;
     line(P,[],'rgba(255,255,255,.85)',4.5);line(P,[],'#495057',2);line([P[P.length-1],...wm],[4,3],'#1d2430',2);
     for(const [t,la,lo] of P)if(t%50===0&&visLL(la)){const [x,y]=proj(la,lo);if(!onMap(x,y,2))continue;c.beginPath();c.arc(x,y,mk(t%100===0?3.6:2.4),0,7);c.fillStyle='#495057';c.fill();
-      if(t%100===0&&free(x+fs*1.7,y,fs*1.3,fs*0.55)){taken.push([x+fs*1.7,y,fs*1.3,fs*0.55]);haloText(c,String(t),x+fs*1.7,y,'#343a40',fs*0.28)}}}
+      if(t%100===0&&onMap(x+fs*1.7,y,fs*1.3,la)&&free(x+fs*1.7,y,fs*1.3,fs*0.55)){taken.push([x+fs*1.7,y,fs*1.3,fs*0.55]);haloText(c,String(t),x+fs*1.7,y,'#343a40',fs*0.28)}}}
   const mark=(p,txt,big)=>{if(!visLL(p.lat))return;const [x,y]=proj(p.lat,p.lon);if(!isFinite(x))return;const r=mk(big?7:5);
     c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=big?'#fff':'rgba(255,255,255,.6)';c.fill();c.lineWidth=big?2.4:1.6;c.strokeStyle=COL.pole;c.stroke();
     if(big){c.beginPath();c.moveTo(x-r,y);c.lineTo(x+r,y);c.moveTo(x,y-r);c.lineTo(x,y+r);c.stroke()}
     if(!txt)return;const hw=c.measureText(txt).width/2; // below the marker, else above, left or right: whichever stays on the map
     for(const [dx,dy] of [[0,r+fs*0.9],[0,-r-fs*0.9],[-hw-r-fs*0.3,0],[hw+r+fs*0.3,0]])if(onMap(x+dx,y+dy,hw+2,p.lat)){haloText(c,txt,x+dx,y+dy,COL.pole,fs*0.28);return}
-    haloText(c,txt,x,y+r+fs*0.9,COL.pole,fs*0.28)};
+    const [a,b]=txt.split(' · '),h2=Math.max(c.measureText(a).width,c.measureText(b||'').width)/2; // two lines ("N dip pole" / "Dec 2026"), else no label
+    for(const [dx,dy] of [[0,r+fs*0.9],[0,-r-fs*2],[-h2-r-fs*0.3,-fs*0.55],[h2+r+fs*0.3,-fs*0.55]])if(onMap(x+dx,y+dy,h2+2,p.lat)&&onMap(x+dx,y+dy+fs*1.1,h2+2,p.lat)){
+      haloText(c,a,x+dx,y+dy,COL.pole,fs*0.28);if(b)haloText(c,b,x+dx,y+dy+fs*1.1,COL.pole,fs*0.28);return}};
   mark(NOAA25.N,'',false);mark(NOAA25.S,'',false);
-  const yy=G.t.toFixed(G.t%1?2:1);mark(G.pn,`N dip pole ${yy}`,true);mark(G.ps,`S dip pole ${yy}`,true);
+  const yy=mon(G.t);mark(G.pn,`N dip pole · ${yy}`,true);mark(G.ps,`S dip pole · ${yy}`,true);
   c.restore();
 }
 function ptLayer(c){
@@ -4331,15 +4338,17 @@ function ptLayer(c){
   c.save();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#fff3bf';c.fill();c.lineWidth=2;c.strokeStyle='#1d2430';c.stroke();
   c.font=`${fpx(12,12)}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='#1d2430';c.fillText('🧲',x,y+mk(0.5));c.restore();
 }
-function draw(c){
-  if(!MG.on)return;const t0=performance.now(),G=ensure(),V=paths();
-  c.save();if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+function clipMap(g){ // the map's edge on any context (the app's rimPath() draws on the main canvas only)
+  if(isFit()){const nr=FIT.nr,nl=FIT.nl;g.beginPath();for(let j=0;j<nl;j++){const i=FM.id(nr,j),[x,y]=fitRot(FM.px[i],FM.py[i]);j?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.clip()}
+  else if(AZ()){g.beginPath();g.arc(CX,CY,R,0,7);g.clip()}
+}
+function lineSets(c,V){ // the line sets, through the view's turn (cached Path2Ds are built at ROT = 0)
   c.save();const offs=viewXf(c),z=VZ.z||1;c.lineJoin='round';
-  const each=(P,fn)=>{for(const dx of offs){if(dx){c.save();c.translate(dx,0)}fn(P);if(dx)c.restore()}};
-  const stroke=(set,on)=>{if(!on)return;for(const g of V[set]){c.strokeStyle=g.col;c.lineWidth=g.w/z;c.setLineDash(g.dash?g.dash.map(v=>v/z):[]);each(g.P,P=>c.stroke(P))}}; // Path2D strokes skip the app's zoom fix, so widths are divided here
-  if(MG.zones)for(const g of V.zone){c.strokeStyle='rgba(255,255,255,.65)';c.lineWidth=(g.w+3)/z;c.setLineDash([]);each(g.P,P=>c.stroke(P))}
-  stroke('F',MG.str);stroke('dip',MG.dip);stroke('dec',MG.dec);stroke('zone',MG.zones);c.setLineDash([]);
-  c.restore();
+  const stroke=(set,on)=>{if(!on)return;for(const g of V[set]){c.strokeStyle=g.col;c.lineWidth=g.w/z;c.setLineDash(g.dash?g.dash.map(v=>v/z):[]); // Path2D strokes skip the app's zoom fix, so widths are divided here
+      for(const dx of offs){if(dx){c.save();c.translate(dx,0)}c.stroke(g.P);if(dx)c.restore()}}};
+  stroke('F',MG.str);stroke('dip',MG.dip);stroke('dec',MG.dec);stroke('zone',MG.zones);c.setLineDash([]);c.restore();
+}
+function marks(c,G,withLines){ // needles, labels, the SAA note and the poles (all upright, so drawn at the real ROT)
   if(MG.ndl)needles(c);
   const fs=fpx(12,12);c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';
   for(const [x,y,t,col] of labels(c))haloText(c,t,x,y,col,fs*0.3,'rgba(255,255,255,.92)');
@@ -4347,12 +4356,38 @@ function draw(c){
     c.beginPath();c.arc(x,y,mk(3),0,7);c.fillStyle=COL.F;c.fill();
     for(const [dx,dy] of [[0,1.4],[0,-1.4],[hw/fs+0.8,0],[-hw/fs-0.8,0]])if(onMap(x+dx*fs,y+dy*fs,hw+4,G.fminAt.lat)){haloText(c,t,x+dx*fs,y+dy*fs,COL.F,fs*0.3,'rgba(255,255,255,.92)');break}}
   if(MG.poles)poleLayer(c);
-  ptLayer(c);c.restore();MG.ms.draw=performance.now()-t0;
 }
+const SK=()=>[MG.dec,MG.dip,MG.str,MG.ndl,MG.zones,MG.poles].map(Number).join('');
+function bmCtx(cv_){ // an offscreen canvas the size of the target, with the same zoom-aware stroke() as the app's map context
+  const o=document.createElement('canvas'),g=o.getContext('2d'),S=CanvasRenderingContext2D.prototype.stroke;
+  g.stroke=function(p){if(VZ.z===1||p)return S.apply(this,arguments);const m=this.getTransform(),z=VZ.z;this.setTransform(m.a/z,m.b/z,m.c/z,m.d/z,m.e,m.f);S.call(this);this.setTransform(m)};
+  return {cv:o,g,key:'',rot:'',prk:'',spin:0,lkey:''};
+}
+// Layer bitmap: everything but the tap marker is rendered once into an offscreen canvas (one per target: map, 🌐 Globe texture, ⧉ Compare)
+// keyed by view, zoom/pan, settings, size, model date and ROT, then copied with one drawImage per frame. While a Sun-fixed view keeps turning
+// (ROT changes frame after frame), only the lines come from a bitmap drawn at ROT = 0 and turned with the view; labels, needles and poles stay live.
+function draw(c){
+  if(!MG.on)return;const t0=performance.now(),G=ensure(),cv_=c.canvas;
+  let B=MG.bm.get(cv_);if(!B){B=bmCtx(cv_);MG.bm.set(cv_,B)}
+  const key=[vkey(),VZ.z.toFixed(4),VZ.x.toFixed(2),VZ.y.toFixed(2),TXS.toFixed(4),SK(),cv_.width,cv_.height].join('|'),rk=ROT.toFixed(3),m=c.getTransform();
+  const turning=rk!==B.prk;B.prk=rk;
+  if(B.key===key&&B.rot===rk){B.spin=0;blit(c,B.cv);MG.blits++}
+  else if(B.key===key&&turning&&B.spin>2&&VZ.z===1){ // turning: lines bitmap at ROT = 0 (z = 1 only), the rest live
+    B.spin++;if(B.lkey!==key){const R0=ROT;ROT=0;try{prep(B,cv_,m);clipMap(B.g);lineSets(B.g,paths());B.g.restore()}finally{ROT=R0}B.lkey=key;MG.renders++}
+    c.save();clipMap(c);const offs=viewXf(c);for(const dx of offs){c.save();c.translate(dx,0);c.setTransform(c.getTransform().multiply(m.inverse()));c.drawImage(B.cv,0,0);c.restore()}c.restore();
+    c.save();clipMap(c);marks(c,G);c.restore();B.rot='';
+  }
+  else{if(B.key===key)B.spin++;else{B.spin=0;B.lkey=''}
+    prep(B,cv_,m);clipMap(B.g);lineSets(B.g,paths());marks(B.g,G);B.g.restore();B.key=key;B.rot=rk;MG.renders++;blit(c,B.cv)}
+  ptLayer(c);MG.ms.draw=performance.now()-t0;
+}
+function prep(B,cv_,m){if(B.cv.width!==cv_.width||B.cv.height!==cv_.height){B.cv.width=cv_.width;B.cv.height=cv_.height}const g=B.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,B.cv.width,B.cv.height);g.save();g.setTransform(m)}
+function blit(c,o){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(o,0,0);c.restore()}
 // ---------- tap readout ----------
 function setPt(on){
   if(on){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()} // one tap tool at a time
-    const S=window.__schumann;if(S&&S.SR.picking)S.setPicking(false)}
+    const S=window.__schumann;if(S&&S.SR.picking)S.setPicking(false);
+    const A=window.__aircraft;if(A&&A.AC.picking)A.setPicking(false)} // not a click on #acPick: it keeps its 'on' style in pick mode, so a click would re-arm it
   MG.ptOn=on;const b=$('mgPt');if(b){b.classList.toggle('on',on);b.textContent=on?'Tap the map…':'📍 Field at a point'}
 }
 const ew=v=>`${Math.abs(v).toFixed(2)}° ${v>=0?'E':'W'}`,nt=v=>Math.round(v).toLocaleString(),nt1=v=>v.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -4366,13 +4401,13 @@ function readout(){
    `<div><span>Inclination I (dip)</span> <b>${sgn(e.I,2)}°</b> (${e.I>=0?'north end dips down':'north end tilts up'}) · change ${sgn(e.dI,2)}°/yr</div>`+
    `<div><span>Horizontal H</span> <b>${nt1(e.H)} nT</b> · <span>total F</span> <b>${nt1(e.F)} nT</b> · <span>down Z</span> ${nt1(e.Z)} nT</div>`+
    `<div><span>Yearly change</span> H ${sgn(e.dH,1)} nT/yr · F ${sgn(e.dF,1)} nT/yr · Z ${sgn(e.dZ,1)} nT/yr</div>`+zone+
-   `<div><span>Model</span> WMM2025 (NOAA NCEI + BGS) at ${t.toFixed(3)}${mYear()!==t?' (clamped)':''}; main field only: no daily wobble, storms or local rocks</div>`;
+   `<div><span>Model</span> WMM2025 (NOAA NCEI + BGS) at ${t.toFixed(3)} (${mon(t)})${mYear()!==t?' (clamped)':''}; main field only: no daily wobble, storms or local rocks</div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
 }
 function note(){
   const el=$('mgNote');if(!el)return;const y=mYear(),t=mT();let h='';
-  if(y<T0||y>T1)h=`<b>Map date ${y.toFixed(2)} is outside WMM2025's valid range (2025.0–2030.0)</b>: the lines show the field at ${t.toFixed(1)}. `+(y<T0?'Older fields need IGRF or historical models; only the dip-pole path below goes back to 1590.':'No model can be trusted that far ahead: the field changes unpredictably.');
-  else h=`WMM2025 at ${t.toFixed(2)} (map date). Lines redrawn when the date moves more than a month.`;
+  if(y<T0||y>T1)h=`<b>Map date ${mon(y)} is outside WMM2025's valid range (Jan 2025 to Jan 2030)</b>: the lines show the field for ${mon(t)}. `+(y<T0?'Older fields need IGRF or historical models; only the dip-pole path below goes back to 1590.':'No model can be trusted that far ahead: the field changes unpredictably.');
+  else h=`WMM2025 for ${mon(t)} (map date). Lines redrawn when the date moves more than a month.`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
 }
 function legend(){
@@ -4392,7 +4427,7 @@ function aboutNums(){
     s25=wmmDipPole(12,c25.g,c25.h,NOAA25.S.lat,NOAA25.S.lon),s26=wmmDipPole(12,c26.g,c26.h,-63.8,135);
   const anti={lat:-G.pn.lat,lon:G.pn.lon>0?G.pn.lon-180:G.pn.lon+180},P=POLES.N,first=P[0],y1900=P.find(r=>r[0]===1900);
   const mi=v=>Math.round(v*0.621371).toLocaleString();
-  el.innerHTML=`<p><b>This model's numbers (${G.t.toFixed(2)}).</b> North dip pole ${fmtPt(G.pn.lat,G.pn.lon)}, south dip pole ${fmtPt(G.ps.lat,G.ps.lon)}. `+
+  el.innerHTML=`<p><b>This model's numbers (${mon(G.t)}).</b> North dip pole ${fmtPt(G.pn.lat,G.pn.lon)}, south dip pole ${fmtPt(G.ps.lat,G.ps.lon)}. `+
    `The two are not opposite each other: the point opposite the north dip pole is ${fmtPt(anti.lat,anti.lon)}, ${Math.round(km(anti,G.ps)).toLocaleString()} km (${mi(km(anti,G.ps))} mi) from the south dip pole, because the field is not a simple bar magnet. `+
    `Yearly move in the model, 2025.0 → 2026.0: north ${km(n25,n26).toFixed(1)} km, south ${km(s25,s26).toFixed(1)} km. `+
    `Total strength at the surface: weakest ${nt(G.fmin)} nT at ${fmtPt(G.fminAt.lat,G.fminAt.lon)} (South Atlantic Anomaly), strongest ${nt(G.fmax)} nT at ${fmtPt(G.fmaxAt.lat,G.fmaxAt.lon)}.</p>`+
@@ -4418,7 +4453,7 @@ function init(){
   const b=document.createElement('div');b.id='mgBox';
   b.innerHTML=`<div class="mgt"><label><input type="checkbox" id="mgOn"> 🧲 Magnetic field</label></div>
 <div id="mgMore" hidden>
-<div class="row"><label><input type="checkbox" id="mgDec" checked> Declination lines</label><label><input type="checkbox" id="mgDip" checked> Dip lines</label>
+<div class="row"><label><input type="checkbox" id="mgDec" checked> Declination lines</label><label><input type="checkbox" id="mgDip"> Dip lines</label>
 <label><input type="checkbox" id="mgStr"> Strength</label><label><input type="checkbox" id="mgNdl"> Compass needles</label>
 <label><input type="checkbox" id="mgPol" checked> Dip poles &amp; path</label><label><input type="checkbox" id="mgZon" checked> Blackout zones</label></div>
 <div class="row"><button class="solo" id="mgPt">📍 Field at a point</button></div>
@@ -4452,7 +4487,7 @@ function init(){
     return prev&&prev(e);
   };
   // any other tap tool or a route pick turns this one off
-  document.addEventListener('click',e=>{if(MG.ptOn&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPt(false)},true);
+  document.addEventListener('click',e=>{if(MG.ptOn&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#acPick'))setPt(false)},true);
   $('route').addEventListener('change',()=>{if(MG.ptOn)setPt(false)});
   legend();
 }

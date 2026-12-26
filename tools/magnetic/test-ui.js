@@ -36,8 +36,9 @@ let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
     if(await pg.evaluate(()=>fly.on))await pg.evaluate(()=>document.getElementById('fly').click());
     // zoom (map-only pinch zoom state) and the 🌐 Globe texture
     await setView('fit','earth');
+    const r0=await pg.evaluate(()=>window.__magnetic.MG.renders);
     await pg.evaluate(()=>{VZ.z=3;VZ.x=300;VZ.y=80});await frames(3);await pg.locator('#c').screenshot({path:`${SHOTS}/mag-${tag}-fit-zoom3.png`});
-    const zl=await pg.evaluate(()=>window.__magnetic.MG.ms.draw);ok(zl>0,`${tag} zoom 3×: draws (${zl.toFixed(1)} ms)`);
+    const zl=await pg.evaluate(()=>[window.__magnetic.MG.renders,Object.keys(window.__magnetic.MG.paths).length,[...window.__magnetic.MG.paths.keys()].some(k=>k.endsWith('|f'))]);ok(zl[0]>r0&&zl[2],`${tag} zoom 3×: layer re-rendered with the fine lines (renders ${r0} -> ${zl[0]})`);
     await pg.evaluate(()=>{VZ.z=1;VZ.x=0;VZ.y=0});
     await pg.evaluate(()=>document.querySelector('#gview [data-g="globe"]').click());await pg.waitForTimeout(2500);await frames(5);
     const gl=await pg.evaluate(()=>{const k=[...window.__magnetic.MG.paths.keys()];return k.some(x=>x.startsWith('flat|1000|500|'))});
@@ -50,13 +51,17 @@ let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
     ok(b1===b0,`${tag}: no contour rebuild over 35 frames and +10 days (builds ${b0} -> ${b1})`);
     await pg.evaluate(()=>{st.t+=40*86400000});await frames(3);const b2=await pg.evaluate(()=>window.__magnetic.MG.builds);ok(b2===b1+1,`${tag}: one rebuild after +50 days (builds ${b2})`);
     const ms=await pg.evaluate(()=>({...window.__magnetic.MG.ms}));console.log(`info ${tag}: grid ${ms.grid.toFixed(0)} ms, contours ${ms.contour.toFixed(0)} ms, layer draw ${ms.draw.toFixed(1)} ms`);
-    // frame time, layer on vs off (Best-fit, Earth fixed, and Sun-fixed Pole)
+    // frame time: draw() then getImageData(0,0,1,1), which waits for the canvas to finish drawing (median of 25), layer off / default / all sub-layers;
+    // Best-fit Earth-fixed (still) and Pole Sun-fixed with the clock stepping 10 min a frame (the view turns every frame)
+    const T={};
     for(const [p,f] of [['fit','earth'],['polar','sun']]){await setView(p,f);
-      const ft=async()=>pg.evaluate(()=>new Promise(r=>{const ts=[];let last=0;const f=t=>{if(last)ts.push(t-last);last=t;if(ts.length<60)requestAnimationFrame(f);else{ts.sort((a,b)=>a-b);r(ts[30])}};requestAnimationFrame(f)}));
-      const dr=async()=>pg.evaluate(()=>new Promise(r=>{const v=[];const f=()=>{v.push(window.__magnetic.MG.ms.draw);if(v.length<40)requestAnimationFrame(f);else{v.sort((a,b)=>a-b);r(v[20])}};requestAnimationFrame(f)}));
-      const on=await ft(),d=await dr();await pg.evaluate(()=>document.getElementById('mgOn').click());await frames(3);const of=await ft();await pg.evaluate(()=>document.getElementById('mgOn').click());await frames(3);
-      console.log(`info ${tag} ${p}/${f}: median frame ${on.toFixed(1)} ms on, ${of.toFixed(1)} ms off; layer draw median ${d.toFixed(2)} ms`);
+      for(const [cfg,fl] of [['off',null],['default',{dec:1,dip:0,str:0,ndl:0,zones:1,poles:1}],['all',{dec:1,dip:1,str:1,ndl:1,zones:1,poles:1}]]){
+        T[`${p}/${f} ${cfg}`]=await pg.evaluate(([fl,rot])=>{const M=window.__magnetic.MG;M.on=!!fl;if(fl){for(const k in fl)M[k]=!!fl[k];M.labs.clear()}
+          const c=document.getElementById('c'),g=c.getContext('2d'),v=[];for(let i=0;i<30;i++){if(rot)st.t+=600000;const t0=performance.now();draw();g.getImageData(0,0,1,1);if(i>=5)v.push(performance.now()-t0)}
+          v.sort((a,b)=>a-b);return v[12]},[fl,f==='sun'])}
+      await pg.evaluate(()=>{const M=window.__magnetic.MG;M.on=document.getElementById('mgOn').checked;for(const [k,id] of [['dec','mgDec'],['dip','mgDip'],['str','mgStr'],['ndl','mgNdl'],['zones','mgZon'],['poles','mgPol']])M[k]=document.getElementById(id).checked;M.labs.clear();st.t=Date.UTC(2026,11,26,18)});
     }
+    for(const k in T)console.log(`time ${tag} ${k}: ${T[k].toFixed(1)} ms`);
     // readout = NOAA test values (point set exactly), then a real tap
     await setView('fit','earth');
     for(const [t,la,lo,H,F,I,D] of TV){
@@ -84,6 +89,19 @@ let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
     await pg.evaluate(()=>document.getElementById('mgPt').click());const ex4=await pg.evaluate(()=>({mg:window.__magnetic.MG.ptOn,sr:window.__schumann.SR.picking}));
     ok(!ex3.mg&&ex3.sr&&ex4.mg&&!ex4.sr,`${tag}: one tap tool at a time (〰 Pick a source ↔ 📍 Field at a point)`);
     await pg.evaluate(()=>{document.getElementById('mgPt').click();document.getElementById('srOn').click()});
+    // ✈ live aircraft: 📌 Pick a spot and 📍 Field at a point, both directions, with real taps on the map
+    const tapAt=async(la,lo)=>{await pg.evaluate(()=>window.scrollTo(0,0));const q=await pg.evaluate(([la,lo])=>{const [x,y]=proj(la,lo),r=document.getElementById('c').getBoundingClientRect();return {x:r.left+(x-VZ.x)*VZ.z*r.width/W,y:r.top+(y-VZ.y)*VZ.z*r.height/H}},[la,lo]);
+      if(opt.hasTouch)await pg.touchscreen.tap(q.x,q.y);else await pg.mouse.click(q.x,q.y);await pg.waitForTimeout(600)};
+    const st2=()=>pg.evaluate(()=>{const A=window.__aircraft.AC,M=window.__magnetic.MG;return {acp:A.picking,pick:A.pick&&[+A.pick.lat.toFixed(1),+A.pick.lon.toFixed(1)],mg:M.ptOn,pt:M.pt&&[+M.pt.lat.toFixed(1),+M.pt.lon.toFixed(1)],acBtn:document.getElementById('acPick').textContent}});
+    await pg.evaluate(()=>{const b=document.getElementById('acOn');if(!b.checked)b.click();window.__magnetic.MG.pt=null});await pg.waitForTimeout(800);
+    await pg.evaluate(()=>document.getElementById('mgPt').click());await pg.evaluate(()=>document.getElementById('acPick').click());const a1=await st2();
+    await tapAt(45,-110);const a2=await st2();
+    ok(a1.acp&&!a1.mg&&a2.pick&&Math.abs(a2.pick[0]-45)<2&&!a2.pt,`${tag}: 📍 Field at a point then 📌 Pick a spot: aircraft pick armed alone, real tap picks the spot (${JSON.stringify(a2.pick)}), no field point`);
+    await pg.evaluate(()=>document.getElementById('acPick').click());const a3=await st2();
+    await pg.evaluate(()=>document.getElementById('mgPt').click());const a4=await st2();await tapAt(30,-90);const a5=await st2();
+    ok(a3.acp&&!a3.mg&&!a4.acp&&a4.mg&&/Pick a spot/.test(a4.acBtn)&&a5.pt&&Math.abs(a5.pt[0]-30)<2&&JSON.stringify(a5.pick)===JSON.stringify(a2.pick)&&!a5.acp,
+      `${tag}: 📌 Pick a spot then 📍 Field at a point: aircraft pick disarmed, real tap reads the field (${JSON.stringify(a5.pt)}), aircraft spot unchanged`);
+    await pg.evaluate(()=>{document.getElementById('mgPt').click();document.getElementById('acOn').click()});
     // dates outside 2025.0-2030.0 are clamped, with a note
     for(const [y,want] of [[2024.5,2025],[2031.2,2030]]){const r=await pg.evaluate(y=>{const yy=Math.floor(y);st.t=Date.UTC(yy,0,1)+(y-yy)*365.25*86400000;return new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__magnetic.MG.lastUI=0;
       for(const pl of PLUGINS)if(pl.name==='magnetic')pl.info();res({t:window.__magnetic.MG.G.t,note:document.getElementById('mgNote').innerText})})))},y);
