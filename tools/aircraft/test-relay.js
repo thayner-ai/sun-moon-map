@@ -88,7 +88,9 @@ function mock(plan) { calls = []; global.fetch = async (url, opt) => { calls.pus
   assert.strictEqual(res.body.source, 'airplanes.live'); assert.strictEqual(calls.length, 2); assert.ok(calls[1].includes('/v2/point/')); n++;
   for (const q of [{ ocean: String(K + 3) }, { ocean: String(K - 3) }, { ocean: '1' }, { ocean: '-5' }, { ocean: 'abc' }, { ocean: '1e9' }]) {
     mock(() => ({ status: 200, body: SAMPLE })); res = mkRes(); await handler(req(q), res);
-    assert.strictEqual(res.code, 400, JSON.stringify(q)); assert.strictEqual(calls.length, 0); assert.ok(Math.abs(res.body.k - K) <= 1); n++; }
+    const sk = /^\d+$/.test(q.ocean); // well-formed but outside the window: 200 + skew (no browser console error), malformed: 400
+    assert.strictEqual(res.code, sk ? 200 : 400, JSON.stringify(q)); assert.strictEqual(!!res.body.skew, sk); assert.strictEqual(res.headers['cache-control'], 'no-store');
+    assert.strictEqual(calls.length, 0); assert.ok(Math.abs(res.body.k - K) <= 1); n++; }
   // every ocean point is a valid ≤250 nm query and named for its ocean
   for (const [a, b, nm] of handler.OCEAN) { assert.ok(Math.abs(a) <= 90 && Math.abs(b) <= 180 && /^(North Atlantic|South Atlantic|North Pacific|South Pacific|Tasman Sea|Indian Ocean)/.test(nm), nm); } n++;
   // 8. spacing: two calls to the same network from one instance are at least 1.1 s apart; another network is not held up

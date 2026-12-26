@@ -2545,7 +2545,7 @@ registerPlugin({name:'sats',
   function areaKeyOf(p){let lo=half(p.lon);if(lo>=180)lo=-180;return `lat=${half(p.lat)}&lon=${lo}&dist=${AC.dist}`}
   // --- fetching ---
   async function getJSON(u){const r=await fetch(u,{cache:'no-store'});let j=null;try{j=await r.json()}catch(e){}
-    if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.j=j;throw e}if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
+    if(!r.ok||(j&&j.skew)){const e=new Error((j&&j.error)||('HTTP '+r.status));e.j=j;throw e}if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
   // --- 🌍 World mode: worldwide type groups + the ocean-corridor rotation, merged by Mode S code (newest position wins) ---
   function rowsOf(j){if(j.fmt!=='row')return j.ac;const f=j.f||[];const ix=k=>f.indexOf(k),I={hex:ix('hex'),lat:ix('lat'),lon:ix('lon'),track:ix('track'),alt:ix('alt'),gs:ix('gs'),t:ix('t'),r:ix('r'),flight:ix('flight'),seen:ix('seen')};
     const g=(row,k)=>{const v=I[k]>=0?row[I[k]]:null;return v===null?undefined:v};
@@ -2687,9 +2687,11 @@ registerPlugin({name:'sats',
     const ps=(tex?`t|${TXS.toFixed(4)}`:`${st.proj}|${st.frame}|${W}|${H}|${isRoute()?RC.key:''}|${TXS}`)+`|${AC.longOnly}|${AC.oceanOn}|${cw}x${ch}`;
     const ts=[m.a,m.b,m.c,m.d,m.e,m.f].map(v=>v.toFixed(2)).join();
     if(!WT[k]||WT[k].ts!==ts)WT[k]={ts,t:now};
-    let w=WB[k];const iv=Math.max(COARSE?1500:1000,w?w.ms*10:0);
-    if(!w||w.ps!==ps||(w.ts!==ts&&(now-WT[k].t>200||now-w.t>700))||(w.ts===ts&&now-w.t>iv)||Math.abs(ROT-w.rot)>0.05){
-      w=WB[k]=buildWorld(tex);w.ps=ps;w.ts=ts;w.m=m;w.rot=ROT;
+    // a jet moves about 0.0025°/s: rebuild for movement only once that is half a screen pixel (minutes at world zoom, about 1 s zoomed in),
+    // for new data or ocean flags at most every 1-1.5 s, and never more often than ten times the last rebuild's cost
+    let w=WB[k];const iv0=Math.max(COARSE?1500:1000,w?w.ms*10:0),pxDeg=W/360*(tex?1:VZ.z)/TXS,iv=Math.max(iv0,Math.min(15000,500/(pxDeg*0.0025)));
+    if(!w||w.ps!==ps||(w.ts!==ts&&(now-WT[k].t>200||now-w.t>700))||(w.ts===ts&&(now-w.t>iv||(w.ver!==AC.ver&&now-w.t>iv0)))||Math.abs(ROT-w.rot)>0.05){
+      w=WB[k]=buildWorld(tex);w.ps=ps;w.ts=ts;w.m=m;w.rot=ROT;w.ver=AC.ver;
       let o=WBM[k];if(!o)o=WBM[k]=document.createElement('canvas');if(o.width!==cw||o.height!==ch){o.width=cw;o.height=ch}
       const g=o.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,ch);g.setTransform(m);paintWorld(g,w,tex);
       w.B=w.LP=w.LH=w.OP=null;w.ms=performance.now()-now;w.t=performance.now();AC.msB=w.ms;AC.nB=(AC.nB||0)+1}
@@ -2786,7 +2788,7 @@ registerPlugin({name:'sats',
     if(AC.oceanOn&&AC.oPt)h+=`<div><span>Ocean scan</span> ${AC.oPt.i+1} of ${AC.oPt.of}: ${esc(AC.oPt.name)} (${AC.wN.ocean||0} aircraft in 250 nm) · a new circle every 20 s, all ${AC.oPt.of} in ${Math.round(AC.oPt.of*O_PERIOD/60e3)} min</div>`;
     for(const k of ['long','jets','ocean'])if(AC.wErr[k]&&!(k==='jets'&&AC.longOnly)&&!(k==='ocean'&&!AC.oceanOn))h+=`<div class="acErr">${k==='long'?'Long-haul':k==='jets'?'Other jets':'Ocean scan'} unavailable right now (${esc(AC.wErr[k])}). Trying again.</div>`;
     return h}
-  function setMode(m){if(AC.mode===m)return;AC.mode=m;AC.sel=null;card();setPicking(false);WB.main=WB.tex=null;
+  function setMode(m){if(AC.mode===m)return;AC.mode=m;AC.modeAt=Date.now();AC.sel=null;card();setPicking(false);WB.main=WB.tex=null;
     if(m==='world'){AC.list=[];worldList()}else{AC.list=[];AC.got=0;AC.areaKey='';AC.areaPt=null}
     try{localStorage.setItem('smm-ac-mode',m)}catch(e){}ui();if(AC.on)start()}
   function centerOn(){

@@ -94,7 +94,9 @@ function parse(q, now) {
   }
   if (q.ocean != null && q.ocean !== '') {
     const k = Number(q.ocean), K = Math.floor((now || Date.now()) / SLOT_MS);
-    if (!/^\d{1,12}$/.test(String(q.ocean)) || Math.abs(k - K) > 2) return { err: 'ocean must be the current 20-second window number', k: K };
+    if (!/^\d{1,12}$/.test(String(q.ocean))) return { err: 'ocean must be the current 20-second window number', k: K };
+    // a device clock more than 40 s off: answered 200 (not 400, so the browser logs no error) with the server's window and no aircraft
+    if (Math.abs(k - K) > 2) return { skew: true, k: K };
     const i = k % OCEAN.length, [lat, lon, name] = OCEAN[i];
     return { ocean: k, i, lat, lon, dist: 250, name };
   }
@@ -158,6 +160,7 @@ async function get(url, name, timeout, cap) {
 async function handler(req, res) {
   if (!allowed(req)) { res.status(403).send('forbidden'); return; }
   const p = parse(req.query);
+  if (p.skew) { res.setHeader('Cache-Control', 'no-store'); res.status(200).json({ skew: true, error: 'clock skew: use window k', k: p.k, ac: [] }); return; }
   if (p.err) { res.setHeader('Cache-Control', 'no-store'); res.status(400).json(p.k != null ? { error: p.err, k: p.k } : { error: p.err }); return; }
   const errs = [];
   let plan;
