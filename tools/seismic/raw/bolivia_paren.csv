@@ -1,0 +1,7 @@
+station,phase,azimuth,distance,timeResidual,timeWeight
+SNZO,(Pdiff),222.7,100.62,-1.1,1
+CAN,(Pdiff),214.3,120.08,13.3,0
+BWA,(Pdiff),214.5,121.07,10.0,0
+KVG,(PKP),249.7,138.61,-8.4,0
+LAT,(PKP),241.5,140.11,-6.7,0
+MDG,(PKP),242.4,141.87,-3.7,0
