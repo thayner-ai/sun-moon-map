@@ -98,8 +98,9 @@ for(const t of box.TESTS){const items=t.flights?box.flightItems(t):t.items;
   items.forEach((i,k)=>{const scored=!!i.mv||i.f==='np'||i.g==='np';
     const cell=v=>v==='ok'||v==='bad'||v==='np'?v:(i.mv?'nm':'nm');
     const C={};for(const c of COLS)C[c]={v:'nt'};
-    if(t.pending){C.globe={v:'up'};C.flatpole={v:'up'}}
-    else if(!i.mv&&i.f!=='np'&&i.g!=='np'){C.globe={v:'nm'};C.flatpole={v:'nm'}}
+    // an upcoming test, or an item nobody measured, can't be scored for any model
+    if(t.pending){for(const c of COLS)C[c]={v:'up',src:`evidence.html#t${t.n}`}}
+    else if(!i.mv&&i.f!=='np'&&i.g!=='np'){for(const c of COLS)C[c]={v:'nm',src:`evidence.html#t${t.n}`}}
     else{
       C.globe={v:i.mv?i.g||'nm':(i.g==='np'?'np':'nm'),src:`evidence.html#t${t.n}`};
       C.flatpole={v:i.f==='np'?'np':(i.mv?i.f||'nm':'nm'),src:`evidence.html#t${t.n}`};

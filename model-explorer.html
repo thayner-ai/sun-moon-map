@@ -4,7 +4,7 @@
 <title>Model Explorer: every model on one map</title>
 <style>
 :root{--ink:#1d2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--card2:#f0f3f7;--acc:#2f6fd6;--ok:#1d7f53;--bad:#b3261e;--np:#7a5d00}
-*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 main{max-width:1180px;margin:0 auto;padding:10px 10px 48px}h1{font-size:21px;margin:4px 0}h2{font-size:16px;margin:0}h3{font-size:14px;margin:8px 0 4px}
 .sub{color:var(--mute);font-size:14px;margin:0 0 8px}
 .back{display:inline-block;margin:2px 6px 6px 0;font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--card);color:var(--ink)}
@@ -83,7 +83,7 @@ a{color:var(--acc)}ul.src{padding-left:18px;margin:4px 0}ul.src li{font-size:13p
 
 <!-- ===== Best fit ===== -->
 <section id="tab-best" hidden>
-<details class="card" open><summary><h2>Ranking: fewest misses among tested checks</h2></summary><div class="in">
+<details class="card" open><summary><h2>Ranking: fewest misses among tested checks (miss rate)</h2></summary><div class="in">
  <label class="note" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="directOnly" style="width:18px;height:18px"> Leave out computed tables (as the Evidence page's switch)</label>
  <div class="tw"><table class="bt rank" id="rankT"></table></div>
  <div id="rankNote"></div></div></details>
@@ -135,7 +135,8 @@ function bpLL(x,y){if(!BP)return null;const P=BP.places.map(p=>[Math.hypot(p[4]-
   const f=fitAffine(P.map(p=>[p[4]-x,p[5]-y,p[2],ref[3]+X.wrap(p[3]-ref[3])]));if(!f)return [ref[2],ref[3]];return [Math.max(-90,Math.min(90,f[0][0])),X.wrap(f[1][0])]}
 let BPEXT=1;
 // ---------------- availability (stubs)
-async function exists(f){try{const r=await fetch(f,{method:'HEAD',cache:'no-store'});return r.ok}catch(e){return false}}
+// A file counts as live when the service worker's file list (sw.js, kept by every merge) names it; this avoids 404 probes.
+let SWTXT=null;async function exists(f){if(SWTXT===null){try{SWTXT=await (await fetch('sw.js',{cache:'no-store'})).text()}catch(e){SWTXT=''}}return SWTXT.includes("'"+f+"'")}
 function loadScript(src){return new Promise(res=>{const s=document.createElement('script');s.src=src;s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s)})}
 function domeMode(m){if(!DL||!m.dome)return null;if(m.dome==='none'||m.dome==='mirror'||m.dome==='snow'||m.dome==='refr')return m.dome==='none'?'none':m.dome;
   const list=Array.isArray(DL.MODES)?DL.MODES:Array.isArray(DL.modes)?DL.modes:[];const hit=(m.modeAlias||[]).find(a=>list.includes(a));return hit||null}
@@ -235,7 +236,7 @@ class Pane{
   if(lay==='ortho'||lay==='shell'){c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();c.arc(P.cx,P.cy,P.S,0,7);c.stroke()}
   if(lay==='shell')this.label('Inside of the shell: we live on this surface, facing the center',P.cx,16,'#cfd6e4','center');
   // latitude circles
-  if(ST.ov.lat){c.strokeStyle='rgba(255,214,120,.9)';c.lineWidth=1.6;for(const la of [60,30,0,-30,-60]){const pts=[];for(let lo=-180;lo<=180;lo+=2)pts.push([la,lo]);this.path(P,pts);const q=P.fwd(la,20);if(q)this.label(`${Math.abs(la)}°${la>0?'N':la<0?'S':''}`,q[0]+3,q[1]-3,'#ffd27a')}}
+  if(ST.ov.lat){for(const la of [60,30,0,-30,-60]){c.strokeStyle='rgba(255,214,120,.9)';c.lineWidth=1.6;const pts=[];for(let lo=-180;lo<=180;lo+=2)pts.push([la,lo]);this.path(P,pts);const q=P.fwd(la,20);if(q)this.label(`${Math.abs(la)}°${la>0?'N':la<0?'S':''}`,q[0]+3,q[1]-3,'#ffd27a')}}
   // routes
   if(ST.ov.routes&&ROUTES){c.strokeStyle='rgba(255,159,67,.85)';c.lineWidth=1.6;for(const r of ROUTES)this.line(P,b,r.from_ll,r.to_ll)}
   // field extras
@@ -246,7 +247,7 @@ class Pane{
   // observatories
   if((ST.ov.obs||m.field==='dipole'||m.field==='ring'||m.field==='pot')&&OBS){for(const o of OBS){const q=P.fwd(o.lat,o.lon);if(!q)continue;const col=dipColor(o.I);c.beginPath();c.arc(q[0],q[1],3.6,0,7);c.fillStyle=`rgb(${col.map(Math.round).join(',')})`;c.fill();c.lineWidth=1.2;c.strokeStyle='#111';c.stroke()}}
   // interior data (stubs that activate)
-  if(m.id==='seismic'&&SEIS){const flat=lay!=='ortho';for(const qk of SEIS.quakes||[]){const q=P.fwd(qk.lat,qk.lon);if(q){c.fillStyle='#ff5a5a';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill()}
+  if(m.id==='seismic'&&SEIS){const flat=lay!=='ortho';for(const qk of SEIS.quakes||[]){const q=P.fwd(qk.lat,qk.lon);c.lineWidth=1.6;if(q){c.fillStyle='#ff5a5a';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill()}
       c.strokeStyle='rgba(255,120,120,.9)';c.lineWidth=1.6;
       if(!flat&&qk.globe&&isFinite(qk.globe.best))this.path(P,this.smallCircle(qk.lat,qk.lon,qk.globe.best));
       if(flat&&P.disk&&qk.flat&&isFinite(qk.flat.best)&&q){c.beginPath();c.arc(q[0],q[1],qk.flat.best/X.RIM*P.S,0,7);c.stroke()}}}
@@ -289,7 +290,7 @@ const VL={ok:['c-ok','Match'],bad:['c-bad','Miss'],np:['c-np','No prediction'],n
 const chip=v=>{const x=VL[v]||VL.nt;return `<span class="chip ${x[0]}">${x[1]}</span>`};
 function liveRows(id){const out=[];
   if(DL&&DLsc.__globe){const mm={globe:'__globe',localsun:'none',mirror:'mirror',snow:'snow',refr:'refr',reflected:domeMode(X.byId.reflected),blacksun:domeMode(X.byId.blacksun)};const rule=['sheet','rings','inside'].includes(id);
-    const key=rule?'__globe':mm[id];if(key&&DLsc[key])for(const t of Object.keys(DLsc[key]).sort())out.push({check:`Dome light ${t}${DLtests&&DLtests[t]?': '+DLtests[t]:''}`,v:DLsc[key][t].s==='ns'?'ns':DLsc[key][t].s,val:DLsc[key][t].v,src:'dome-light.html',from:rule?'dome-light.html "light rule" column: the globe\'s numbers by construction':'dome-light-core.js scoreFlat/scoreGlobe, as dome-light.html runs it'})}
+    const key=rule?'__globe':mm[id];if(key&&DLsc[key])for(const t of Object.keys(DLsc[key]).filter(k=>/^T[1-7]$/.test(k)).sort())out.push({check:`Dome light ${t}${DLtests&&DLtests[t]?': '+DLtests[t]:''}`,v:DLsc[key][t].s==='ns'?'ns':DLsc[key][t].s,val:DLsc[key][t].v,src:'dome-light.html',from:rule?'dome-light.html "light rule" column: the globe\'s numbers by construction':'dome-light-core.js scoreFlat/scoreGlobe, as dome-light.html runs it'})}
   if(SEIS&&(id==='globe'||id==='flatpole'||id==='seismic')){for(const q of SEIS.quakes||[]){if(!q.score)continue;const g=q.score.g&&q.score.g.verdict,f=q.score.f&&q.score.f.verdict;
     if(id!=='flatpole'&&g)out.push({check:`Seismic shadow (globe): ${q.name}`,v:g,src:'seismic.html',from:'data/seismic.json quakes[].score.g'});if(id!=='globe'&&f)out.push({check:`Seismic shadow (flat): ${q.name}`,v:f,src:'seismic.html',from:'data/seismic.json quakes[].score.f'})}}
   return out}
@@ -351,10 +352,10 @@ function bucket(v){return v==='ok'?'m':v==='bad'?'x':v==='nt'?'t':(v==='info'?nu
 function renderBest(){if(!SCORES)return;const B=SCORES.bestfit,cols=B.cols,rows=bestRows(),direct=$('directOnly').checked;window.__BEST=rows;
   const cnt=Object.fromEntries(cols.map(c=>[c,{m:0,x:0,s:0,t:0}]));
   for(const r of rows){if(r.info||r.stub)continue;for(const c of cols){let v=r.cells[c].v;if(direct&&r.table&&v!=='nt')v='ns';if(v==='pending'||v==='up'){cnt[c].s++;continue}const b=bucket(v);if(b)cnt[c][b]++}}
-  const rk=cols.slice().sort((a,b)=>{const ta=cnt[a].m+cnt[a].x,tb=cnt[b].m+cnt[b].x;if(!ta!==!tb)return ta?-1:1;return cnt[a].x-cnt[b].x||cnt[b].m-cnt[a].m});
-  let n=0;$('rankT').innerHTML=`<tr><th class="k">Model</th><th>Rank</th><th>Match</th><th>Miss</th><th>Not scorable</th><th>not tested</th><th>Miss rate</th></tr>`+rk.map(c=>{const k=cnt[c],t=k.m+k.x;if(t)n++;return `<tr><td class="k"><b>${COLN[c]}</b></td><td>${t?n:'—'}</td><td>${k.m}</td><td>${k.x}</td><td>${k.s}</td><td>${k.t}</td><td>${t?(k.x/t*100).toFixed(0)+'% of '+t:'nothing tested'}</td></tr>`}).join('');
+  const rk=cols.slice().sort((a,b)=>{const ta=cnt[a].m+cnt[a].x,tb=cnt[b].m+cnt[b].x;if(!ta!==!tb)return ta?-1:1;if(!ta)return 0;return cnt[a].x/ta-cnt[b].x/tb||cnt[b].m-cnt[a].m});
+  let n=0,prev=null,shown=0;$('rankT').innerHTML=`<tr><th class="k">Model</th><th>Rank</th><th>Match</th><th>Miss</th><th>Not scorable</th><th>not tested</th><th>Miss rate</th></tr>`+rk.map(c=>{const k=cnt[c],t=k.m+k.x;if(t){n++;const sig=k.x+'/'+t+'/'+k.m;if(sig!==prev){shown=n;prev=sig}}const tie=t&&rk.some(o=>o!==c&&cnt[o].x===k.x&&cnt[o].m===k.m&&cnt[o].m+cnt[o].x===t);return `<tr><td class="k"><b>${COLN[c]}</b></td><td>${t?shown+(tie?'=':''):'—'}</td><td>${k.m}</td><td>${k.x}</td><td>${k.s}</td><td>${k.t}</td><td>${t?(k.x/t*100).toFixed(0)+'% of '+t:'nothing tested'}</td></tr>`}).join('');
   const g=cnt.globe,sh=cnt.sheet;
-  $('rankNote').innerHTML=`<p>The globe and the three redrawn globes (stretchy sheet, concentric rings, inside-out world) are at the top. The redrawn globes take the globe's verdict on every Evidence item, misses included, so they tie it there. They show ${sh.x} miss${sh.x===1?'':'es'} to the globe's ${g.x} only because the earth-generator cavity checks were never run on them; by their rules they would take the globe's verdicts there too. Ranked by fewest misses, then most matches; models with nothing tested are listed last, unranked. Not scorable counts No prediction, Not scorable, Not measured, Conditional, Upcoming and Pending.</p>`+
+  $('rankNote').innerHTML=`<p>The globe and the three redrawn globes (stretchy sheet, concentric rings, inside-out world) are at the top. The redrawn globes take the globe's verdict on every Evidence item, misses included, so they tie it there. They show ${sh.x} miss${sh.x===1?'':'es'} to the globe's ${g.x} only because the earth-generator cavity checks were never run on them; by their rules they would take the globe's verdicts there too. Ranked by miss rate (misses ÷ tested checks, so a model isn't rewarded for being tested less), then most matches; models with nothing tested are listed last, unranked. Not scorable counts No prediction, Not scorable, Not measured, Conditional, Upcoming and Pending.</p>`+
    `<p class="note">"Not tested" is not a pass: the electrical and dome models share the app's disk and spotlight, but no page has run the Evidence tests on them.</p>`;
   $('equiv').innerHTML=`<p>${esc(B.equivalence)}</p><p class="note">Rule count: globe 0 extra rules; each redrawn globe 1 number (R) + 4 rules. Sources: ${B.equivalenceSrc.map(([t,u])=>`<a href="${u}">${esc(t)}</a>`).join(', ')}.</p>`;
   $('misses').innerHTML=`<p>The globe misses ${g.x} scored items here: on the Evidence page that is 2 tests (13 and 14); the rest are the ideal-cavity checks on Earth as a generator. Each is listed with what would settle it. None is excused.</p>`+B.globeMisses.map(x=>`<div class="card2"><b>${typeof x.test==='number'?'Evidence Test '+x.test:'Earth as a generator, cavity'}: ${esc(x.item)}</b><div class="note">Measured: ${esc(x.measured)}</div><div class="note">Globe: ${esc(x.globe)}</div><p style="margin:6px 0">${esc(x.settle)}</p><ul class="src">${x.src.map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('')}<li><a href="${x.link}">Open the test →</a></li></ul></div>`).join('');
@@ -395,7 +396,7 @@ fetch('data/bestplane.json').then(r=>r.json()).then(j=>{BP=j;BPEXT=Math.max(...j
 // stubs: activate when their files exist on the site
 (async()=>{const files=['dome-light-core.js','dome-light.html','data/seismic.json','data/volcanoes.json','faraday-disk.html'];const res=await Promise.all(files.map(exists));files.forEach((f,i)=>AV[f]=res[i]);
   if(AV['dome-light-core.js']&&await loadScript('dome-light-core.js'))DL=window.DomeLight||null;
-  if(DL&&AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};for(const m of h.matchAll(/\['(T\d)','([^']*)','([^']*)'\]/g)){DLtests[m[1]]=m[2];DLtests[m[1]+'m']=m[3]}}catch(e){}}
+  if(DL&&AV['dome-light.html']){try{const h=await (await fetch('dome-light.html')).text();DLtests={};const un=x=>x.replace(/\\(.)/g,'$1');for(const m of h.matchAll(/\['(T[1-7])','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)){DLtests[m[1]]=un(m[2]);DLtests[m[1]+'m']=un(m[3])}}catch(e){}}
   if(AV['data/seismic.json'])try{SEIS=await (await fetch('data/seismic.json')).json()}catch(e){}
   if(AV['data/volcanoes.json'])try{VOLC=await (await fetch('data/volcanoes.json')).json()}catch(e){}
   const st=X.REG.filter(m=>m.needs).map(m=>`${m.name}: ${active(m)?'live':'waiting for '+(m.needs.file||'window.'+m.needs.global)}`);$('stubList').textContent='Model hookups: '+st.join(' · ')+'.';
