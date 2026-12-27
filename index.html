@@ -2502,11 +2502,12 @@ registerPlugin({name:'sats',
 // N72288: larger, outlined in gold, labeled, with a trail of the positions seen while the app is open (kept for this browser tab in sessionStorage).
 // 🌍 World mode (international flights): no free network lets an app relay a worldwide snapshot without feeding it, so the relay builds one from
 // public endpoints, each asked at most once a minute per Vercel cache region however many people use the app (details in api/aircraft.js):
-//   world=long  every wide-body (long-haul) jet airplanes.live sees, worldwide, every 60 s
-//   world=jets  every common narrow-body and regional jet, worldwide, every 60 s (skipped with "Long-haul only")
+//   world=long  the wide-body (long-haul) jets airplanes.live sees, worldwide, every 60 s. Long-haul only, by the owner's decision (2026-12-27):
+//               there is no worldwide narrow-body/regional list (the relay rejects that old request with a 400).
 //   ocean=K     one 250 nm ocean-corridor circle (North Atlantic tracks, North and South Pacific, Tasman, Indian Ocean, South Atlantic),
 //               a new one every 20 s, the full list of 36 in 12 min; planes seen there are carried forward along their track for up to 15 min.
-// Long-haul planes are drawn larger in dark navy; others are small and colored by altitude. "Ocean crossings" rings planes over open water
+// Long-haul planes are drawn larger in dark navy; others (seen in an ocean circle) are small and colored by altitude. A plane with no report for
+// over 2 min whose position is carried forward along its track (dead reckoning) is drawn as a hollow white outline, and its card says so. "Ocean crossings" rings planes over open water
 // (no land within about 90 nm, from the app's LAND outlines) and counts them by ocean. Thousands of planes are drawn in a few batched Path2D
 // fills, rebuilt at most once a second (or when the view changes), capped (phones 4,000, else 8,000): followed, then long-haul, then the rest in view.
 (function(){
@@ -2515,11 +2516,12 @@ registerPlugin({name:'sats',
   const PERIOD=12e3,CAP=600,TRAIL_MAX=3000,NM_DEG=1/60;
   const W_PERIOD=60e3,O_PERIOD=20e3,O_KEEP=15*60e3,W_KEEP=3*60e3,COARSE=matchMedia('(pointer:coarse)').matches,CAPW=COARSE?4000:8000;
   // long-haul (wide-body) ICAO types, as api/aircraft.js
-  const LONG=new Set(['A306','A310','A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B742','B744','B748','B74S','B762','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','DC10','MD11','IL96']);
+  const LONG=new Set(['A30B','A306','A310','A332','A333','A338','A339','A342','A343','A345','A346','A359','A35K','A388','B741','B742','B743','B744','B748','B74R','B74S','B762','B763','B764','B772','B77L','B773','B77W','B778','B779','B788','B789','B78X','DC10','MD11','L101','IL86','IL96']);
+  const EST_MS=120e3; // no report for over 2 min and carried forward: drawn as an estimate
   const LONG_COL='#1d2a44',OCEAN_COL='#0c8599',OCEAN_HALO='rgba(21,170,191,.5)';
   const AC={on:false,area:'center',pick:null,picking:false,dist:250,list:[],fol:null,folLast:null,trail:[],src:'',now:0,got:0,err:'',
     areaKey:'',areaPt:null,areaName:'',reqArea:0,reqHex:0,tA:null,tH:null,busyA:false,busyH:false,sel:null,lastUI:0,ms:0,frames:0,drawn:0,fetches:0,
-    mode:'area',W:new Map(),longOnly:false,oceanOn:true,wSrc:{},wGot:{},wErr:{},wN:{},oPt:null,kOff:0,tW:null,tJ:null,tO:null,busy:{},ver:0,msB:0,oc:null,ocN:0};
+    mode:'area',W:new Map(),oceanOn:true,wSrc:{},wGot:{},wAt:{},wErr:{},wN:{},oPt:null,kOff:0,tW:null,tO:null,busy:{},ver:0,msB:0,oc:null,ocN:0,ocEst:0,at:0};
   const SS='smm-ac-trail-'+FOLLOW.hex,LS='smm-ac-last-'+FOLLOW.hex;
   try{const t=JSON.parse(sessionStorage.getItem(SS)||'[]');if(Array.isArray(t))AC.trail=t.filter(q=>q&&isFinite(q.lat)&&isFinite(q.lon)&&isFinite(q.t)).slice(-TRAIL_MAX)}catch(e){}
   try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&isFinite(l.lat)&&isFinite(l.t))AC.folLast=l}catch(e){}
@@ -2548,7 +2550,7 @@ registerPlugin({name:'sats',
   function areaKeyOf(p){let lo=half(p.lon);if(lo>=180)lo=-180;return `lat=${half(p.lat)}&lon=${lo}&dist=${AC.dist}`}
   // --- fetching ---
   async function getJSON(u){const r=await fetch(u,{cache:'no-store'});let j=null;try{j=await r.json()}catch(e){}
-    if(!r.ok||(j&&j.skew)){const e=new Error((j&&j.error)||('HTTP '+r.status));e.j=j;throw e}if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
+    if(!r.ok||(j&&(j.skew||j.error))){const e=new Error((j&&j.error)||('HTTP '+r.status));e.j=j;throw e}if(!j||!Array.isArray(j.ac))throw new Error('bad response');return j}
   // --- 🌍 World mode: worldwide type groups + the ocean-corridor rotation, merged by Mode S code (newest position wins) ---
   function rowsOf(j){if(j.fmt!=='row')return j.ac;const f=j.f||[];const ix=k=>f.indexOf(k),I={hex:ix('hex'),lat:ix('lat'),lon:ix('lon'),track:ix('track'),alt:ix('alt'),gs:ix('gs'),t:ix('t'),r:ix('r'),flight:ix('flight'),seen:ix('seen')};
     const g=(row,k)=>{const v=I[k]>=0?row[I[k]]:null;return v===null?undefined:v};
@@ -2560,18 +2562,18 @@ registerPlugin({name:'sats',
       AC.W.set(a.hex,{...a,tR,tP,g:grp,src,L:LONG.has(a.t),oc:near?o.oc:undefined,ocAt:near?o.ocAt:undefined,hd:near?o.hd:undefined})}
     AC.ver++;worldList()}
   function worldList(){const now=Date.now(),L=[];
-    for(const [h,a] of AC.W){if(now-a.tP>(a.g==='ocean'?O_KEEP:W_KEEP)){AC.W.delete(h);continue}if(AC.longOnly&&!a.L)continue;L.push(a)}
+    for(const [h,a] of AC.W){if(now-a.tP>(a.g==='ocean'?O_KEEP:W_KEEP)){AC.W.delete(h);continue}L.push(a)}
     AC.list=L;const f=AC.W.get(FOLLOW.hex);if(f)setFollow(f);if(AC.sel&&AC.sel.hex!==FOLLOW.hex){const s=AC.W.get(AC.sel.hex);if(s)AC.sel=s}}
   async function fetchWorld(grp){
-    if(!AC.on||AC.mode!=='world'||AC.busy[grp])return;if(grp==='jets'&&AC.longOnly)return;AC.busy[grp]=true;
-    try{const j=await getJSON('/api/aircraft?world='+grp);AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,grp);AC.wSrc[grp]=j.source;AC.wGot[grp]=Date.now();AC.wN[grp]=j.ac.length;AC.wErr[grp]=''}
+    if(!AC.on||AC.mode!=='world'||AC.busy[grp]||grp!=='long')return;AC.busy[grp]=true; // long-haul only: the one worldwide list
+    try{const j=await getJSON('/api/aircraft?world='+grp);AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,grp);AC.wSrc[grp]=j.source;AC.wGot[grp]=Date.now();AC.wAt[grp]=Math.min(Date.now(),j.now||Date.now());AC.wN[grp]=j.ac.length;AC.wErr[grp]=''}
     catch(e){AC.wErr[grp]=e.message||String(e);console.warn('aircraft world',grp,AC.wErr[grp])}
     finally{AC.busy[grp]=false;AC.lastUI=0}
   }
   const oceanK=()=>Math.floor((Date.now()+AC.kOff)/O_PERIOD);
   async function fetchOcean(retry){
     if(!AC.on||AC.mode!=='world'||!AC.oceanOn||(AC.busy.ocean&&!retry))return;AC.busy.ocean=true;
-    try{const j=await getJSON('/api/aircraft?ocean='+oceanK());AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,'ocean');AC.oPt=j.pt||null;AC.wSrc.ocean=j.source;AC.wGot.ocean=Date.now();AC.wN.ocean=j.ac.length;AC.wErr.ocean=''}
+    try{const j=await getJSON('/api/aircraft?ocean='+oceanK());AC.fetches++;if(!AC.on||AC.mode!=='world')return;merge(j,'ocean');AC.oPt=j.pt||null;AC.wSrc.ocean=j.source;AC.wGot.ocean=Date.now();AC.wAt.ocean=Math.min(Date.now(),j.now||Date.now());AC.wN.ocean=j.ac.length;AC.wErr.ocean=''}
     catch(e){if(!retry&&e.j&&isFinite(e.j.k)){AC.kOff=e.j.k*O_PERIOD+O_PERIOD/2-Date.now();AC.busy.ocean=false;return fetchOcean(true)} // this device's clock is off: use the server's window
       AC.wErr.ocean=e.message||String(e);console.warn('aircraft ocean',AC.wErr.ocean)}
     finally{AC.busy.ocean=false;AC.lastUI=0}
@@ -2579,7 +2581,7 @@ registerPlugin({name:'sats',
   async function fetchArea(){
     if(!AC.on||AC.busyA)return;const p=areaPoint(),k=areaKeyOf(p);AC.busyA=true;AC.reqArea=Date.now();AC.areaKey=k;AC.areaPt={lat:half(p.lat),lon:half(p.lon)};AC.areaName=p.name;
     try{const j=await getJSON('/api/aircraft?'+k);AC.fetches++;if(!AC.on)return;
-      const tR=Date.now(),base=Math.min(tR,j.now||tR);AC.list=j.ac.map(a=>({...a,tR,tP:base-(a.seen_pos||0)*1000}));AC.src=j.source||'';AC.now=j.now||tR;AC.got=tR;AC.err='';
+      const tR=Date.now(),base=Math.min(tR,j.now||tR);AC.list=j.ac.map(a=>({...a,tR,tP:base-(a.seen_pos||0)*1000}));AC.src=j.source||'';AC.now=j.now||tR;AC.got=tR;AC.at=base;AC.err='';
       const f=AC.list.find(a=>a.hex===FOLLOW.hex);if(f)setFollow(f);
       if(AC.sel){const s=AC.list.find(a=>a.hex===AC.sel.hex);if(s)AC.sel=s}}
     catch(e){AC.err=e.message||String(e);console.warn('aircraft',AC.err)}
@@ -2599,18 +2601,21 @@ registerPlugin({name:'sats',
       if(AC.trail.length>TRAIL_MAX)AC.trail.splice(0,AC.trail.length-TRAIL_MAX);try{sessionStorage.setItem(SS,JSON.stringify(AC.trail))}catch(e){}}
     AC.folLast={lat:f.lat,lon:f.lon,t:f.tP,alt:f.alt_baro};try{localStorage.setItem(LS,JSON.stringify(AC.folLast))}catch(e){}
   }
-  function stop(){for(const k of ['tA','tH','tW','tJ','tO']){clearTimeout(AC[k]);AC[k]=null}}
+  function stop(){for(const k of ['tA','tH','tW','tO']){clearTimeout(AC[k]);AC[k]=null}}
   function start(){stop();if(!AC.on||document.hidden)return;
     const loopH=()=>{fetchHex();AC.tH=setTimeout(loopH,PERIOD)};AC.tH=setTimeout(loopH,PERIOD/2); // six seconds after the first area/world request
-    if(AC.mode==='world'){ // long-haul now, other jets 30 s later, an ocean-corridor circle every 20 s from 3 s on
-      const loopW=()=>{fetchWorld('long');AC.tW=setTimeout(loopW,W_PERIOD)},loopJ=()=>{fetchWorld('jets');AC.tJ=setTimeout(loopJ,W_PERIOD)},loopO=()=>{fetchOcean();AC.tO=setTimeout(loopO,O_PERIOD)};
-      loopW();AC.tJ=setTimeout(loopJ,AC.W.size?W_PERIOD/2:1500);AC.tO=setTimeout(loopO,3000);return}
+    if(AC.mode==='world'){ // long-haul now and every 60 s, an ocean-corridor circle every 20 s from 3 s on
+      const loopW=()=>{fetchWorld('long');AC.tW=setTimeout(loopW,W_PERIOD)},loopO=()=>{fetchOcean();AC.tO=setTimeout(loopO,O_PERIOD)};
+      loopW();AC.tO=setTimeout(loopO,3000);return}
     const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
   function refetchArea(){if(!AC.on||document.hidden||AC.mode==='world')return;clearTimeout(AC.tA);const loopA=()=>{fetchArea();AC.tA=setTimeout(loopA,PERIOD)};loopA()}
   // --- positions now (dead reckoning while the map is live) ---
   function posNow(a){
     if(!st.live||!isFinite(a.gs)||!isFinite(a.track)||a.alt_baro==='ground'||a.gs<30)return [a.lat,a.lon];
     const dt=Math.min(a.g==='ocean'?O_KEEP/1000:a.g?150:60,(Date.now()-a.tP)/1000);if(dt<=0)return [a.lat,a.lon];return dest(a.lat,a.lon,a.track,a.gs*dt/3600*NM_DEG)}
+  // an estimate: no report for over 2 min and posNow() carries it forward (map live, moving, with a track)
+  const carried=a=>st.live&&isFinite(a.gs)&&isFinite(a.track)&&a.alt_baro!=='ground'&&a.gs>=30;
+  const isEst=a=>carried(a)&&Date.now()-a.tP>EST_MS;
   function heading(la,lo,x,y,trk){if(!isFinite(trk))return null;const [la2,lo2]=dest(la,lo,trk,0.1),[x2,y2]=proj(la2,lo2);
     if(!isFinite(x2)||Math.hypot(x2-x,y2-y)>W/4)return null;return Math.atan2(x2-x,-(y2-y))}
   const SHAPE=[[0,-1],[.12,-.62],[.12,-.16],[1,.16],[1,.32],[.12,.16],[.09,.62],[.4,.84],[.4,.98],[0,.9],[-.4,.98],[-.4,.84],[-.09,.62],[-.12,.16],[-1,.32],[-1,.16],[-.12,-.16],[-.12,-.62]];
@@ -2642,12 +2647,12 @@ registerPlugin({name:'sats',
     if(lo>=-69&&lo<20)return la>=0?'North Atlantic':'South Atlantic';return la>=0?'North Pacific':'South Pacific'}
   const OCEANS=['North Atlantic','South Atlantic','North Pacific','South Pacific','Indian Ocean','Arctic Ocean','Southern Ocean'];
   function classify(){ // time-sliced: up to 2,500 planes a call (once a second); a plane is checked again after it moves 0.5°
-    let n=0,ch=0,tot=0;const cnt={};
+    let n=0,ch=0,tot=0,est=0;const cnt={};
     for(const a of AC.list){const [la,lo]=posNow(a);
-      if(a.oc===undefined||!a.ocAt||Math.abs(a.ocAt[0]-la)>0.5||Math.abs(a.ocAt[1]-lo)>0.5){if(n>=2500){if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}continue}n++;
+      if(a.oc===undefined||!a.ocAt||Math.abs(a.ocAt[0]-la)>0.5||Math.abs(a.ocAt[1]-lo)>0.5){if(n>=2500){if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++;if(isEst(a))est++}continue}n++;
         const o=a.alt_baro!=='ground'&&openOcean(la,lo)?oceanName(la,lo):null;if(o!==a.oc){a.oc=o;ch++}a.ocAt=[la,lo]}
-      if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++}}
-    AC.oc=cnt;AC.ocN=tot;if(ch)AC.ver++}
+      if(a.oc){cnt[a.oc]=(cnt[a.oc]||0)+1;tot++;if(isEst(a))est++}}
+    AC.oc=cnt;AC.ocN=tot;AC.ocEst=est;if(ch)AC.ver++}
   // --- 🌍 World drawing: batched Path2D per color, rebuilt at most once a second or when the view changes ---
   const LGS=[[0,-1],[.13,-.5],[1,.1],[1,.3],[.13,.12],[.1,.62],[.42,.9],[0,.8],[-.42,.9],[-.1,.62],[-.13,.12],[-1,.3],[-1,.1],[-.13,-.5]]; // long-haul: plane shape, 14 points
   const SM=[[0,-1],[.8,.85],[0,.45],[-.8,.85]]; // small planes: an arrowhead (4 points, no outline) — at 4 px across it reads as well as the plane shape and paints fast
@@ -2664,40 +2669,44 @@ registerPlugin({name:'sats',
       if(!tex&&(x<x0-mg||x>x1+mg||y<y0-mg||y>y1+mg))continue;(a.L?Lc:Oc).push([x,y,a,la,lo])}
     let sel=Lc.slice(0,CAPW);const room=CAPW-sel.length;
     if(room>0){if(Oc.length<=room)sel=sel.concat(Oc);else{const st_=Oc.length/room;for(let i=0;i<room;i++)sel.push(Oc[Math.floor(i*st_)])}} // spread evenly
-    const B=BCOL.map(()=>new Path2D()),LP=new Path2D(),LH=new Path2D(),OP=new Path2D(),hits=[];
+    const B=BCOL.map(()=>new Path2D()),LP=new Path2D(),LH=new Path2D(),OP=new Path2D(),EP=new Path2D(),hits=[];let ne=0;
     // screen heading is cached per plane: it depends on the projection, not on pan or zoom, and changes little until the plane moves 0.3°
     const hk=tex?'':`${st.proj}|${st.frame}|${Math.round(ROT*20)}|${isRoute()?RC.key:''}|${W}|${H}`;
-    for(const h of sel){const [x,y,a,la,lo]=h,big=a.L,s=big?lg:sm,P=big?LP:B[bucketOf(a.alt_baro)];
+    for(const h of sel){const [x,y,a,la,lo]=h,big=a.L,s=big?lg:sm,est=isEst(a),P=est?EP:big?LP:B[bucketOf(a.alt_baro)];if(est)ne++; // EP: estimated, stroked hollow
       const kx=tex?1/Math.max(0.05,Math.cos(la*D2R)):1;let ang=null;
       if(isFinite(a.track)){if(tex)ang=a.track*D2R;else{const c=a.hd;
         if(c&&c.k===hk&&c.t===a.track&&Math.abs(c.la-la)<0.3&&Math.abs(c.lo-lo)<0.3)ang=c.v;else{ang=heading(la,lo,x,y,a.track);a.hd={k:hk,t:a.track,la,lo,v:ang}}}}
-      if(ang===null){P.moveTo(x+s*0.45*kx,y);P.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7);if(big){LH.moveTo(x+s*0.65*kx,y);LH.ellipse(x,y,s*0.65*kx,s*0.65,0,0,7)}}
-      else{addGlyph(P,big?LGS:SM,x,y,ang,s,kx);if(big)addGlyph(LH,LGS,x,y,ang,s*1.3,kx)} // LH: a white copy 1.3× under it (fills paint several times faster than strokes)
+      if(ang===null){P.moveTo(x+s*0.45*kx,y);P.ellipse(x,y,s*0.45*kx,s*0.45,0,0,7);if(big&&!est){LH.moveTo(x+s*0.65*kx,y);LH.ellipse(x,y,s*0.65*kx,s*0.65,0,0,7)}}
+      else{addGlyph(P,big?LGS:SM,x,y,ang,s,kx);if(big&&!est)addGlyph(LH,LGS,x,y,ang,s*1.3,kx)} // LH: a white copy 1.3× under it (fills paint several times faster than strokes); none under an estimate
       if(AC.oceanOn&&a.oc){const r=s*(big?1.5:1.7);OP.moveTo(x+r*kx,y);OP.ellipse(x,y,r*kx,r,0,0,7)}
       hits.push(h)}
-    return {B,LP,LH,OP,hits,n:sel.length,cand:Lc.length+Oc.length,t:performance.now(),ms:performance.now()-t0}}
+    return {B,LP,LH,OP,EP,ne,lw:sm*0.3,hits,n:sel.length,cand:Lc.length+Oc.length,t:performance.now(),ms:performance.now()-t0}}
   // the batched paths are painted once per rebuild into a device-size bitmap (one per target: map, 🌐 Globe texture); each frame copies it
   function paintWorld(g,w,tex){
     const z=tex?1:VZ.z,u=tex?TXS:1;g.lineJoin='round';g.lineCap='round';
     if(AC.oceanOn){g.fillStyle=OCEAN_HALO;g.fill(w.OP)} // over open ocean: a cyan disc behind the plane
     for(let i=0;i<w.B.length;i++){g.fillStyle=BCOL[i];g.fill(w.B[i])}
-    g.fillStyle='rgba(255,255,255,.95)';g.fill(w.LH);g.fillStyle=LONG_COL;g.fill(w.LP)}
+    g.fillStyle='rgba(255,255,255,.95)';g.fill(w.LH);g.fillStyle=LONG_COL;g.fill(w.LP);
+    if(w.ne){g.lineWidth=w.lw*2.2;g.strokeStyle='rgba(29,36,48,.7)';g.stroke(w.EP);g.lineWidth=w.lw;g.strokeStyle='#fff';g.stroke(w.EP)}} // estimates: a hollow white outline (thin dark edge so it shows on light ground)
   const WBM={},WT={};
+  const gesture=()=>TS.mode==='pinch'||TS.mode==='pan'; // fingers still on the map: not settled, however slow the frames (a slow phone's frames can be 200+ ms apart)
   // Rebuild (paths + bitmap) when the projection changes, at most every 1 s (1.5 s on phones, longer if a rebuild is slow) for new data and
-  // movement, and after a pan or pinch settles (200 ms still, or every 700 ms during it); meanwhile the last bitmap is moved with the view.
+  // movement, and after a pan or pinch settles (fingers up, or the view 200 ms still; on desktops also every 700 ms during it, on phones only once
+  // it settles, so a pinch isn't interrupted by rebuilds); meanwhile the last bitmap is moved with the view.
   function drawWorld(c,tex){
     const cw=c.canvas.width,ch=c.canvas.height,m=c.getTransform(),k=tex?'tex':'main',now=performance.now();
-    const ps=(tex?`t|${TXS.toFixed(4)}`:`${st.proj}|${st.frame}|${W}|${H}|${isRoute()?RC.key:''}|${TXS}`)+`|${AC.longOnly}|${AC.oceanOn}|${cw}x${ch}`;
+    const ps=(tex?`t|${TXS.toFixed(4)}`:`${st.proj}|${st.frame}|${W}|${H}|${isRoute()?RC.key:''}|${TXS}`)+`|${AC.oceanOn}|${cw}x${ch}`;
     const ts=[m.a,m.b,m.c,m.d,m.e,m.f].map(v=>v.toFixed(2)).join();
     if(!WT[k]||WT[k].ts!==ts)WT[k]={ts,t:now};
     // a jet moves about 0.0025°/s: rebuild for movement only once that is half a screen pixel (minutes at world zoom, about 1 s zoomed in),
     // for new data or ocean flags at most every 1-1.5 s, and never more often than ten times the last rebuild's cost
     let w=WB[k];const iv0=Math.max(COARSE?1500:1000,w?w.ms*10:0),pxDeg=W/360*(tex?1:VZ.z)/TXS,iv=Math.max(iv0,Math.min(15000,500/(pxDeg*0.0025)));
-    if(!w||w.ps!==ps||(w.ts!==ts&&(now-WT[k].t>200||now-w.t>700))||(w.ts===ts&&(now-w.t>iv||(w.ver!==AC.ver&&now-w.t>iv0)))||Math.abs(ROT-w.rot)>0.05){
+    const why=!w?'new':w.ps!==ps?'proj':w.ts!==ts?(now-WT[k].t>200&&!gesture()?'settled':!COARSE&&now-w.t>700?'moving':''):now-w.t>iv?'move':w.ver!==AC.ver&&now-w.t>iv0?'data':'';
+    if(why||Math.abs(ROT-w.rot)>0.05){const R=AC.rbWhy=AC.rbWhy||{};R[why||'rot']=(R[why||'rot']||0)+1; // rbWhy: rebuild reasons (test hook)
       w=WB[k]=buildWorld(tex);w.ps=ps;w.ts=ts;w.m=m;w.rot=ROT;w.ver=AC.ver;
       let o=WBM[k];if(!o)o=WBM[k]=document.createElement('canvas');if(o.width!==cw||o.height!==ch){o.width=cw;o.height=ch}
       const g=o.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,ch);g.setTransform(m);paintWorld(g,w,tex);
-      w.B=w.LP=w.LH=w.OP=null;w.ms=performance.now()-now;w.t=performance.now();AC.msB=w.ms;AC.nB=(AC.nB||0)+1}
+      w.B=w.LP=w.LH=w.OP=w.EP=null;w.ms=performance.now()-now;w.t=performance.now();AC.msB=w.ms;AC.nB=(AC.nB||0)+1}
     c.save();if(w.ts===ts)c.setTransform(1,0,0,1,0,0);else c.setTransform(m.multiply(w.m.inverse())); // the map's clip (rim or disc) still applies
     c.drawImage(WBM[k],0,0);c.restore();
     AC.drawn=w.n;AC.cand=w.cand;
@@ -2752,7 +2761,7 @@ registerPlugin({name:'sats',
     const h=`<button type="button" class="acX" aria-label="Close">×</button><div class="acT">✈ ${esc(a.r||a.flight||a.hex.toUpperCase())}${a.hex===FOLLOW.hex?' <i>followed</i>':''}</div>`+
       `<div><span>Tail</span> <b>${esc(a.r||'—')}</b> · <span>Callsign</span> <b>${esc(a.flight||'—')}</b> · <span>Type</span> <b>${esc(a.t||'—')}</b></div>`+
       `<div><b>${altTxt(a.alt_baro)}</b>${typeof a.alt_baro==='number'?' <span>(barometric)</span>':''} · <b>${sp}</b> · <b>${tk}</b></div>`+
-      `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?' <span>(carried forward)</span>':''} · <span>position</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${esc(a.hex.toUpperCase())}</div>`+
+      `<div>${fmtPt(la,lo)}${st.live&&(la!==a.lat||lo!==a.lon)?(isEst(a)?` <span>(estimated: carried forward ${Math.round(gcDeg({lat:a.lat,lon:a.lon},{lat:la,lon:lo})*60)} nm from the last report)</span>`:' <span>(carried forward)</span>'):''} · <span>last report</span> ${ago(Date.now()-a.tP)} · <span>Mode S</span> ${esc(a.hex.toUpperCase())}</div>`+
       (a.L||a.oc?`<div>${a.L?'<b>Long-haul</b> <span>(wide-body type)</span>':''}${a.L&&a.oc?' · ':''}${a.oc?`<span>over open ocean:</span> <b>${a.oc}</b>`:''}</div>`:'')+
       `<div class="acS">Data: ${srcLink(a.src||AC.src)} · free community ADS-B network, non-commercial use</div>`;
     if(el._h!==h){el._h=h;el.innerHTML=h;el.querySelector('.acX').onclick=()=>{AC.sel=null;card()}}el.hidden=false;
@@ -2767,12 +2776,12 @@ registerPlugin({name:'sats',
       if(AC.mode==='world')h=worldStat();
       else if(!AC.got&&!AC.err)h='Loading live aircraft…';
       else{h=`<div><span>Area</span> ${AC.dist} nm around ${esc(AC.areaName)}${p?` · ${fmtPt(p.lat,p.lon)}`:''}</div>`;
-        h+=AC.got?`<div><span>Aircraft</span> <b>${AC.list.length}</b>${AC.list.length>AC.drawn+1?` (nearest ${AC.drawn} drawn)`:''} · updated ${ago(Date.now()-AC.got)} · Data: ${srcLink(AC.src)} (non-commercial)</div>`:'';
+        h+=AC.got?`<div><span>Aircraft</span> <b>${AC.list.length}</b>${AC.list.length>AC.drawn+1?` (nearest ${AC.drawn} drawn)`:''} · updated ${ago(Date.now()-(AC.at||AC.got))} · Data: ${srcLink(AC.src)} (non-commercial)</div>`:'';
         if(AC.err)h+=`<div class="acErr">Live data unavailable right now (${esc(AC.err)}). Trying again every 12 s.</div>`}
       if(!st.live)h+=`<div class="acErr">Aircraft are shown where they are now, not at the map's time. Tap Live to line them up.</div>`;
       if(s._h!==h){s._h=h;s.innerHTML=h}}
     const o=$('acOc');if(o){let h='';
-      if(AC.mode==='world'&&AC.oceanOn&&AC.oc){h=`<div><span>Over open ocean</span> <b>${AC.ocN.toLocaleString()}</b>${AC.longOnly?' long-haul':''} aircraft</div><div class="acOcL">`+
+      if(AC.mode==='world'&&AC.oceanOn&&AC.oc){h=`<div><span>Over open ocean</span> <b>${AC.ocN.toLocaleString()}</b> aircraft${AC.ocN?` · <b>${AC.ocEst.toLocaleString()}</b> of them estimated (no report for 2+ min)`:''}</div><div class="acOcL">`+
         OCEANS.map(n=>`<span><b>${(AC.oc[n]||0).toLocaleString()}</b> ${n}</span>`).join('')+'</div>'}
       o.hidden=!h;if(o._h!==h){o._h=h;o.innerHTML=h}}
     const f=$('acFol');if(f){const F=AC.fol;let h;
@@ -2784,13 +2793,13 @@ registerPlugin({name:'sats',
     card();
   }
   function worldStat(){
-    const n=AC.list.length,L=AC.list.reduce((k,a)=>k+(a.L?1:0),0),g=AC.wGot,any=g.long||g.jets||g.ocean;
-    if(!any&&!AC.wErr.long&&!AC.wErr.jets)return 'Loading aircraft worldwide…';
-    const up=k=>g[k]?ago(Date.now()-g[k]):'—';
+    const n=AC.list.length,L=AC.list.reduce((k,a)=>k+(a.L?1:0),0),g=AC.wGot,any=g.long||g.ocean;
+    if(!any&&!AC.wErr.long&&!AC.wErr.ocean)return 'Loading long-haul aircraft worldwide…';
+    const up=k=>g[k]?ago(Date.now()-(AC.wAt[k]||g[k])):'—'; // from the data's own time (an answer cached at the edge is older than its arrival)
     let h=`<div><span>World</span> <b>${n.toLocaleString()}</b> aircraft · <b>${L.toLocaleString()}</b> long-haul${AC.cand>AC.drawn?` · ${AC.drawn.toLocaleString()} drawn (of ${AC.cand.toLocaleString()} in view; long-haul first)`:''}</div>`;
-    h+=`<div><span>Updated</span> long-haul ${up('long')}${AC.longOnly?'':` · other jets ${up('jets')}`}${AC.oceanOn?` · ocean scan ${up('ocean')}`:''} · Data: ${srcLink(AC.wSrc.long||AC.wSrc.jets||'airplanes.live')} (worldwide, by aircraft type)${AC.oceanOn?`, ${srcLink(AC.wSrc.ocean||'adsb.fi')} (ocean circles)`:''} · non-commercial</div>`;
+    h+=`<div><span>Updated</span> long-haul ${up('long')}${AC.oceanOn?` · ocean scan ${up('ocean')}`:''} · Data: ${srcLink(AC.wSrc.long||'airplanes.live')} (worldwide long-haul, by aircraft type)${AC.oceanOn?`, ${srcLink(AC.wSrc.ocean||'adsb.fi')} (ocean circles)`:''} · non-commercial</div>`;
     if(AC.oceanOn&&AC.oPt)h+=`<div><span>Ocean scan</span> ${AC.oPt.i+1} of ${AC.oPt.of}: ${esc(AC.oPt.name)} (${AC.wN.ocean||0} aircraft in 250 nm) · a new circle every 20 s, all ${AC.oPt.of} in ${Math.round(AC.oPt.of*O_PERIOD/60e3)} min</div>`;
-    for(const k of ['long','jets','ocean'])if(AC.wErr[k]&&!(k==='jets'&&AC.longOnly)&&!(k==='ocean'&&!AC.oceanOn))h+=`<div class="acErr">${k==='long'?'Long-haul':k==='jets'?'Other jets':'Ocean scan'} unavailable right now (${esc(AC.wErr[k])}). Trying again.</div>`;
+    for(const k of ['long','ocean'])if(AC.wErr[k]&&!(k==='ocean'&&!AC.oceanOn))h+=`<div class="acErr">${k==='long'?'Long-haul':'Ocean scan'} unavailable right now (${esc(AC.wErr[k])}). Trying again.</div>`;
     return h}
   function setMode(m){if(AC.mode===m)return;AC.mode=m;AC.modeAt=Date.now();AC.sel=null;card();setPicking(false);WB.main=WB.tex=null;
     if(m==='world'){AC.list=[];worldList()}else{AC.list=[];AC.got=0;AC.areaKey='';AC.areaPt=null}
@@ -2824,14 +2833,14 @@ registerPlugin({name:'sats',
   function ui(){
     const m=$('acMore');if(!m)return;m.hidden=!AC.on;
     const wd=AC.mode==='world';$('acMArea').classList.toggle('on',!wd);$('acMWorld').classList.toggle('on',wd);
-    $('acAreaCtl').hidden=wd;$('acWorldCtl').hidden=!wd;$('acLegW').hidden=!wd;$('acLegO').hidden=!(wd&&AC.oceanOn);$('acLongOnly').checked=AC.longOnly;$('acOcean').checked=AC.oceanOn;
+    $('acAreaCtl').hidden=wd;$('acWorldCtl').hidden=!wd;$('acLegW').hidden=!wd;$('acLegO').hidden=!(wd&&AC.oceanOn);$('acLegE').hidden=!wd;$('acOcean').checked=AC.oceanOn;
     $('acNote').innerHTML=wd?WNOTE:ANOTE;
     $('acCtrMode').classList.toggle('on',AC.area==='center');$('acPick').classList.toggle('on',AC.picking||AC.area==='pick');
     for(const d of [60,120,250]){const b=$('acD'+d);if(b)b.classList.toggle('on',AC.dist===d)}
     AC.lastUI=0;info();
   }
   const ANOTE='Tap a plane for its details. Positions update every 12 s from free community ADS-B receivers (airplanes.live, with adsb.fi as the backup; both for non-commercial use). Planes out of receiver range, or not broadcasting, don\'t show.';
-  const WNOTE='🌍 World: every wide-body jet the <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a> network sees, worldwide, and its common narrow-body and regional jets, each list once a minute; with 🌊 Ocean crossings, a 250 nm circle along an ocean route every 20 s from <a href="https://adsb.fi/" target="_blank" rel="noopener">adsb.fi</a> (airplanes.live as the backup). Both are free community networks for non-commercial use. Small planes, other types and planes beyond receiver range (mid-ocean has no ground receivers) don\'t show; planes seen in an ocean circle are carried forward along their track for up to 15 min. Tap a plane for its details.';
+  const WNOTE='🌍 World (long-haul only): the wide-body jets of 38 listed types (747, 767, 777, 787, A330, A340, A350, A380 and older wide-bodies such as the A300, DC-10, MD-11 and TriStar) that the <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a> network sees, worldwide, once a minute; with 🌊 Ocean crossings, every plane in a 250 nm circle along an ocean route, a new circle every 20 s, from <a href="https://adsb.fi/" target="_blank" rel="noopener">adsb.fi</a> (airplanes.live as the backup). Both are free community networks for non-commercial use. Narrow-body and regional jets show only inside an ocean circle; small planes and planes beyond receiver range (mid-ocean has no ground receivers) don\'t show. A plane with no report for over 2 min is carried forward along its track (up to 15 min after an ocean circle) and drawn as a hollow outline. Tap a plane for its details.';
   function init(){
     const host=$('plugins');if(!host)return;
     const css=document.createElement('style');css.textContent=`
@@ -2844,7 +2853,7 @@ registerPlugin({name:'sats',
 #acStat div,#acFol{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#acStat span{color:var(--mute)}
 #acFol .acSub{color:var(--mute);font-size:12px}.acErr{color:#a61e4d}
 #acNote{color:var(--mute);font-size:12px;margin:4px 0}
-#acAreaCtl[hidden],#acWorldCtl[hidden],#acLegW[hidden],#acLegO[hidden]{display:none}
+#acAreaCtl[hidden],#acWorldCtl[hidden],#acLegW[hidden],#acLegO[hidden],#acLegE[hidden]{display:none}#acLeg svg{vertical-align:-2px;margin-right:3px}
 #acOc div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}#acOc span{color:var(--mute)}#acOc .acOcL{display:flex;flex-wrap:wrap;gap:2px 12px}#acOc .acOcL b{color:var(--ink)}
 #acLeg .gl{font-style:normal;display:inline-block;line-height:1;vertical-align:-1px}#acLeg .ring{display:inline-block;width:12px;height:12px;border-radius:50%;background:${OCEAN_HALO};vertical-align:-1px;margin-right:3px}
 #acCard{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(360px,calc(100% - 24px));line-height:1.35;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:10px;
@@ -2861,9 +2870,9 @@ registerPlugin({name:'sats',
 <div class="row"><div class="seg"><button id="acMArea">📍 Area</button><button id="acMWorld">🌍 World</button></div></div>
 <div class="row" id="acAreaCtl"><div class="seg"><button id="acCtrMode">Map center</button><button id="acPick">📌 Pick a spot</button></div>
 <div class="seg"><button id="acD60">60 nm</button><button id="acD120">120 nm</button><button id="acD250">250 nm</button></div></div>
-<div class="row" id="acWorldCtl" hidden><label><input type="checkbox" id="acLongOnly"> Long-haul only</label><label><input type="checkbox" id="acOcean" checked> 🌊 Ocean crossings</label></div>
+<div class="row" id="acWorldCtl" hidden><label><input type="checkbox" id="acOcean" checked> 🌊 Ocean crossings</label></div>
 <div id="acLeg"><span><i style="background:rgb(134,142,150)"></i>ground</span><span>0 <span class="bar" style="background:${grad}"></span> 40,000+ ft</span>
-<span id="acLegW" hidden><b class="gl" style="color:${LONG_COL};font-size:17px">✈</b> long-haul (wide-body) · <b class="gl" style="color:rgb(28,126,214);font-size:11px">✈</b> other airliners</span><span id="acLegO" hidden><i class="ring"></i>over open ocean</span></div>
+<span id="acLegW" hidden><b class="gl" style="color:${LONG_COL};font-size:17px">✈</b> long-haul (wide-body) · <b class="gl" style="color:rgb(28,126,214);font-size:11px">✈</b> other aircraft (ocean circles only)</span><span id="acLegE" hidden><svg width="15" height="15" viewBox="-1.25 -1.25 2.5 2.5" aria-hidden="true"><path d="${LGS.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join('')}Z" fill="none" stroke="rgba(29,36,48,.7)" stroke-width=".42" stroke-linejoin="round"/><path d="${LGS.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join('')}Z" fill="none" stroke="#fff" stroke-width=".2" stroke-linejoin="round"/></svg>estimated (no report for 2+ min, carried forward along track)</span><span id="acLegO" hidden><i class="ring"></i>over open ocean</span></div>
 <div id="acStat"></div>
 <div id="acOc" hidden></div>
 <div id="acFol"></div>
@@ -2876,7 +2885,6 @@ registerPlugin({name:'sats',
     const stage=cv.parentNode;stage.appendChild(cd);
     $('acOn').onchange=e=>{AC.on=e.target.checked;if(AC.on)start();else{stop();setPicking(false);AC.sel=null;card()}ui()};
     $('acMArea').onclick=()=>setMode('area');$('acMWorld').onclick=()=>setMode('world');
-    $('acLongOnly').onchange=e=>{AC.longOnly=e.target.checked;worldList();AC.ver++;ui();if(!AC.longOnly&&AC.on&&AC.mode==='world'&&!AC.wGot.jets)fetchWorld('jets')};
     $('acOcean').onchange=e=>{AC.oceanOn=e.target.checked;AC.ver++;ui();if(AC.oceanOn&&AC.on&&AC.mode==='world')fetchOcean()};
     $('acCtrMode').onclick=()=>{AC.area='center';AC.pick=null;setPicking(false);ui();refetchArea()};
     $('acPick').onclick=()=>setPicking(!AC.picking);
@@ -2898,7 +2906,7 @@ registerPlugin({name:'sats',
   }
   registerPlugin({name:'aircraft',init,draw,info});
   // test hook
-  window.__aircraft=Object.assign(window.__aircraft||{},{AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB,buildWorld,heading:(la,lo,x,y,t)=>heading(la,lo,x,y,t)}); // one hook object, whichever plugin defines it first
+  window.__aircraft=Object.assign(window.__aircraft||{},{AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB,buildWorld,isEst,EST_MS,card,heading:(la,lo,x,y,t)=>heading(la,lo,x,y,t)}); // one hook object, whichever plugin defines it first
 })();
 
 }

@@ -2,7 +2,7 @@
 // ADS-B Exchange v2-style generator (fields per adsbexchange.com/?p=1897). Not deployed (Vercel serves only api/ as functions).
 // Run: node tools/aircraft/mock-server.js [port]   env MOCK=fail (both networks down) | primaryfail | nofollow | dense | worldfail
 // World: a fixed population of 10,000 airliners worldwide (WORLD_N), about 30% wide-bodies, flying straight great circles; /v2/type/ returns
-// those of the asked types and point queries include those inside the circle.
+// those of the asked types (the app asks only the long-haul list) and point queries include those inside the circle.
 const http = require('http'), fs = require('fs'), path = require('path'), url = require('url');
 const ROOT = path.join(__dirname, '../..'), PORT = +process.argv[2] || 13594;
 const handler = require(path.join(ROOT, 'api/aircraft.js'));
@@ -68,7 +68,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
 http.createServer(async (req, res) => {
   const u = url.parse(req.url, true);
   if (u.pathname === '/__log') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(log)); return; }
-  if (u.pathname === '/__mode') { process.env.MOCK = u.query.m || ''; res.end('ok'); return; }
+  if (u.pathname === '/__mode') { process.env.MOCK = u.query.m || ''; handler.MEMO.clear(); handler.FLIGHT.clear(); res.end('ok'); return; } // a new mode starts from an empty relay memo
   if (u.pathname === '/api/aircraft') {
     const r = { status(c) { res.statusCode = c; return r; }, setHeader: (k, v) => res.setHeader(k, v), send: b => res.end(String(b)), json: b => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(b)); } };
     await handler({ query: u.query, headers: req.headers }, r); return;

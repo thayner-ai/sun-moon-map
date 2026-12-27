@@ -5,7 +5,10 @@ const SETS = {
   starlink: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=TLE',
 };
 // Only serve the app itself: browsers mark same-site requests with Sec-Fetch-Site; fall back to a Referer host check.
-const ALLOWED_HOSTS = ['sun-moon-map.vercel.app'];
+// Hosts: production, local testing, and this Vercel team's preview URLs (sun-moon-map-git-<branch>-thayner-ai.vercel.app and
+// sun-moon-map-<id>-thayner-ai.vercel.app), as api/aircraft.js.
+const ALLOWED_HOSTS = ['sun-moon-map.vercel.app', 'localhost', '127.0.0.1'];
+const PREVIEW = /^sun-moon-map-(?:git-[a-z0-9-]+|[a-z0-9]+)-thayner-ai\.vercel\.app$/;
 function allowed(req) {
   const h = req.headers || {};
   const sfs = h['sec-fetch-site'];
@@ -13,7 +16,7 @@ function allowed(req) {
   const ref = h['referer'] || h['origin'] || '';
   try {
     const host = new URL(ref).hostname;
-    return ALLOWED_HOSTS.includes(host) || (host.startsWith('sun-moon-map') && host.endsWith('.vercel.app'));
+    return ALLOWED_HOSTS.includes(host) || PREVIEW.test(host);
   } catch (e) { return false; }
 }
 module.exports = async (req, res) => {
@@ -27,7 +30,7 @@ module.exports = async (req, res) => {
     if (!r.ok || !/^1 \d/m.test(txt)) { res.status(502).send('upstream error'); return; }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 's-maxage=7200, stale-while-revalidate=86400');
-    res.setHeader('Vary', 'Sec-Fetch-Site, Referer');
+    res.setHeader('Vary', 'Sec-Fetch-Site'); // not Referer: full page URLs would fragment the cache (Vercel CDN docs)
     res.status(200).send(txt);
   } catch (e) {
     res.status(502).send('fetch failed');

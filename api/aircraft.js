@@ -9,19 +9,24 @@
 //   lastPosition {lat, lon, seen_pos} when lat/lon are older than 60 s.
 // Area lookups are rounded to 0.5° (and the radius to whole nm) so nearby users share one cached response; Vercel's edge keeps it 10 s.
 // Query: ?lat=&lon=&dist= (nm, 1–250) or ?hex=a9ae8b[,…]. Returns {source, now (ms), ac:[{hex,flight,r,t,lat,lon,alt_baro,gs,track,seen_pos}]}.
+// Any other query key, or keys of two modes at once, is a 400 with no upstream call (so odd URLs can't make new cache entries upstream).
+// Upstream failure: 200 {error, ac:[]} cached 10 s (s-maxage), so a failing network isn't retried by every user (adsb.fi counts 429s
+// toward its limit); the app treats a body with "error" as unavailable.
 //
 // World view (the panel's 🌍 World mode). No free network offers a keyless worldwide snapshot that may be relayed: adsb.fi's /api/v2/snapshot is
 // for feeders only ("Your feeder IP address is automatically given access", 1 request every 30 s), OpenSky's REST API is "for non-profit research
 // and educational use only" and may not be redistributed, and adsb.lol allows 500 requests a day per IP without a key. So the world view is built
 // from public endpoints, each asked at most once a minute per Vercel cache region, whatever the number of users:
-//   ?world=long  airplanes.live /v2/type/{wide-body ICAO types}: every long-haul jet the network sees, worldwide (one request)
-//   ?world=jets  airplanes.live /v2/type/{common narrow-body and regional jet types}: most other airliners, worldwide (one request)
+//   ?world=long  airplanes.live /v2/type/{wide-body ICAO types}: the long-haul (wide-body) jets the network sees, worldwide (one request).
+//                Long-haul only, by the owner's decision (2026-12-27): the worldwide narrow-body/regional list (?world=jets) was removed and is a 400.
 //   ?ocean=K     one ≤250 nm circle of a fixed list of ocean-corridor points (OCEAN below), K = the 20-second window number
 //                floor(time/20 s); the point is OCEAN[K mod n]. adsb.fi first (keeps load off airplanes.live), airplanes.live as the fallback.
 //                K must be within 2 of the server's window, so the URL changes every 20 s and a client can't sweep the list faster.
 // World answers are compact rows: {source, now, fmt:'row', f:[field names], ac:[[hex,lat,lon,track,alt,gs,t,r,flight,seen]], n, cap}
 // (alt in feet or 'g' for on the ground; lat/lon to 0.001°), capped, cached at the edge for 60 s (s-maxage) so all users share one upstream call.
-// Every upstream call from one warm function instance is spaced at least 1.1 s apart per network (airplanes.live and adsb.fi both allow 1/s).
+// Every upstream call from one warm function instance is spaced at least 1.1 s apart per network (airplanes.live and adsb.fi both allow 1/s),
+// and each instance keeps its last answer per normalized request (MEMO: world 55 s, ocean 18 s, area/hex 9 s, failures 10 s) and shares one
+// in-flight upstream call among simultaneous requests for the same thing, so a burst of users costs one upstream call, not one each.
 const PRIMARY = {
   name: 'airplanes.live',
   point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`,
@@ -33,17 +38,18 @@ const FALLBACK = {
   point: (la, lo, d) => `https://opendata.adsb.fi/api/v3/lat/${la}/lon/${lo}/dist/${d}`,
   hex: h => `https://opendata.adsb.fi/api/v2/hex/${h.join(',')}`,
 };
-const TIMEOUT_MS = 4000; // two tries (primary + fallback) stay under 10 s
+// Worst case for one request: area/hex/ocean = two tries, each up to 3 s waiting for its network's 1.1 s slot (longer is refused) plus a
+// 4 s timeout = 14 s; world = one try, 3 s + 8 s = 11 s. Usually far less: the slot wait is 0 unless this instance just called that network.
+const TIMEOUT_MS = 4000;
 const WORLD_TIMEOUT_MS = 8000; // one try: a worldwide type list is a large answer
 const MAX_AC = 1500;
-// Long-haul (wide-body) ICAO type designators (ICAO Doc 8643; checked against Wikipedia's list of aircraft type designators, 2026-12-26;
-// freighter and older wide-bodies (A306, A310, B742, B74S, B762, DC10) included; the Beluga A3ST/A337 left out)
-const LONG = ['A306', 'A310', 'A332', 'A333', 'A338', 'A339', 'A342', 'A343', 'A345', 'A346', 'A359', 'A35K', 'A388', 'B742', 'B744', 'B748', 'B74S', 'B762', 'B763', 'B764',
-  'B772', 'B77L', 'B773', 'B77W', 'B778', 'B779', 'B788', 'B789', 'B78X', 'DC10', 'MD11', 'IL96'];
-// Common narrow-body and regional jets (the bulk of other airliner traffic)
-const JETS = ['A319', 'A320', 'A321', 'A19N', 'A20N', 'A21N', 'B737', 'B738', 'B739', 'B37M', 'B38M', 'B39M', 'B3XM', 'B752', 'B753',
-  'BCS1', 'BCS3', 'E170', 'E75L', 'E75S', 'E190', 'E195', 'E290', 'E295', 'CRJ7', 'CRJ9', 'CRJX', 'AT76', 'DH8D', 'C919'];
-const WORLD = { long: { types: LONG, cap: 6000 }, jets: { types: JETS, cap: 10000 } };
+// Long-haul (wide-body) ICAO type designators (ICAO Doc 8643; each checked against Wikipedia's list of aircraft type designators, 2026-12-26/27;
+// freighter and older wide-bodies (A30B, A306, A310, B741, B742, B743, B74R, B74S, B762, DC10, L101, IL86) included; the Beluga A3ST/A337 left out).
+// Same list in index.html (const LONG) and EVIDENCE-SOURCES.md; tools/aircraft/test-relay.js checks all three match.
+const LONG = ['A30B', 'A306', 'A310', 'A332', 'A333', 'A338', 'A339', 'A342', 'A343', 'A345', 'A346', 'A359', 'A35K', 'A388',
+  'B741', 'B742', 'B743', 'B744', 'B748', 'B74R', 'B74S', 'B762', 'B763', 'B764', 'B772', 'B77L', 'B773', 'B77W', 'B778', 'B779', 'B788', 'B789', 'B78X',
+  'DC10', 'MD11', 'L101', 'IL86', 'IL96'];
+const WORLD = { long: { types: LONG, cap: 6000 } };
 // Ocean corridors: ≤250 nm circles where receivers on coasts and islands see oceanic traffic (mid-ocean has no ground receivers)
 const OCEAN = [
   [52.5, -14, 'North Atlantic: west of Ireland (Shannon)'], [57, -20, 'North Atlantic: Rockall'], [63, -22, 'North Atlantic: Iceland'],
@@ -72,29 +78,35 @@ async function slot(name) {
   if (t > now) await new Promise(r => setTimeout(r, t - now));
 }
 // Only serve the app itself: browsers mark same-site requests with Sec-Fetch-Site; fall back to a Referer host check (as api/tle.js).
-const ALLOWED_HOSTS = ['sun-moon-map.vercel.app'];
+// Hosts: production, local testing, and this Vercel team's preview URLs (branch alias sun-moon-map-git-<branch>-thayner-ai.vercel.app, as in the
+// Vercel bot's PR comments, and per-deployment sun-moon-map-<id>-thayner-ai.vercel.app). A guard against other sites' pages, not authentication.
+const ALLOWED_HOSTS = ['sun-moon-map.vercel.app', 'localhost', '127.0.0.1'];
+const PREVIEW = /^sun-moon-map-(?:git-[a-z0-9-]+|[a-z0-9]+)-thayner-ai\.vercel\.app$/;
+function allowedHost(host) { return ALLOWED_HOSTS.includes(host) || PREVIEW.test(host); }
 function allowed(req) {
   const h = req.headers || {};
   const sfs = h['sec-fetch-site'];
   if (sfs === 'same-origin') return true;
   const ref = h['referer'] || h['origin'] || '';
-  try {
-    const host = new URL(ref).hostname;
-    return ALLOWED_HOSTS.includes(host) || (host.startsWith('sun-moon-map') && host.endsWith('.vercel.app'));
-  } catch (e) { return false; }
+  try { return allowedHost(new URL(ref).hostname); } catch (e) { return false; }
 }
 const half = v => Math.round(v * 2) / 2; // 0.5° steps
 const num = v => (typeof v === 'number' && isFinite(v) ? v : undefined);
+const MODES = [['world'], ['ocean'], ['hex'], ['lat', 'lon', 'dist']];
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function parse(q, now) {
   q = q || {};
+  const keys = Object.keys(q), mode = MODES.find(m => keys.length && keys.every(k => m.includes(k)));
+  if (keys.length && !mode) return { err: 'unknown or mixed query keys (use world, ocean, hex, or lat+lon+dist)' };
   if (q.world != null && q.world !== '') {
     const w = String(q.world);
-    if (!WORLD[w]) return { err: 'world must be long or jets' };
+    if (!has(WORLD, w)) return { err: w === 'jets' ? 'world=jets was removed: World mode is long-haul only (world=long)' : 'world must be long' };
     return { world: w };
   }
   if (q.ocean != null && q.ocean !== '') {
     const k = Number(q.ocean), K = Math.floor((now || Date.now()) / SLOT_MS);
-    if (!/^\d{1,12}$/.test(String(q.ocean))) return { err: 'ocean must be the current 20-second window number', k: K };
+    // the canonical number only (no leading zeros, signs or exponents), so each window is one cache key
+    if (!/^\d{1,12}$/.test(String(q.ocean)) || String(k) !== q.ocean) return { err: 'ocean must be the current 20-second window number', k: K };
     // a device clock more than 40 s off: answered 200 (not 400, so the browser logs no error) with the server's window and no aircraft
     if (Math.abs(k - K) > 2) return { skew: true, k: K };
     const i = k % OCEAN.length, [lat, lon, name] = OCEAN[i];
@@ -157,11 +169,12 @@ async function get(url, name, timeout, cap) {
     return t;
   } finally { clearTimeout(tm); }
 }
-async function handler(req, res) {
-  if (!allowed(req)) { res.status(403).send('forbidden'); return; }
-  const p = parse(req.query);
-  if (p.skew) { res.setHeader('Cache-Control', 'no-store'); res.status(200).json({ skew: true, error: 'clock skew: use window k', k: p.k, ac: [] }); return; }
-  if (p.err) { res.setHeader('Cache-Control', 'no-store'); res.status(400).json(p.k != null ? { error: p.err, k: p.k } : { error: p.err }); return; }
+// per-instance memo of answers by normalized request, and the upstream call in flight for each
+const MEMO = new Map(), FLIGHT = new Map();
+const TTL = { world: 55000, ocean: 18000, area: 9000, fail: 10000 };
+const memoKey = p => p.world ? 'w:' + p.world : p.ocean != null ? 'o:' + p.ocean : p.hex ? 'h:' + p.hex.slice().sort().join(',') : `a:${p.lat},${p.lon},${p.dist}`;
+function prune(now) { if (MEMO.size < 200) return; for (const [k, v] of MEMO) if (now - v.at > v.ttl) MEMO.delete(k); while (MEMO.size >= 200) MEMO.delete(MEMO.keys().next().value); }
+async function upstream(p) {
   const errs = [];
   let plan;
   if (p.world) { const W = WORLD[p.world]; plan = [[PRIMARY, PRIMARY.type(W.types), WORLD_TIMEOUT_MS, W.cap]]; }
@@ -170,29 +183,47 @@ async function handler(req, res) {
   for (const [S, url, tmo, cap] of plan) {
     try {
       const t = await get(url, S.name, tmo, cap);
-      res.setHeader('Vary', 'Sec-Fetch-Site, Referer');
       if (p.world || p.ocean != null) {
-        res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=30');
         const body = { source: S.name, now: t.now, fmt: 'row', f: ROW_F, ac: rows(t.ac), n: t.n, cap };
         if (p.world) body.world = p.world;
         else { body.ocean = p.ocean; body.pt = { i: p.i, of: OCEAN.length, lat: p.lat, lon: p.lon, dist: p.dist, name: p.name }; }
-        res.status(200).json(body);
-      } else {
-        res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=20');
-        res.status(200).json({ source: S.name, now: t.now, ac: t.ac });
+        return { body, cc: 's-maxage=60, stale-while-revalidate=30', ttl: p.world ? TTL.world : TTL.ocean };
       }
-      return;
+      return { body: { source: S.name, now: t.now, ac: t.ac }, cc: 's-maxage=10, stale-while-revalidate=20', ttl: TTL.area };
     } catch (e) { errs.push(S.name + ': ' + (e.name === 'AbortError' ? 'timeout' : e.message)); }
   }
-  res.setHeader('Cache-Control', 'no-store');
-  res.status(502).json({ error: 'live aircraft data unavailable (' + errs.join('; ') + ')' });
+  // 200, not 502: cached 10 s at the edge (and here), so many users don't each retry a failing network
+  return { body: { error: 'live aircraft data unavailable (' + errs.join('; ') + ')', ac: [] }, cc: 's-maxage=10', ttl: TTL.fail };
+}
+async function answer(p) {
+  const k = memoKey(p), now = Date.now(), m = MEMO.get(k);
+  if (m && now - m.at < m.ttl) return m;
+  let f = FLIGHT.get(k);
+  if (!f) {
+    f = upstream(p).then(r => { r.at = Date.now(); prune(r.at); MEMO.set(k, r); return r; }).finally(() => FLIGHT.delete(k));
+    FLIGHT.set(k, f);
+  }
+  return f;
+}
+async function handler(req, res) {
+  if (!allowed(req)) { res.status(403).send('forbidden'); return; }
+  const p = parse(req.query);
+  if (p.skew) { res.setHeader('Cache-Control', 'no-store'); res.status(200).json({ skew: true, error: 'clock skew: use window k', k: p.k, ac: [] }); return; }
+  if (p.err) { res.setHeader('Cache-Control', 'no-store'); res.status(400).json(p.k != null ? { error: p.err, k: p.k } : { error: p.err }); return; }
+  const r = await answer(p);
+  res.setHeader('Vary', 'Sec-Fetch-Site'); // not Referer: every page URL would be its own cache entry (Vercel's CDN docs)
+  res.setHeader('Cache-Control', r.cc);
+  res.status(200).json(r.body);
 }
 module.exports = handler;
 module.exports.parse = parse;
 module.exports.trim = trim;
 module.exports.rows = rows;
 module.exports.LONG = LONG;
-module.exports.JETS = JETS;
+module.exports.MEMO = MEMO;
+module.exports.FLIGHT = FLIGHT;
+module.exports.TTL = TTL;
+module.exports.allowedHost = allowedHost;
 module.exports.OCEAN = OCEAN;
 module.exports.SLOT_MS = SLOT_MS;
 module.exports.SPACING = SPACING;
