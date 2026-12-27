@@ -160,9 +160,11 @@ body.gl-only #proj button.on{background:var(--card);color:var(--ink)}
   <p class="hint" id="rnote" hidden></p>
 </div>
 <p class="evlink"><a href="evidence.html">Evidence: flat model vs globe, scored against observations →</a></p>
+<p class="evlink"><a href="dome-light.html">Dome light: a local Sun under a mirror, snow-globe or refracting dome, plus a reflected Sun and a black sun, ray traced and scored →</a></p>
 <p class="evlink"><a href="line-of-sight.html">Line of sight: how much of a distant landmark the horizon should hide, globe vs flat →</a></p>
 <p class="evlink"><a href="flight-instruments.html">Flight instruments: gyros, inertial systems and compasses on a turning globe vs a flat plane →</a></p>
 <p class="evlink"><a href="faa-charts.html">Real FAA charts on one flat table: do the sheets join, and whose miles do they print? →</a></p>
+<p class="evlink"><a href="model-explorer.html">Model Explorer: every model on one map, compared and scored, with a Best fit table →</a></p>
 <p class="evlink"><a href="earth-generator.html">Earth as a generator: globe dynamo, flat battery and dome, with the numbers →</a></p>
 <p class="evlink"><a href="seismic.html">Earthquake shadow zones: where direct P waves stop, around quakes north and south →</a></p>
 <p class="evlink"><a href="corrected-map.html">Globe-corrected flat map: the same disk, lit and measured on a globe →</a></p>
@@ -2804,10 +2806,12 @@ registerPlugin({name:'sats',
   // --- tap tools ---
   const OTHER=['wpPtBtn','ofPtBtn','gvPick'];
   function otherToolOn(){if(meas.on)return true;for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))return true}
-    return !!(window.__schumann&&window.__schumann.SR.picking)}
+    return !!(window.__schumann&&window.__schumann.SR.picking)||!!(window.__magnetic&&window.__magnetic.MG.ptOn)||!!(window.__volc&&window.__volc.VP.picking)}
   function setPicking(v){
     if(v){if(meas.on)$('meas').click();for(const id of OTHER){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
-      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false)} // one tap tool at a time
+      if(window.__schumann&&window.__schumann.SR.picking)window.__schumann.setPicking(false);
+      if(window.__magnetic&&window.__magnetic.MG.ptOn)window.__magnetic.setPt(false);
+      if(window.__volc&&window.__volc.VP.picking)window.__volc.setPicking(false)} // one tap tool at a time
     AC.picking=v;const b=$('acPick');if(b){b.classList.toggle('on',v||AC.area==='pick');b.textContent=v?'Tap the map…':'📌 Pick a spot'}
   }
   function hit(e){ // nearest drawn aircraft to the tap: within 16 CSS px on the map, or 16 px of the Globe's radius on the Globe
@@ -2880,7 +2884,7 @@ registerPlugin({name:'sats',
     $('acCtr').onclick=centerOn;
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(AC.on)start()});
     // any other tap tool or a route pick cancels a pending pick
-    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick'))setPicking(false)},true);
+    document.addEventListener('click',e=>{if(AC.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#mgPt,#vpPick'))setPicking(false)},true);
     $('route').addEventListener('change',()=>{if(AC.picking)setPicking(false)});
     // map taps (and 🌐 Globe taps, which run cv.onclick with GTAP set): a pick, or a tap on a plane opens its card; anything else goes on as before
     const prevClick=cv.onclick;
@@ -2894,7 +2898,7 @@ registerPlugin({name:'sats',
   }
   registerPlugin({name:'aircraft',init,draw,info});
   // test hook
-  window.__aircraft={AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB,buildWorld,heading:(la,lo,x,y,t)=>heading(la,lo,x,y,t)};
+  window.__aircraft=Object.assign(window.__aircraft||{},{AC,FOLLOW,areaPoint,areaKeyOf,altCol,posNow,fetchArea,fetchHex,setPicking,centerOn,hit,drawnList,setMode,fetchWorld,fetchOcean,openOcean,oceanName,classify,LONG,WB,buildWorld,heading:(la,lo,x,y,t)=>heading(la,lo,x,y,t)}); // one hook object, whichever plugin defines it first
 })();
 
 }
@@ -4246,6 +4250,767 @@ registerPlugin({name:'sats',
   registerPlugin({name:'schumann',init,draw,info});
   // test hook (accuracy checks and timing)
   window.__schumann={SR,REG,S1,NODES,PEAKS,field,rates,source,dens,densAt,freqRows,load,setPicking,view,paint};
+})();
+
+}
+{/* plugin 78-volcanoes.js */
+// Plugin "volcanoes": 🌋 Volcanoes & plates layer (off by default), drawn on every map view through proj() (all flat views, Route true,
+// Sun fixed, zoom, and the 🌐 Globe texture, since the globe runs plugin draw on its equirectangular canvas). Data: data/volcanoes.json, built by
+// tools/volcanoes/build.py and fetched the first time the layer is turned on:
+//  * volcanoes: Smithsonian Global Volcanism Program, Volcanoes of the World 5.3.4, Basic List of Holocene Volcanoes (1,222 volcanoes)
+//  * plate boundaries: Bird (2003) PB2002 steps (5,824 steps, 260,795 km), colored by type: convergent (SUB subduction, OCB/CCB collision),
+//    divergent (OSR spreading ridge, CRB continental rift), transform (OTF/CTF); land vs underwater from the app's own LAND polygons
+//  * trenches: published deepest points (multibeam surveys where available, cited one by one) with the app's ETOPO 2022 readout next to them
+//  * plate motion: JPL GNSS station velocities (IGS14), measured; PB2002's relative speeds on a boundary tap are model values (labeled)
+//  * "iron rivers" ring test: are volcanoes, trenches and ridges laid out on rings around the North Pole (flat model r = (90 − lat) × 69.09 mi),
+//    or along the plate-boundary network? Numbers precomputed by build.py (200 ring-shuffles); the flat-plane count is re-checked in the browser.
+// One tap tool at a time (🔎 Identify turns the others off; they turn it off), as 75-schumann's "Pick a source".
+(function(){
+  const VP={on:false,vol:true,bnd:true,trn:true,rdg:true,gps:false,rings:false,color:'set',picking:false,data:null,loading:false,err:'',
+    sel:null,lastUI:0,ms:0,draws:0,renders:0,cache:new Map(),check:null,openTest:false};
+  const MI=69.09,KMMI=1.609344,FT=3.28084,RKM=6371.0;
+  const SETC={subduction:'#e8590c',rift:'#1098ad',intraplate:'#9c36b5',unknown:'#adb5bd'};
+  const RECC={'1900':'#e03131',ce:'#f59f00',bce:'#868e96',unknown:'#dee2e6'};
+  const RECN={'1900':'since 1900 CE','ce':'1 CE to 1899 CE','bce':'before 1 CE (Holocene)',unknown:'no dated eruption (Unknown)'};
+  const KINDC={convergent:'#c92a2a',divergent:'#1971c2',transform:'#2b8a3e'};
+  const CK={SUB:'convergent',OCB:'convergent',CCB:'convergent',OSR:'divergent',CRB:'divergent',OTF:'transform',CTF:'transform'};
+  const CN={SUB:'subduction zone (convergent)',OCB:'oceanic collision (convergent)',CCB:'continental collision (convergent)',OSR:'oceanic spreading ridge (divergent)',
+    CRB:'continental rift (divergent)',OTF:'oceanic transform fault',CTF:'continental transform fault'};
+  const sg=s=>s.startsWith('Subduction')?'subduction':s.startsWith('Rift')?'rift':s.startsWith('Intraplate')?'intraplate':'unknown';
+  const n0=v=>Math.round(v).toLocaleString('en-US'),pct=(a,b)=>(a/b*100).toFixed(1)+'%';
+  const ftm=m=>`${n0(m)} m (${n0(m*FT)} ft)`,sg1=v=>(v<0?'−':'')+Math.abs(v).toFixed(1),sq=v=>v<0?`(${sg1(v)})²`:`${sg1(v)}²`;
+  // --- data ---
+  async function load(){
+    if(VP.data||VP.loading)return;VP.loading=true;VP.err='';ui();
+    try{const r=await fetch('data/volcanoes.json');if(!r.ok)throw new Error('HTTP '+r.status);prep(await r.json())}
+    catch(e){VP.err='Could not load the volcano and plate data ('+e.message+').';console.warn('volcanoes',e)}
+    finally{VP.loading=false;ui()}
+  }
+  function prep(j){
+    const v=j.v.map(r=>({n:r[0],name:r[1],ctry:r[2],lat:r[3],lon:r[4],el:r[5],type:j.types[r[6]],le:r[7],rc:r[8],ts:j.sets[r[9]],sg:sg(j.sets[r[9]])}));
+    const s=j.s.map(r=>({a:[r[0],r[1]],b:[r[2],r[3]],c:j.cls[r[4]],L:r[5],v:r[6],pb:r[7],land:!!r[8]}));
+    for(const q of s)q.k=CK[q.c];
+    const inT=new Uint8Array(s.length);j.trenches.forEach((t,i)=>{if(t.id!=='factorian')for(const k of t.steps)inT[k]=i+1});
+    // chains of consecutive steps (one step's end = the next one's start) per drawing group, so each group is a few long paths, not 5,824 pieces
+    const chains=f=>{const out=[];let cur=null;for(let i=0;i<s.length;i++){const q=s[i];if(!f(q,i)){cur=null;continue}
+      if(cur&&cur.last===i-1&&cur.pts[cur.pts.length-1][0]===q.a[0]&&cur.pts[cur.pts.length-1][1]===q.a[1]){cur.pts.push(q.b);cur.last=i}
+      else{cur={pts:[q.a,q.b],last:i};out.push(cur)}}return out.map(c=>c.pts)};
+    const CH={landAll:chains(q=>q.land),landDiv:chains(q=>q.land&&q.k==='divergent'),trench:chains((q,i)=>inT[i])};
+    for(const k of ['convergent','divergent','transform'])CH[k]=chains(q=>q.k===k);
+    VP.data={...j,v,s,inT,CH};ui();
+  }
+  // --- geometry helpers ---
+  function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
+    const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
+    const lo2=lon*D2R+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));
+    return [la2/D2R,((lo2/D2R)%360+540)%360-180]}
+  const hidden=lat=>isFit()&&lat<-60;
+  const jumpOf=()=>st.proj==='flat'?W/2:isRoute()?R/2:Infinity;
+  function chain(c,pts,J){ // a run of steps as one path, broken at seams, at the Best-fit cut (60° S) and at non-finite points
+    let px=null,py=null;for(const a of pts){if(hidden(a[0])){px=null;continue}const p=proj(a[0],a[1]);if(!isFinite(p[0])){px=null;continue}
+      if(px===null||Math.abs(p[0]-px)>J||Math.abs(p[1]-py)>J)c.moveTo(p[0],p[1]);else c.lineTo(p[0],p[1]);px=p[0];py=p[1]}
+  }
+  function latRing(c,lat){ // a circle of latitude (on the pole-centered flat maps: a ring r = (90 − lat) × 69.09 mi around the pole)
+    const J=jumpOf();let px=null,py=null;c.beginPath();
+    for(let i=0;i<=360;i++){const lo=-180+i;if(hidden(lat)){break}const [x,y]=proj(lat,lo);if(!isFinite(x)){px=null;continue}
+      if(px===null||Math.abs(x-px)>J||Math.abs(y-py)>J)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+    c.stroke();
+  }
+  // --- drawing ---
+  // The layer doesn't change with time, so it is drawn once per view into an offscreen canvas the size of the target's backing store
+  // (same transform, same zoom-divided line widths, same rim clip) and copied each frame; it is redrawn when the view, zoom, size or toggles change.
+  const PROTO_STROKE=CanvasRenderingContext2D.prototype.stroke;
+  function draw(c,p){
+    if(!VP.on||!VP.data)return;const t0=performance.now(),m=c.getTransform(),tc=c.canvas;
+    // Sun fixed turns the map a little every frame. At 1x zoom (not Route true) the cache is drawn unturned (ROT = 0) and turned as an image, the way the
+    // base map turns its shading: about the pole in Best-fit, about the center in the pole views, slid sideways (three copies) in the Rectangle.
+    // The labels are drawn live each frame so their text stays upright. Zoomed in, the turned image would leave gaps, so there ROT stays in the key.
+    const spin=VZ.z===1&&!isRoute(),key=[tc.width,tc.height,m.a,m.b,m.c,m.d,m.e,m.f,st.proj,spin?'spin':ROT.toFixed(4),W,H,R,CX,CY,isRoute()?RC.key:'',TXS,VZ.z,VZ.x,VZ.y,VP.vol,VP.bnd,VP.trn,VP.rdg,VP.gps,VP.rings,VP.color].join('|');
+    let E=VP.cache.get(tc);if(!E){E={cv:document.createElement('canvas'),k:''};if(VP.cache.size>=3)VP.cache.delete(VP.cache.keys().next().value);VP.cache.set(tc,E)}
+    if(E.k!==key){const o=E.cv.getContext('2d');if(E.cv.width!==tc.width||E.cv.height!==tc.height){E.cv.width=tc.width;E.cv.height=tc.height}
+      o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,E.cv.width,E.cv.height);o.setTransform(m);
+      o.stroke=c.stroke!==PROTO_STROKE?function(q){if(VZ.z===1||q)return PROTO_STROKE.apply(this,arguments);const n=this.getTransform(),z=VZ.z;this.setTransform(n.a/z,n.b/z,n.c/z,n.d/z,n.e,n.f);PROTO_STROKE.call(this);this.setTransform(n)}:PROTO_STROKE;
+      const prev=ctx,R0=ROT;ctx=o;if(spin)ROT=0;try{render(o,!spin)}finally{ctx=prev;ROT=R0}E.k=key;VP.renders++}
+    if(!spin||!ROT){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(E.cv,0,0);c.restore()}
+    else{const im=m.inverse(),put=()=>{c.save();c.transform(im.a,im.b,im.c,im.d,im.e,im.f);c.drawImage(E.cv,0,0);c.restore()};c.save();
+      if(isFit()){c.translate(FM.px[0],FM.py[0]);c.rotate(-ROT*D2R);c.translate(-FM.px[0],-FM.py[0]);put()}
+      else if(AZ()){c.translate(CX,CY);c.rotate(-ROT*D2R);c.translate(-CX,-CY);put()}
+      else{const dx=(((ROT%360)+540)%360-180)/360*W;for(const o of [-W,0,W]){c.save();c.translate(dx+o,0);put();c.restore()}}
+      c.restore()}
+    if(spin){c.save();labels(c);c.restore()}
+    if(VP.sel&&!hidden(VP.sel.lat)){const [x,y]=proj(VP.sel.lat,VP.sel.lon);c.save();c.beginPath();c.arc(x,y,mk(11),0,7);c.lineWidth=2.5;c.strokeStyle='#1d2430';c.stroke();
+      c.beginPath();c.arc(x,y,mk(11)+2,0,7);c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke();c.restore()}
+    VP.ms=performance.now()-t0;VP.draws++;
+  }
+  function render(c,withLabels){ // the whole layer, on an offscreen copy of the target (global ctx points at it, for rimPath())
+    const D=VP.data,J=jumpOf();c.save();
+    if(isFit()){rimPath();c.clip()}else if(AZ()){c.beginPath();c.arc(CX,CY,R,0,7);c.clip()}
+    c.lineCap='round';c.lineJoin='round';
+    if(VP.rings){c.setLineDash([6,6]);c.strokeStyle='rgba(8,96,92,.75)';c.lineWidth=1.6;
+      for(let r=1000;r<=12000;r+=1000)latRing(c,90-r/MI);c.setLineDash([])}
+    const showB=VP.bnd,showR=VP.rdg,showT=VP.trn;
+    if(showB||showR||showT){
+      // land casing under the boundary lines (on land vs underwater)
+      if(showB||showR){c.beginPath();for(const P of D.CH[showB?'landAll':'landDiv'])chain(c,P,J);c.strokeStyle='rgba(176,124,48,.42)';c.lineWidth=7;c.stroke()}
+      for(const k of ['transform','divergent','convergent']){
+        if(!showB&&!(k==='divergent'&&showR))continue;
+        c.beginPath();for(const P of D.CH[k])chain(c,P,J);
+        c.strokeStyle=KINDC[k];c.lineWidth=k==='transform'?1.4:2;c.setLineDash(k==='transform'?[5,4]:[]);c.stroke()}
+      c.setLineDash([]);
+      if(showT){c.beginPath();for(const P of D.CH.trench)chain(c,P,J);c.strokeStyle='rgba(95,61,196,.9)';c.lineWidth=4.2;c.stroke();
+        const a=mk(6);c.fillStyle='#5f3dc4';c.strokeStyle='#fff';c.lineWidth=1.5;
+        for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);c.beginPath();c.moveTo(x-a,y-a*0.8);c.lineTo(x+a,y-a*0.8);c.lineTo(x,y+a*0.9);c.closePath();c.fill();c.stroke()}}
+    }
+    if(VP.gps){const k=0.9;c.strokeStyle='#0b7285';c.fillStyle='#0b7285';
+      for(const g of D.gps){if(hidden(g.lat))continue;const sp=Math.hypot(g.vn,g.ve),az=Math.atan2(g.ve,g.vn)/D2R,[x,y]=proj(g.lat,g.lon),[la2,lo2]=dest(g.lat,g.lon,az,1),[x2,y2]=proj(la2,lo2);
+        let dx=x2-x,dy=y2-y;const dl=Math.hypot(dx,dy);if(!dl||dl>J)continue;dx/=dl;dy/=dl;const L=mk(sp*k),ex=x+dx*L,ey=y+dy*L,h=mk(5);
+        c.lineWidth=4;c.strokeStyle='rgba(255,255,255,.85)';c.beginPath();c.moveTo(x,y);c.lineTo(ex,ey);c.stroke();
+        c.lineWidth=2;c.strokeStyle='#0b7285';c.beginPath();c.moveTo(x,y);c.lineTo(ex,ey);c.stroke();
+        c.beginPath();c.moveTo(ex+dx*h*0.4,ey+dy*h*0.4);c.lineTo(ex-dx*h+dy*h*0.6,ey-dy*h-dx*h*0.6);c.lineTo(ex-dx*h-dy*h*0.6,ey-dy*h+dx*h*0.6);c.closePath();c.fill();
+        c.beginPath();c.arc(x,y,mk(2.6),0,7);c.fill()}}
+    if(VP.vol){const a=mk(4.6),cols=VP.color==='set'?SETC:RECC,key=VP.color==='set'?'sg':'rc',groups={};
+      for(const v of D.v){if(hidden(v.lat))continue;(groups[v[key]]||(groups[v[key]]=[])).push(v)}
+      c.lineWidth=0.9;c.strokeStyle='rgba(29,36,48,.85)';
+      for(const g of Object.keys(cols)){const L=groups[g];if(!L)continue;c.beginPath();
+        for(const v of L){const [x,y]=proj(v.lat,v.lon);c.moveTo(x,y-a);c.lineTo(x+a*0.9,y+a*0.62);c.lineTo(x-a*0.9,y+a*0.62);c.closePath()}
+        c.fillStyle=cols[g];c.fill();c.stroke()}}
+    c.restore();if(withLabels){c.save();labels(c);c.restore()} // labels outside the rim clip, so a name near the map's edge isn't cut off
+  }
+  function labels(c){
+    // labels are kept inside the visible part of the map (shifted in from the edge) and skipped where they would overlap one already drawn
+    const D=VP.data,fs=fpx(12,11),z=VZ.z,x0=VZ.x,x1=VZ.x+W/z,y0=VZ.y,y1=VZ.y+H/z,boxes=[];c.textAlign='center';c.textBaseline='middle';
+    // anchors off screen are skipped (not dragged to the edge); a label that would collide tries one line up, then one line down
+    const put=(t,x,y,ink,lw,halo)=>{const w=c.measureText(t).width,h=fs*1.15,pad=fs*0.3;
+      if(x+w/2<x0||x-w/2>x1||y<y0||y>y1)return false;
+      if(w+2*pad>=x1-x0)return false;x=Math.min(Math.max(x,x0+w/2+pad),x1-w/2-pad);
+      for(const dy of [0,-h,h]){const yy=y+dy;if(yy<y0+h/2||yy>y1-h/2)continue;
+        const b=[x-w/2-pad*0.5,yy-h/2,x+w/2+pad*0.5,yy+h/2];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
+        boxes.push(b);haloText(c,t,x,yy,ink,lw,halo);return true}return false};
+    if(AZ()){ // keep clear of the N. Pole dot and label the app draws (same spot and size as the base map)
+      const [nx,ny]=isFit()||isRoute()?proj(90,0):[CX,CY],pf=fpx(13,12),ly=ny+Math.max(mk(14),pf*0.95);c.font=`600 ${pf}px system-ui`;const pw=c.measureText('N. Pole').width;
+      boxes.push([nx-mk(4),ny-mk(4),nx+mk(4),ny+mk(4)],[nx-pw/2-pf*0.3,ly-pf*0.65,nx+pw/2+pf*0.3,ly+pf*0.65])}
+    c.font=`600 ${fs}px system-ui`;
+    if(VP.rdg){const MAJOR=new Set(['Mid-Atlantic Ridge','East Pacific Rise','East African Rift','Iceland','Southwest Indian Ridge','Southeast Indian Ridge','Gakkel Ridge']);
+      for(const g of D.ridges){if(hidden(g.lat)||(z<1.6&&!MAJOR.has(g.name)))continue;const [x,y]=proj(g.lat,g.lon);
+        const shown=put(g.name,x,y-fs*0.9,'#0b4f8a',fs*0.3,'rgba(255,255,255,.92)');
+        if(shown&&z>=1.6){c.font=`${fpx(11,10)}px system-ui`;put(g.type,x,y+fs*0.3,'#0b4f8a',fs*0.25,'rgba(255,255,255,.92)');c.font=`600 ${fs}px system-ui`}}}
+    if(VP.trn&&z>=1.8){for(const t of D.trenches){if(hidden(t.lat))continue;const [x,y]=proj(t.lat,t.lon);
+      put(`${t.deep==='deepest point'||t.deep.startsWith('unnamed')?t.name:t.deep} · ${n0(t.d)} m`,x,y+mk(6)+fs*0.8,'#3b2a8a',fs*0.3,'rgba(255,255,255,.92)')}}
+    if(VP.bnd){c.font=`italic 600 ${fpx(12.5,11)}px system-ui`;
+      for(const P of D.plates){if(hidden(P.lat))continue;const [x,y]=proj(P.lat,P.lon);put(P.name.toUpperCase(),x,y,'rgba(73,80,87,.95)',fs*0.3,'rgba(255,255,255,.85)')}}
+    if(VP.rings){c.font=`600 ${fpx(11.5,11)}px system-ui`;const lo=-30;
+      for(let r=1000;r<=12000;r+=1000){const la=90-r/MI;if(hidden(la))continue;const [x,y]=proj(la,lo);if(isFinite(x))put(n0(r)+' mi',x,y,'#08605c',fs*0.3,'rgba(255,255,255,.9)')}}
+  }
+  // --- identify (tap tool) ---
+  function nearest(q,mx,my){ // q: tapped lat/lon; mx,my: map units (null for 🌐 Globe taps, which give only lat/lon)
+    const D=VP.data,tol=mx==null?null:16*TXS/VZ.z;let best=null;
+    const gcd=(a,b)=>Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*D2R)*Math.sin(b.lat*D2R)+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.cos((a.lon-b.lon)*D2R))))/D2R;
+    const score=(lat,lon,pri)=>{if(hidden(lat))return Infinity;if(mx==null){const d=gcd(q,{lat,lon});return d<1.6?d/1.6+pri:Infinity}
+      const [x,y]=proj(lat,lon),d=Math.hypot(x-mx,y-my);return d<=tol?d/tol+pri:Infinity};
+    const take=(sc,o)=>{if(sc<(best?best.sc:Infinity))best={sc,...o}},near=[];
+    if(VP.trn)for(const t of D.trenches)take(score(t.lat,t.lon,0),{kind:'trench',o:t,lat:t.lat,lon:t.lon});
+    if(VP.vol)for(const v of D.v){const sc=score(v.lat,v.lon,0.05);if(sc<Infinity)near.push([sc,v]);take(sc,{kind:'volcano',o:v,lat:v.lat,lon:v.lon})}
+    if(VP.gps)for(const g of D.gps)take(score(g.lat,g.lon,0.1),{kind:'gps',o:g,lat:g.lat,lon:g.lon});
+    if(VP.rdg)for(const g of D.ridges)take(score(g.lat,g.lon,0.3),{kind:'ridge',o:g,lat:g.lat,lon:g.lon});
+    if(VP.bnd||VP.rdg||VP.trn)D.s.forEach((s,i)=>{if(!VP.bnd&&!(VP.rdg&&s.k==='divergent')&&!(VP.trn&&D.inT[i]))return;
+      const la=(s.a[0]+s.b[0])/2,lo=Math.abs(s.a[1]-s.b[1])<180?(s.a[1]+s.b[1])/2:s.a[1];
+      take(score(la,lo,D.inT[i]&&VP.trn?0.4:0.6),{kind:D.inT[i]&&VP.trn?'trench':'step',o:D.inT[i]&&VP.trn?D.trenches[D.inT[i]-1]:s,step:s,lat:la,lon:lo})});
+    if(VP.rings&&!best){const r=(90-q.lat)*MI;best={kind:'ring',lat:q.lat,lon:q.lon,r}}
+    if(best&&best.kind==='volcano')best.also=near.sort((a,b)=>a[0]-b[0]).map(a=>a[1]).filter(v=>v!==best.o).slice(0,4);
+    return best;
+  }
+  function selHTML(b){
+    if(!b)return '<div><span>Tap</span> nothing of this layer here (try closer to a marker or line)</div>';
+    const r=lat=>`${n0((90-lat)*MI)} mi`;
+    if(b.kind==='volcano'){const v=b.o,url=`https://volcano.si.edu/volcano.cfm?vn=${v.n}`;
+      return `<div><span>🌋 Volcano</span> <b>${esc(v.name)}</b> (${esc(v.ctry)}) · ${fmtPt(v.lat,v.lon)}</div>`+
+        `<div><span>Type</span> ${esc(v.type||'—')} · <span>summit</span> ${v.el==null?'—':ftm(v.el)}</div>`+
+        `<div><span>Last known eruption</span> ${esc(v.le)} <span>(GVP list of 22 Mar 2026; the GVP page has the latest)</span></div>`+
+        `<div><span>Tectonic setting</span> ${esc(v.ts||'not given')}</div>`+
+        `<div><span>Flat model</span> (90 − ${v.lat.toFixed(2)}) × 69.09 = ${r(v.lat)} from the North Pole · <a href="${url}" target="_blank" rel="noopener">GVP page ↗</a></div>`+
+        (b.also&&b.also.length?`<div><span>Also under your finger</span> ${b.also.map(o=>esc(o.name)).join(', ')} (zoom in to pick one)</div>`:'')}
+    if(b.kind==='trench'){const t=b.o,f=t.pm?` ± ${t.pm}`:'',e5=t.etopo5,e25=t.etopo25;
+      return `<div><span>Trench</span> <b>${esc(t.name)}</b> · ${esc(t.deep)}</div>`+
+        `<div><span>Published depth</span> <b>${n0(t.d)}${f} m</b> (${n0(t.d*FT)} ft) at ${fmtPt(t.lat,t.lon)}${t.loc_note?` (${esc(t.loc_note)})`:''}</div>`+
+        `<div><span>Source</span> ${esc(t.src)}</div>`+
+        `<div><span>App's ETOPO 2022 grids</span> deepest 5′ cell within 0.25°: ${e5==null?'—':n0(-e5)+' m'} (${e5==null?'':((t.d+e5)/t.d*100).toFixed(1)+'% shallower'}); deepest 0.25° cell: ${e25==null?'—':n0(-e25)+' m'}. `+
+        `A grid cell is an average over its whole area (5′ ≈ 6 mi, 0.25° ≈ 17 mi across), and a trench floor is narrow, so the grid reads shallower than a ship's sounding of the deepest spot.</div>`+
+        `<div><span>Trench line</span> PB2002 ${t.line_cls.join('/')} steps, ${n0(t.km/KMMI)} mi (${n0(t.km)} km)${t.r?` · flat model: from ${n0(t.r[0])} to ${n0(t.r[1])} mi from the pole`:''}</div>`}
+    if(b.kind==='gps'){const g=b.o,sp=Math.hypot(g.vn,g.ve),az=(Math.atan2(g.ve,g.vn)/D2R+360)%360;
+      return `<div><span>GPS station (measured)</span> <b>${g.id}</b> · ${fmtPt(g.lat,g.lon)}</div>`+
+        `<div><span>Velocity</span> north ${sg1(g.vn)} ± ${g.sn.toFixed(2)}, east ${sg1(g.ve)} ± ${g.se.toFixed(2)} mm/yr; speed √(${sq(g.vn)} + ${sq(g.ve)}) = <b>${sp.toFixed(1)} mm/yr</b> (${(sp/25.4).toFixed(2)} in/yr) toward ${az.toFixed(0)}° (${comp(az)})</div>`+
+        `<div><span>Frame</span> IGS14 (motion against the Earth as a whole), JPL GNSS time series</div>`}
+    if(b.kind==='ridge'){const g=b.o;return `<div><span>Ridge / rift</span> <b>${esc(g.name)}</b> · ${esc(g.type)}${g.land?' · on land':' · underwater'}</div>`+
+      `<div><span>PB2002 here</span> ${CN[g.cls]}; model opening rate ${Math.abs(g.vdiv).toFixed(1)} mm/yr (relative speed ${g.v.toFixed(1)} mm/yr; Bird 2003 model, not a measurement)</div>`}
+    if(b.kind==='step'){const s=b.step;return `<div><span>Plate boundary</span> <b>${CN[s.c]}</b> · ${s.pb.replace('-',' / ')} (${plateNames(s.pb)}) · ${s.land?'on land':'underwater'}</div>`+
+      `<div><span>Model</span> relative plate speed ${s.v.toFixed(1)} mm/yr here (PB2002 model, not a measurement) · step ${n0(s.L/KMMI)} mi</div>`}
+    if(b.kind==='ring')return `<div><span>Ring</span> (90 − ${b.lat.toFixed(2)}) × 69.09 = ${n0(b.r)} mi from the North Pole on the flat model</div>`;
+    return '';
+  }
+  function plateNames(pb){const D=VP.data,m=Object.fromEntries(D.plates.map(p=>[p.code,p.name]));return pb.split('-').map(c=>m[c]||c).join(' / ')}
+  const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  function setPicking(v){
+    if(v){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick','srPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()}
+      if(window.__aircraft&&window.__aircraft.AC&&window.__aircraft.AC.picking)window.__aircraft.setPicking(false);
+      if(window.__magnetic&&window.__magnetic.MG&&window.__magnetic.MG.ptOn)window.__magnetic.setPt(false)} // not a click on #acPick or #mgPt: it stays lit in pick mode, so a click would re-arm it
+    VP.picking=v;const b=$('vpPick');if(b){b.classList.toggle('on',v);b.textContent=v?'🔎 Identify: tap the map (tap here to stop)':'🔎 Identify'}
+    if(!v){VP.sel=null;VP.selH=''}VP.lastUI=0;
+  }
+  // --- ring test card: numbers from build.py, the flat-plane count re-checked here ---
+  function recheck(){
+    const D=VP.data;if(!D||VP.check)return;const t0=performance.now(),S=D.s,n=S.length,ax=new Float64Array(n),ay=new Float64Array(n),bx=new Float64Array(n),by=new Float64Array(n);
+    const fx=(la,lo)=>{const r=(90-la)*MI;return [r*Math.sin(lo*D2R),r*Math.cos(lo*D2R)]};
+    for(let i=0;i<n;i++){const a=fx(S[i].a[0],S[i].a[1]),b=fx(S[i].b[0],S[i].b[1]);ax[i]=a[0];ay[i]=a[1];bx[i]=b[0];by[i]=b[1]}
+    const th=D.ring.th_mi,cnt=th.map(()=>0);
+    for(const v of D.v){const [px,py]=fx(v.lat,v.lon);let m=Infinity;
+      for(let i=0;i<n;i++){const dx=bx[i]-ax[i],dy=by[i]-ay[i],l2=dx*dx+dy*dy||1e-9;let t=((px-ax[i])*dx+(py-ay[i])*dy)/l2;t=t<0?0:t>1?1:t;const ex=px-ax[i]-t*dx,ey=py-ay[i]-t*dy,d=ex*ex+ey*ey;if(d<m)m=d}
+      m=Math.sqrt(m);th.forEach((t,k)=>{if(m<=t)cnt[k]++})}
+    VP.check={cnt,ms:performance.now()-t0};
+  }
+  function testHTML(){
+    const D=VP.data,G=D.ring,N=G.n;const tk=G.th_km,tm=G.th_mi;
+    const rowK=tk.map((t,i)=>`<tr><td>${t} km (${tm[i]} mi)</td><td><b>${G.real_km[i]}</b> (${pct(G.real_km[i],N)})</td><td>${G.ring_km[i].mean} ± ${G.ring_km[i].sd} (${pct(G.ring_km[i].mean,N)}); most ${G.ring_km[i].max}</td><td>${(G.real_km[i]/G.ring_km[i].mean).toFixed(1)}×</td></tr>`).join('');
+    const rowF=tm.map((t,i)=>`<tr><td>${t} mi</td><td><b>${G.real_fl[i]}</b> (${pct(G.real_fl[i],N)})</td><td>${G.ring_fl[i].mean} ± ${G.ring_fl[i].sd}; most ${G.ring_fl[i].max}</td><td>${(G.real_fl[i]/G.ring_fl[i].mean).toFixed(1)}×</td></tr>`).join('');
+    const sec=['180°W','150°W','120°W','90°W','60°W','30°W','0°','30°E','60°E','90°E','120°E','150°E'];
+    const mx=Math.max(...G.table.flat());
+    const heat=G.table.map((row,b)=>{const B=G.bands[b];if(!B.n)return '';return `<tr><th>${n0(b*G.band_mi)}–${n0((b+1)*G.band_mi)}</th>${row.map(v=>`<td style="background:rgba(232,89,12,${v?0.12+0.88*v/mx:0})">${v||''}</td>`).join('')}<td><b>${B.n}</b></td><td>${pct(B.top3,B.n)}</td><td>${B.empty}</td><td>${B.chi}</td></tr>`}).join('');
+    const O=G.orient,sp=G.ridge_spans,T=D.totals,bk=T.by_kind;
+    const bb=G.bands.filter(x=>x.n>=10),pk=G.hist.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(a=>a[1]*G.hist_bin_mi).sort((a,b)=>a-b).map(r=>n0(r)+' mi').join(', ');
+    const chk=VP.check?`Re-checked in this browser just now: ${VP.check.cnt.map((c,i)=>`${c} within ${tm[i]} mi`).join(', ')} (${VP.check.cnt.every((c,i)=>c===G.real_fl[i])?'same as the build':'differs from the build'}; ${VP.check.ms.toFixed(0)} ms).`:'';
+    const tr=D.trenches.filter(t=>t.r&&t.id!=='factorian').map(t=>`<tr><td>${esc(t.name)}</td><td>${n0(t.r[0])}–${n0(t.r[1])}</td><td>${n0(t.r[1]-t.r[0])}</td><td>${n0(t.km/KMMI)}</td></tr>`).join('');
+    return `<p><b>The idea.</b> If molten-iron "rivers" flowed in rings around the North Pole under a flat Earth and fed the volcanoes, the volcanoes would sit on rings: their distances from the pole, r = (90 − latitude) × 69.09 mi, would bunch at a few set radii, <i>and</i> each bunch would be spread all the way around, the same at every longitude. Trenches and ridges fed the same way would run along the rings.</p>
+<p><b>1. Distance from the pole.</b> ${N.toLocaleString()} Holocene volcanoes (GVP), counted in ${G.hist_bin_mi}-mi steps of r:</p>
+<div style="width:100%;max-width:560px"><canvas id="vpHist" aria-label="Volcano count by distance from the North Pole"></canvas></div>
+<p class="note">There are peaks (the busiest steps start at ${pk}), so the first half of the prediction could look like it fits. The second half is the real test.</p>
+<p><b>2. Around each ring.</b> Volcano count by flat-model distance band (rows) and 30° of longitude (columns). Rings would fill each row evenly; with 12 columns, the 3 busiest columns would hold about 25% of a row.</p>
+<div class="tw"><table class="heat"><thead><tr><th>r, mi</th>${sec.map(s=>`<th>${s}</th>`).join('')}<th>all</th><th>top 3</th><th>empty</th><th>χ²</th></tr></thead><tbody>${heat}</tbody></table></div>
+<p class="note">Every band with at least 10 volcanoes (${bb.length} bands, ${bb.reduce((a,x)=>a+x.n,0).toLocaleString()} volcanoes) is lopsided: its busiest 3 of 12 columns hold ${Math.round(Math.min(...bb.map(x=>x.top3/x.n))*100)}% to ${Math.round(Math.max(...bb.map(x=>x.top3/x.n))*100)}% of its volcanoes, and ${Math.min(...bb.map(x=>x.empty))} to ${Math.max(...bb.map(x=>x.empty))} of its columns are empty. χ² (11 degrees of freedom) measures how far a row is from even; 24.7 is the 1% chance level for an even ring, and the lowest of these rows is ${Math.min(...bb.map(x=>x.chi))}. Rows with fewer than 60 volcanoes expect under 5 per column (${bb.filter(x=>x.n<60).map(x=>(x.n/12).toFixed(1)).join(', ')}), where the χ² table is only rough, so every row is also checked by simulation: its volcanoes dropped at random into 12 columns, ${(G.mc_trials||0).toLocaleString()} times. ${(()=>{const sp=bb.filter(x=>x.n<60),T=G.mc_trials,mx=Math.max(...bb.map(x=>x.p));return mx*(T+1)<1.5?`None of the ${T.toLocaleString()} random spreads was as uneven as the real one, for any row (chance under 1 in ${T.toLocaleString()} each, the small rows included).`:`The largest chance among the rows of a spread at least that uneven is ${mx.toFixed(4)}.`})()} Example, 2,000–3,000 mi: ${G.table[2][11]} in 150°E–180° (Kamchatka, Kurils, western Aleutians) and ${G.table[2][0]} in 180°–150°W (Alaska), but ${G.table[2].slice(2,6).join(', ')} in the four columns from 120°W to 0°.</p>
+<p><b>3. Along the plate boundaries.</b> Distance from each volcano to the nearest PB2002 plate boundary, against a "ring shuffle": every volcano keeps its own ring (its distance from the pole) and gets a random longitude, ${G.trials} times. If rings were what mattered, the shuffled volcanoes would be just as close to the boundaries as the real ones.</p>
+<div class="tw"><table><thead><tr><th>within</th><th>real volcanoes</th><th>ring-shuffled (mean ± sd)</th><th>ratio</th></tr></thead><tbody>${rowK}</tbody></table></div>
+<p class="note">Globe distances (great circle). Same test measured on the flat map's plane (straight lines on the flat model):</p>
+<div class="tw"><table><thead><tr><th>within</th><th>real</th><th>ring-shuffled</th><th>ratio</th></tr></thead><tbody>${rowF}</tbody></table></div>
+<p class="note">${chk} Ratio for 250 km: ${G.real_km[1]} ÷ ${G.ring_km[1].mean} = ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)}; the real count is ${((G.real_km[1]-G.ring_km[1].mean)/G.ring_km[1].sd).toFixed(0)} standard deviations above the shuffles, and none of the ${G.trials} shuffles came within ${G.real_km[1]-G.ring_km[1].max} of it.</p>
+<p><b>4. Trenches and ridges.</b> Each PB2002 step's direction on the flat map, measured against the ring through it (0° = along the ring, 90° = straight out from the pole), weighted by length. Rings predict about 0°. Directions with no pattern give 45° on average, with 16.7% within 15° of the ring.</p>
+<div class="tw"><table><thead><tr><th></th><th>length</th><th>mean angle</th><th>within 15° of a ring</th><th>within 15° of radial</th></tr></thead><tbody>
+<tr><td>Trenches (subduction)</td><td>${n0(O.sub.km/KMMI)} mi</td><td><b>${O.sub.mean}°</b></td><td>${O.sub.near}%</td><td>${O.sub.radial}%</td></tr>
+<tr><td>Ridges and rifts</td><td>${n0(O.div.km/KMMI)} mi</td><td><b>${O.div.mean}°</b></td><td>${O.div.near}%</td><td>${O.div.radial}%</td></tr>
+<tr><td>All boundaries</td><td>${n0(O.all.km/KMMI)} mi</td><td><b>${O.all.mean}°</b></td><td>${O.all.near}%</td><td>${O.all.radial}%</td></tr></tbody></table></div>
+<p class="note">Trenches average ${O.sub.mean}° and ridges ${O.div.mean}°: close to no pattern (45°), far from rings (0°). A ring keeps one r; these features cross many rings:</p>
+<div class="tw"><table><thead><tr><th>feature</th><th>r from–to, mi</th><th>crosses, mi</th><th>length, mi</th></tr></thead><tbody>${tr}${sp.map(s=>`<tr><td>${s.name}</td><td>${n0(s.r[0])}–${n0(s.r[1])}</td><td>${n0(s.r[1]-s.r[0])}</td><td>${n0(s.km/KMMI)}</td></tr>`).join('')}</tbody></table></div>
+<p><b>Result.</b> Volcanoes, trenches and ridges do not lie on rings around the North Pole. Volcanoes line up along the plate boundaries: ${G.real_km[1]} of ${N.toLocaleString()} (${pct(G.real_km[1],N)}) are within 250 km (155 mi) of one, about ${(G.real_km[1]/G.ring_km[1].mean).toFixed(1)} times what rings would give (${G.ring_km[1].mean}). The rest (${G.far.n}) are mostly arc volcanoes set farther back from the trench (${G.far.by.subduction}) and intraplate hotspots (${G.far.by.intraplate}) such as Hawaii (Kīlauea is about ${n0(G.kilauea_km)} km from the nearest PB2002 boundary; USGS: more than 3,200 km)${G.far.by.rift?`, plus ${G.far.by.rift} rift volcanoes`:''}${G.far.by.unknown?` and ${G.far.by.unknown} with no setting given`:''}. The Mid-Atlantic Ridge runs from ${n0(sp[0].r[0])} to ${n0(sp[0].r[1])} mi from the pole on the flat map, crossing ${n0(sp[0].r[1]-sp[0].r[0])} mi of rings.</p>
+<p><b>What a flat model would need.</b> This test checks the ring-river idea, not the Earth's shape. The plate-boundary network is the same set of lines on any map, so a flat model could keep volcanoes by giving up the rings: its molten sources would have to follow the plate-boundary network (zigzag, crossing every ring), sit a few tens to a couple hundred km down (see ℹ About), and line up with where plates are measured to pull apart, slide past, or dive under one another (trenches, earthquakes along the sinking slab, the GPS arrows). Concentric rivers centered on the pole don't produce that pattern.</p>
+<p><b>Above ground vs below the ocean.</b> Using the app's land outlines: ${n0(T.land_km/KMMI)} mi (${n0(T.land_km)} km, ${pct(T.land_km,T.km)}) of the ${n0(T.km/KMMI)} mi of plate boundary is on land and ${n0(T.sea_km/KMMI)} mi (${n0(T.sea_km)} km, ${pct(T.sea_km,T.km)}) is underwater. By type: convergent ${n0(bk.convergent.land)} km land / ${n0(bk.convergent.sea)} km sea; divergent ${n0(bk.divergent.land)} / ${n0(bk.divergent.sea)}; transform ${n0(bk.transform.land)} / ${n0(bk.transform.sea)}. Check: PB2002's own elevation for each step (above or below sea level) agrees with the land outlines for ${T.elev_agree}% of steps.</p>`;
+  }
+  function hist(){
+    const cvs=$('vpHist');if(!cvs||!VP.data)return;const H_=VP.data.ring.hist,bin=VP.data.ring.hist_bin_mi;
+    const cw=Math.min(560,Math.floor(cvs.parentNode.clientWidth||320)),ch=170,dpr=Math.min(window.devicePixelRatio||1,3),k=cw+'|'+dpr;if(cvs._k===k)return;cvs._k=k;
+    cvs.width=Math.round(cw*dpr);cvs.height=Math.round(ch*dpr);cvs.style.width=cw+'px';cvs.style.height=ch+'px';
+    const g=cvs.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
+    const L=30,Rr=8,T=14,B=26,pw=cw-L-Rr,ph=ch-T-B,n=H_.length,ym=Math.ceil(Math.max(...H_)/20)*20,X=i=>L+i/n*pw,Y=v=>T+ph-v/ym*ph;
+    g.font='12px system-ui';g.fillStyle='#4a5566';g.strokeStyle='#e3e8ef';g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+    for(let v=0;v<=ym;v+=20){g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();g.fillText(v,L-4,Y(v))}
+    g.fillStyle='#e8590c';for(let i=0;i<n;i++)if(H_[i])g.fillRect(X(i)+0.5,Y(H_[i]),pw/n-1,T+ph-Y(H_[i]));
+    g.fillStyle='#4a5566';g.textAlign='center';g.textBaseline='top';for(let r=0;r<=12000;r+=2000)g.fillText(r.toLocaleString(),X(r/bin),T+ph+5);
+    g.textAlign='left';g.fillText('volcanoes',2,0);g.textAlign='right';g.fillText('mi from the North Pole (flat model)',L+pw,0);
+  }
+  // --- UI ---
+  function legend(){
+    const l=$('vpLeg');if(!l)return;const it=(c,t,ln)=>`<span><i style="${ln?`height:0;border-top:3px ${ln} ${c};box-shadow:none;vertical-align:3px`:`background:${c}`}"></i>${t}</span>`;let h='';
+    if(VP.vol)h+=VP.color==='set'?it(SETC.subduction,'▲ subduction')+it(SETC.rift,'▲ rift')+it(SETC.intraplate,'▲ intraplate (hotspot)')+it(SETC.unknown,'▲ not given'):
+      Object.keys(RECC).map(k=>it(RECC[k],'▲ '+RECN[k])).join('');
+    if(VP.bnd)h+=it(KINDC.convergent,'convergent','solid')+it(KINDC.divergent,'divergent','solid')+it(KINDC.transform,'transform','dashed');
+    else if(VP.rdg)h+=it(KINDC.divergent,'ridges and rifts','solid');
+    if(VP.bnd||VP.rdg)h+=`<span><i style="background:rgba(176,124,48,.5)"></i>tan edge = on land (else underwater)</span>`;
+    if(VP.trn)h+=it('#5f3dc4','trench','solid')+`<span>▼ deepest point</span>`;
+    if(VP.gps)h+=it('#0b7285','GPS station motion (measured; 1 mm/yr ≈ 0.9 map units, tap for numbers)','solid');
+    if(VP.rings)h+=it('#08605c','rings every 1,000 mi from the pole (flat model)','dashed');
+    if(l._h!==h){l._h=h;l.innerHTML=h}
+  }
+  function ui(){
+    const m=$('vpMore');if(!m)return;m.hidden=!VP.on;
+    $('vpSet').classList.toggle('on',VP.color==='set');$('vpRec').classList.toggle('on',VP.color==='rec');
+    legend();VP.lastUI=0;info();
+  }
+  function info(){
+    if(!VP.on)return;const now=performance.now();if(now-VP.lastUI<300)return;VP.lastUI=now;const el=$('vpRead');if(!el)return;
+    let h;if(VP.err)h=VP.err;else if(!VP.data)h='Loading volcano and plate data…';
+    else{const D=VP.data,T=D.totals,sc=D.v.reduce((a,v)=>(a[v.sg]=(a[v.sg]||0)+1,a),{});
+      h=`<div><span>Volcanoes</span> <b>${D.v.length.toLocaleString()}</b> Holocene (GVP): ${sc.subduction} subduction, ${sc.rift} rift, ${sc.intraplate} intraplate, ${sc.unknown||0} not given</div>`+
+        `<div><span>Plate boundaries</span> ${n0(T.km/KMMI)} mi (${n0(T.km)} km): <b>${pct(T.sea_km,T.km)} underwater</b>, ${pct(T.land_km,T.km)} on land (${n0(T.land_km/KMMI)} mi)</div>`+
+        (VP.picking?'':`<div><span>Tip</span> 🔎 Identify, then tap a volcano, trench ▼, GPS arrow or line</div>`)+(VP.selH||'')}
+    if(el._h!==h){el._h=h;el.innerHTML=h}
+    if(VP.openTest&&VP.data){const tb=$('vpTestBody');if(tb&&!tb._d){recheck();tb._d=1;tb.innerHTML=testHTML()}hist()}
+  }
+  function init(){
+    const host=$('plugins');if(!host)return;
+    const css=document.createElement('style');css.textContent=`
+#vpBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#vpBox .vpt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#vpBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#vpBox input{width:18px;height:18px}
+#vpBox .vpt>label:first-child{font-weight:600}
+#vpMore .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0}
+#vpLeg{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--mute);margin:4px 0}#vpLeg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(29,36,48,.2)}
+#vpRead div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#vpRead span{color:var(--mute)}
+#vpBox details summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 4px}
+#vpBox details p,#vpBox details li{margin:5px 0;line-height:1.4}#vpBox .note{color:var(--mute);font-size:12px}
+#vpBox .tw{overflow-x:auto;max-width:100%}#vpBox table{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vpBox th,#vpBox td{padding:3px 6px;border-top:1px solid var(--line);text-align:left}#vpBox th{color:var(--mute);font-weight:600}
+#vpBox table.heat td,#vpBox table.heat th{padding:2px 4px;text-align:center;font-size:12px}
+#vpHist{display:block;max-width:100%}#vpPick.on{background:#fff3bf}
+@media (max-width:600px){#vpBox .note{font-size:13px}}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#vpBox{margin:4px 0;padding:2px 10px}}`;
+    document.head.appendChild(css);
+    const b=document.createElement('div');b.id='vpBox';
+    b.innerHTML=`<div class="vpt"><label><input type="checkbox" id="vpOn"> 🌋 Volcanoes &amp; plates</label></div>
+<div id="vpMore" hidden>
+<div class="row"><label><input type="checkbox" id="vpVol" checked> 🌋 Volcanoes</label><label><input type="checkbox" id="vpBnd" checked> Plate boundaries</label>
+<label><input type="checkbox" id="vpTrn" checked> Trenches</label><label><input type="checkbox" id="vpRdg" checked> Ridges &amp; rifts</label>
+<label><input type="checkbox" id="vpGps"> Plate motion (GPS)</label><label><input type="checkbox" id="vpRng"> Iron-river rings</label></div>
+<div class="row"><span>Volcano color:</span><div class="seg"><button id="vpSet">Tectonic setting</button><button id="vpRec">Last eruption</button></div>
+<button class="solo" id="vpPick">🔎 Identify</button></div>
+<div id="vpLeg"></div><div id="vpRead"></div>
+<details id="vpTest"><summary>〇 Iron rivers test: rings or plate boundaries? ▾</summary><div id="vpTestBody">Loading…</div></details>
+<details id="vpInfo"><summary>ℹ About volcanoes, plates and the core ▾</summary>
+<p><b>What feeds a volcano.</b> Volcanoes are fed by rock that melts in the upper mantle, tens of km to a couple hundred km down, in three main settings:</p>
+<ul><li><b>Subduction zones</b> (most volcanoes on this map): a plate sinks under another at a trench, and the volcanoes rise where the sinking slab is about 65 to 130 km (40 to 81 mi) below them (England, Engdahl &amp; Thatcher 2004, a survey of arcs worldwide).</li>
+<li><b>Ridges and rifts</b>: plates pull apart and the mantle rises and melts as the pressure drops. Dry mantle starts to melt at about 60 to 80 km (37 to 50 mi); water and CO₂ in the mantle make it start deeper: under the East Pacific Rise, shear-wave speeds drop at depths above about 100 to 150 km (62 to 93 mi), "indicating the onset of melting" (Langmuir &amp; Forsyth 2007).</li>
+<li><b>Hotspots</b> (intraplate, such as Hawaii): rock melts "perhaps about 100-120 km (60-70 mi) deep" (USGS Hawaiian Volcano Observatory, Volcano Watch "Heat deep and magma shallow," 2001). The heat may come from much deeper; one idea is that the plume taps the core–mantle boundary, "2,900 km (1,800 mi) beneath the surface" (USGS HVO, 2014), but the melting itself happens shallow. The Hawaiian Islands are more than 3,200 km from the nearest plate boundary (USGS, This Dynamic Earth).</li></ul>
+<p><b>The iron core is much deeper.</b> The liquid-iron outer core starts at the core–mantle boundary, about 2,900 km (1,800 mi) down (USGS HVO 2014; 2,900 ÷ 1.609 ≈ 1,802 mi). That is about 2,900 ÷ 130 ≈ 22 times deeper than where arc magma forms, and the mantle between is solid rock that carries earthquake S-waves. Volcanic lava is molten silicate rock, not iron.</p>
+<p><b>Flat-model idea.</b> The question was whether rivers of molten iron could flow in rings around the North Pole under a flat Earth and feed the volcanoes. The test above checks the ring part against where volcanoes, trenches and ridges really are. It doesn't need the Earth's shape: it uses the flat model's own distances from the pole.</p>
+<p class="note">Related, built separately: the <b>seismic shadow-zone test</b> (Evidence page), which asks what earthquake waves say about a liquid core, and the <b>magnetic field layer</b> on this map, which shows the field that the moving iron in the outer core is thought to make.</p>
+<p class="note">Sources. Volcanoes: Global Volcanism Program (2025), Volcanoes of the World v. 5.3.4 (31 Dec 2025), Basic List of Holocene Volcanoes downloaded 22 Mar 2026, Smithsonian Institution, compiled by E. Venzke, <a href="https://volcano.si.edu" target="_blank" rel="noopener">volcano.si.edu</a> (GVP terms: content is CC0 unless marked otherwise; GVP asks for credit and a link; a newer release, v. 5.4.1 of 15 Nov 2026, could not be downloaded here); last eruptions are as of that list (the GVP pages update weekly). Plate boundaries: Bird, P. (2003), An updated digital model of plate boundaries, Geochem. Geophys. Geosyst. 4(3), 1027, doi:10.1029/2001GC000252, GeoJSON by H. Ahlenius (github.com/fraxen/tectonicplates, Open Data Commons Attribution 1.0); its speeds are model values. GPS: JPL GNSS station velocities, IGS14, epoch 1 Jan 2026 (sideshow.jpl.nasa.gov), 102 stations. Trench depths: Bongiovanni, Stewart &amp; Jamieson (2022), Geoscience Data Journal 9, 108–123, doi:10.1002/gdj3.122; Jamieson &amp; Stewart (2021), Hadal zones of the Northwest Pacific Ocean, Progress in Oceanography; Jamieson, Giles &amp; Stewart (2024), Marine Geophysical Research 45:17, doi:10.1007/s11001-024-09550-7; Caladan Oceanic (2022) Atacama Trench press release; depth readouts from the app's ETOPO 2022 grids (NOAA NCEI). Depths: England, Engdahl &amp; Thatcher (2004), Geophys. J. Int., doi:10.1111/j.1365-246X.2003.02132.x; Langmuir &amp; Forsyth (2007), Oceanography 20(1), 78–89, doi:10.5670/oceanog.2007.82; USGS HVO Volcano Watch, 14 Jun 2001 and 9 Jan 2014; USGS, This Dynamic Earth (Hotspots). Land outlines: Natural Earth 110 m.</p>
+</details></div>`;
+    host.appendChild(b);
+    $('vpOn').onchange=e=>{VP.on=e.target.checked;if(VP.on)load();else setPicking(false);ui()};
+    const tg=(id,k)=>{$(id).onchange=e=>{VP[k]=e.target.checked;VP.sel=null;VP.selH='';ui()}};
+    tg('vpVol','vol');tg('vpBnd','bnd');tg('vpTrn','trn');tg('vpRdg','rdg');tg('vpGps','gps');tg('vpRng','rings');
+    $('vpSet').onclick=()=>{VP.color='set';ui()};$('vpRec').onclick=()=>{VP.color='rec';ui()};
+    $('vpPick').onclick=()=>{setPicking(!VP.picking);ui()};
+    $('vpTest').addEventListener('toggle',e=>{VP.openTest=e.target.open;VP.lastUI=0;info()});
+    addEventListener('resize',()=>{const c=$('vpHist');if(c)c._k=''});
+    // taps: with 🔎 Identify on, a tap (flat map or 🌐 Globe, which calls cv.onclick with GTAP set) reads this layer and does nothing else
+    const prevClick=cv.onclick;
+    cv.onclick=e=>{
+      if(!VP.picking||!VP.on||!VP.data)return prevClick&&prevClick(e);
+      let q,mx=null,my=null;if(GTAP)q={lat:GTAP.lat,lon:GTAP.lon};else{const m=mapPt(e);mx=m.x;my=m.y;q=unproj(m.x,m.y)}
+      if(!q)return;const b=nearest(q,mx,my);VP.sel=b&&b.kind!=='ring'?{lat:b.lat,lon:b.lon}:null;VP.selH=selHTML(b);VP.lastUI=0;info();
+    };
+    // any other tap tool or a route pick turns Identify off
+    document.addEventListener('click',e=>{if(VP.picking&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#acPick,#mgPt'))setPicking(false)},true);
+    $('route').addEventListener('change',()=>{if(VP.picking)setPicking(false)});
+    ui();
+  }
+  registerPlugin({name:'volcanoes',init,draw,info});
+  // test hook (checks and timing)
+  window.__volc={VP,load,nearest,selHTML,setPicking,recheck,testHTML};
+})();
+
+}
+{/* plugin 77-magnetic.js */
+// Plugin "magnetic": 🧲 Magnetic field layer (off by default). The World Magnetic Model 2025 (NOAA NCEI + BGS, public domain), computed in the page:
+//  * declination (isogonic) lines every 5°, 0° agonic line emphasized; dip (isoclinic) lines every 10°, magnetic equator emphasized;
+//    total-strength (isodynamic) lines every 5,000 nT; compass needles; blackout (H < 2,000 nT) and caution (H < 6,000 nT) zones;
+//    the dip poles now (computed) and NOAA's 2025 positions; the north and south dip-pole paths 1590 -> now.
+//  * Contours: 1° lat/lon grid of the model (cached per date, rebuilt only when the model date moves by more than a month), marching squares,
+//    then every line goes through proj(), so it lands right on every view (Best-fit, Distances, Pole, Flat-Earth, True area, Rectangle,
+//    Route true, Sun-fixed, zoom and the 🌐 Globe texture). Projected paths are cached per view and turned with the view (ROT) as a whole.
+//  * 📍 Field at a point: tap readout of D, I, H, F, Z and their yearly change (one tap tool at a time).
+// Model dates are clamped to WMM2025's range, 2025.0-2030.0, with a note outside it.
+(function(){
+// WMM-CORE-BEGIN
+// World Magnetic Model 2025 (NOAA NCEI + BGS, public domain): coefficients from WMM.COF (degree 12, nT and nT/yr), in file order (n = 1..12, m = 0..n).
+// Copy kept in tools/magnetic/WMM2025.COF; tools/magnetic/test-wmm.js runs this block against NOAA's official test values.
+const WMM25={epoch:2025.0,nmax:12,model:'WMM2025',released:'2024-11-13',
+  g:[-29351.8,-1410.8,-2556.6,2951.1,1649.3,1361,-2404.1,1243.8,453.6,895,799.5,55.7,-281.1,12.1,-233.2,368.9,187.2,-138.7,-142,20.9,64.4,63.8,76.9,-115.7,-40.9,14.9,-60.7,79.5,-77,-8.8,59.3,15.8,2.5,-11.1,14.2,23.2,10.8,-17.5,2,-21.7,16.9,15,-16.8,0.9,4.6,7.8,3,-0.2,-2.5,-13.1,2.4,8.6,-8.7,-12.9,-1.3,-6.4,0.2,2,-1,-0.6,-0.9,1.5,0.9,-2.7,-3.9,2.9,-1.5,-2.5,2.4,-0.6,-0.1,-0.6,-0.1,1.1,-1,-0.2,2.6,-2,-0.2,0.3,1.2,-1.3,0.6,0.6,0.5,-0.1,-0.4,-0.2,-1.3,-0.7],
+  h:[0,4545.4,0,-3133.6,-815.1,0,-56.6,237.5,-549.5,0,278.6,-133.9,212,-375.6,0,45.4,220.2,-122.9,43,106.1,0,-18.4,16.8,48.8,-59.8,10.9,72.7,0,-48.9,-14.4,-1,23.4,-7.4,-25.1,-2.3,0,7.1,-12.6,11.4,-9.7,12.7,0.7,-5.2,3.9,0,-24.8,12.2,8.3,-3.3,-5.2,7.2,-0.6,0.8,10,0,3.3,0,2.4,5.3,-9.1,0.4,-4.2,-3.8,0.9,-9.1,0,0,2.9,-0.6,0.2,0.5,-0.3,-1.2,-1.7,-2.9,-1.8,-2.3,0,-1.3,0.7,1,-1.4,-0,0.6,-0.1,0.8,0.1,-1,0.1,0.2],
+  dg:[12,9.7,-11.6,-5.2,-8,-1.3,-4.2,0.4,-15.6,-1.6,-2.4,-6,5.6,-7,0.6,1.4,0,0.6,2.2,0.9,-0.2,-0.4,0.9,1.2,-0.9,0.3,0.9,-0,-0.1,-0.1,0.5,-0.1,-0.8,-0.8,0.8,-0.1,0.2,0,0.5,-0.1,0.3,0.2,-0,0.2,-0,-0.1,0.1,0.3,-0.3,0,0.3,-0.1,0.1,-0.1,0.1,0,0.1,0.1,-0,-0.3,0,-0.1,-0.1,-0,-0,0,-0,0,0,0,-0.1,0,-0,-0.1,-0.1,-0.1,-0.1,0,0,-0,-0,-0,-0,0.1,-0,0,0,-0.1,-0,-0.1],
+  dh:[0,-21.5,0,-27.7,-12.1,0,4,-0.3,-4.1,0,-1.1,4.1,1.6,-4.4,0,-0.5,2.2,0.4,1.7,1.9,0,0.3,-1.6,-0.4,0.9,0.7,0.9,0,0.6,0.5,-0.8,0,-1,0.6,-0.2,0,-0.2,0.5,-0.4,0.4,-0.5,-0.6,0.3,0.2,0,-0.3,0.3,-0.3,0.3,0.2,-0.1,-0.2,0.4,0.1,0,0,-0,-0.2,0.1,-0.1,0.1,0,-0.1,0.2,-0,0,-0,0.1,-0,0.1,-0,-0,0.1,-0,0,0,0,0,-0,0,-0.1,0.1,-0,-0,-0,0,-0,-0,0,-0.1]};
+const WMM_A=6371.2,WGS_A=6378.137,WGS_F=1/298.257223563,WGS_E2=WGS_F*(2-WGS_F);
+// WGS84 geodetic latitude (deg) and height (km) -> geocentric radius r (km) and geocentric latitude (rad)
+function wmmSphere(lat,hkm){const p=lat*Math.PI/180,sp=Math.sin(p),cp=Math.cos(p),Rc=WGS_A/Math.sqrt(1-WGS_E2*sp*sp),
+  x=(Rc+hkm)*cp,z=(Rc*(1-WGS_E2)+hkm)*sp,r=Math.hypot(x,z);return {r,pc:Math.asin(z/r),p}}
+// Schmidt semi-normalized associated Legendre functions P_n^m(sin φ') and dP/dθ (θ = colatitude), index n(n+1)/2 + m
+function wmmLegendre(nmax,pc){
+  const N=(nmax+1)*(nmax+2)/2,P=new Float64Array(N),dP=new Float64Array(N),ct=Math.sin(pc),st=Math.cos(pc),ix=(n,m)=>n*(n+1)/2+m;
+  P[0]=1;dP[0]=0;
+  for(let n=1;n<=nmax;n++)for(let m=0;m<=n;m++){const k=ix(n,m);
+    if(n===m){const j=ix(n-1,n-1);P[k]=st*P[j];dP[k]=st*dP[j]+ct*P[j]}
+    else if(n===1){P[k]=ct*P[0];dP[k]=ct*dP[0]-st*P[0]}
+    else{const j=ix(n-1,m),i=ix(n-2,m),K=m>n-2?0:((n-1)*(n-1)-m*m)/((2*n-1)*(2*n-3));P[k]=ct*P[j]-K*(m>n-2?0:P[i]);dP[k]=ct*dP[j]-st*P[j]-K*(m>n-2?0:dP[i])}}
+  // Gauss-normalized -> Schmidt semi-normalized
+  let S0=1;for(let n=1;n<=nmax;n++){S0*=(2*n-1)/n;let S=S0;for(let m=0;m<=n;m++){if(m)S*=Math.sqrt((n-m+1)*(m===1?2:1)/(n+m));const k=ix(n,m);P[k]*=S;dP[k]*=S}}
+  return {P,dP};
+}
+// field (geocentric X', Y', Z', nT) of coefficient arrays g, h (file order) at one point; L = wmmLegendre(nmax, pc), ar = a/r, lon in rad
+function wmmSynth(nmax,g,h,L,ar,lon,cpc){
+  let X=0,Y=0,Z=0,arn=ar*ar,k=0;
+  for(let n=1;n<=nmax;n++){arn*=ar;const b=n*(n+1)/2;
+    for(let m=0;m<=n;m++,k++){const c=Math.cos(m*lon),s=Math.sin(m*lon),gc=g[k]*c+h[k]*s,P=L.P[b+m];
+      X+=arn*gc*L.dP[b+m];Y+=arn*m*(g[k]*s-h[k]*c)*P;Z-=(n+1)*arn*gc*P}}
+  return [X,cpc>1e-12?Y/cpc:0,Z];
+}
+// geocentric (X', Z') -> geodetic (X, Z): rotate by φ' − φ
+function wmmRot(v,S){const d=S.pc-S.p,c=Math.cos(d),s=Math.sin(d);return [v[0]*c-v[2]*s,v[1],v[0]*s+v[2]*c]}
+// coefficients at decimal year t (linear secular variation from the epoch)
+function wmmCoef(M,t){const dt=t-M.epoch,n=M.g.length,g=new Float64Array(n),h=new Float64Array(n);for(let k=0;k<n;k++){g[k]=M.g[k]+dt*M.dg[k];h[k]=M.h[k]+dt*M.dh[k]}return {g,h}}
+// all elements at one point: lat, lon (deg, WGS84 geodetic), height (km above the ellipsoid), decimal year t. Angles in degrees, field in nT, rates per year.
+function wmmAt(lat,lon,hkm,t,M=WMM25){
+  const S=wmmSphere(lat,hkm),L=wmmLegendre(M.nmax,S.pc),C=wmmCoef(M,t),lr=lon*Math.PI/180,ar=WMM_A/S.r,cpc=Math.cos(S.pc);
+  const [X,Y,Z]=wmmRot(wmmSynth(M.nmax,C.g,C.h,L,ar,lr,cpc),S),[dX,dY,dZ]=wmmRot(wmmSynth(M.nmax,M.dg,M.dh,L,ar,lr,cpc),S);
+  const H=Math.hypot(X,Y),F=Math.hypot(H,Z),R2D_=180/Math.PI,dH=(X*dX+Y*dY)/H;
+  return {X,Y,Z,H,F,I:Math.atan2(Z,H)*R2D_,D:Math.atan2(Y,X)*R2D_,dX,dY,dZ,dH,dF:(X*dX+Y*dY+Z*dZ)/F,dI:(H*dZ-Z*dH)/(F*F)*R2D_,dD:(X*dY-Y*dX)/(H*H)*R2D_};
+}
+// decimal year of a time in ms (UTC): year + elapsed days / days in that year
+function wmmYear(ms){const d=new Date(ms),y=d.getUTCFullYear(),a=Date.UTC(y,0,1),b=Date.UTC(y+1,0,1);return y+(ms-a)/(b-a)}
+// dip pole (where H = 0) near a start point, by a shrinking compass search on H; any model {nmax,g,h} at height hkm
+function wmmDipPole(nmax,g,h,lat0,lon0,hkm=0){
+  const Hof=(la,lo)=>{const S=wmmSphere(la,hkm),v=wmmRot(wmmSynth(nmax,g,h,wmmLegendre(nmax,S.pc),WMM_A/S.r,lo*Math.PI/180,Math.cos(S.pc)),S);return Math.hypot(v[0],v[1])}; // geodetic H
+  let la=lat0,lo=lon0,b=Hof(la,lo),s=2;
+  while(s>1e-6){let moved=false;const k=1/Math.max(0.05,Math.cos(la*Math.PI/180));
+    for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const l2=Math.max(-89.999,Math.min(89.999,la+a*s)),o2=lo+c*s*k,v=Hof(l2,o2);if(v<b){b=v;la=l2;lo=o2;moved=true;break}}
+    if(!moved)s/=2}
+  return {lat:la,lon:((lo%360)+540)%360-180,H:b};
+}
+// WMM-CORE-END
+// MAG-POLES-BEGIN
+const POLES={"N":[[1590,73.92,-111.83],[1595,74.6,-111.81],[1600,75.21,-111.62],[1605,75.75,-111.32],[1610,76.23,-111.01],[1615,76.63,-110.79],[1620,76.9,-110.71],[1625,77.04,-110.7],[1630,77.08,-110.66],[1635,77.08,-110.59],[1640,77.02,-110.5],[1645,76.9,-110.43],[1650,76.71,-110.45],[1655,76.49,-110.54],[1660,76.28,-110.7],[1665,76.07,-110.89],[1670,75.83,-111.08],[1675,75.59,-111.26],[1680,75.38,-111.46],[1685,75.2,-111.76],[1690,75.01,-112.18],[1695,74.8,-112.72],[1700,74.58,-113.35],[1705,74.37,-114],[1710,74.13,-114.48],[1715,73.83,-114.65],[1720,73.5,-114.59],[1725,73.24,-114.51],[1730,73.15,-114.56],[1735,73.22,-114.63],[1740,73.41,-114.64],[1745,73.63,-114.5],[1750,73.84,-114.2],[1755,74.06,-113.65],[1760,74.15,-112.59],[1765,74.07,-111.1],[1770,73.83,-109.34],[1775,73.5,-107.65],[1780,73.12,-106.28],[1785,72.65,-105.01],[1790,72.13,-103.75],[1795,71.77,-102.74],[1800,71.53,-101.82],[1805,71.33,-100.89],[1810,71.08,-100.02],[1815,70.86,-99.28],[1820,70.72,-98.72],[1825,70.6,-98.3],[1830,70.46,-98.13],[1835,70.11,-97.65],[1840,69.68,-96.86],[1845,69.42,-96.7],[1850,69.27,-96.79],[1855,69.22,-96.79],[1860,69.18,-96.76],[1865,69.34,-96.92],[1870,69.54,-96.96],[1875,69.76,-97.06],[1880,70.01,-97.31],[1885,70.28,-97.41],[1890,70.55,-97.43],[1895,70.81,-97.5],[1900,70.46,-96.19],[1901,70.5,-96.24],[1902,70.54,-96.3],[1903,70.58,-96.36],[1904,70.62,-96.42],[1905,70.66,-96.48],[1906,70.68,-96.53],[1907,70.71,-96.58],[1908,70.73,-96.62],[1909,70.76,-96.67],[1910,70.79,-96.72],[1911,70.83,-96.78],[1912,70.88,-96.84],[1913,70.93,-96.91],[1914,70.98,-96.97],[1915,71.03,-97.03],[1916,71.09,-97.1],[1917,71.15,-97.17],[1918,71.21,-97.24],[1919,71.28,-97.31],[1920,71.34,-97.38],[1921,71.43,-97.51],[1922,71.52,-97.63],[1923,71.61,-97.75],[1924,71.7,-97.87],[1925,71.79,-97.99],[1926,71.88,-98.13],[1927,71.98,-98.27],[1928,72.07,-98.4],[1929,72.17,-98.54],[1930,72.27,-98.68],[1931,72.37,-98.81],[1932,72.47,-98.94],[1933,72.58,-99.07],[1934,72.69,-99.2],[1935,72.8,-99.33],[1936,72.89,-99.44],[1937,72.99,-99.54],[1938,73.09,-99.65],[1939,73.2,-99.76],[1940,73.3,-99.87],[1941,73.42,-99.94],[1942,73.54,-100.01],[1943,73.67,-100.08],[1944,73.8,-100.16],[1945,73.93,-100.24],[1946,74.07,-100.36],[1947,74.21,-100.48],[1948,74.35,-100.6],[1949,74.49,-100.73],[1950,74.64,-100.86],[1951,74.74,-100.96],[1952,74.85,-101.07],[1953,74.96,-101.18],[1954,75.07,-101.3],[1955,75.18,-101.42],[1956,75.21,-101.34],[1957,75.23,-101.27],[1958,75.26,-101.19],[1959,75.28,-101.11],[1960,75.3,-101.03],[1961,75.36,-101.09],[1962,75.43,-101.15],[1963,75.49,-101.21],[1964,75.56,-101.27],[1965,75.63,-101.34],[1966,75.68,-101.26],[1967,75.73,-101.19],[1968,75.78,-101.12],[1969,75.83,-101.05],[1970,75.88,-100.97],[1971,75.93,-100.91],[1972,75.99,-100.84],[1973,76.04,-100.77],[1974,76.1,-100.71],[1975,76.15,-100.64],[1976,76.3,-100.84],[1977,76.45,-101.05],[1978,76.6,-101.26],[1979,76.76,-101.47],[1980,76.91,-101.68],[1981,77,-101.86],[1982,77.1,-102.04],[1983,77.2,-102.23],[1984,77.3,-102.42],[1985,77.4,-102.61],[1986,77.54,-102.82],[1987,77.68,-103.03],[1988,77.82,-103.24],[1989,77.96,-103.46],[1990,78.1,-103.69],[1991,78.29,-103.99],[1992,78.48,-104.3],[1993,78.67,-104.62],[1994,78.85,-104.95],[1995,79.04,-105.29],[1996,79.42,-106],[1997,79.8,-106.79],[1998,80.18,-107.65],[1999,80.58,-108.6],[2000,80.97,-109.64],[2001,81.43,-111.01],[2002,81.88,-112.53],[2003,82.33,-114.23],[2004,82.76,-116.12],[2005,83.19,-118.22],[2006,83.6,-120.6],[2007,84,-123.25],[2008,84.37,-126.17],[2009,84.71,-129.36],[2010,85.02,-132.84],[2011,85.38,-137.46],[2012,85.69,-142.59],[2013,85.95,-148.17],[2014,86.15,-154.13],[2015,86.31,-160.34],[2016,86.47,-167.79],[2017,86.56,-175.47],[2018,86.59,176.92],[2019,86.57,169.64],[2020,86.49,162.91],[2021,86.39,156.83],[2022,86.25,151.39],[2023,86.09,146.57],[2024,85.91,142.34],[2025,85.73,138.62]],"S":[[1590,-77.96,-152.88],[1595,-77.99,-154.79],[1600,-78.01,-156.82],[1605,-78.03,-158.87],[1610,-78.05,-160.83],[1615,-78.09,-162.62],[1620,-78.15,-164.25],[1625,-78.21,-165.81],[1630,-78.25,-167.32],[1635,-78.27,-168.83],[1640,-78.25,-170.32],[1645,-78.22,-171.82],[1650,-78.19,-173.25],[1655,-78.17,-174.52],[1660,-78.14,-175.56],[1665,-78.11,-176.55],[1670,-78.07,-177.71],[1675,-78,-179],[1680,-77.93,179.79],[1685,-77.86,178.74],[1690,-77.82,177.76],[1695,-77.83,176.79],[1700,-77.85,175.79],[1705,-77.88,174.66],[1710,-77.88,173.21],[1715,-77.83,171.37],[1720,-77.76,169.41],[1725,-77.75,167.79],[1730,-77.83,166.79],[1735,-77.93,166.06],[1740,-77.99,165.32],[1745,-78.03,164.48],[1750,-78.05,163.68],[1755,-78,163.08],[1760,-77.85,162.49],[1765,-77.62,161.87],[1770,-77.32,161.18],[1775,-76.99,160.63],[1780,-76.7,160.01],[1785,-76.37,158.82],[1790,-76,157.22],[1795,-75.72,155.93],[1800,-75.51,155.02],[1805,-75.3,154.37],[1810,-75.08,153.84],[1815,-74.88,153.49],[1820,-74.71,153.39],[1825,-74.53,153.25],[1830,-74.37,152.72],[1835,-74.2,152.08],[1840,-74,151.77],[1845,-73.84,151.4],[1850,-73.56,150.49],[1855,-73.22,149.61],[1860,-72.95,148.92],[1865,-72.79,148.5],[1870,-72.64,148.24],[1875,-72.49,148.14],[1880,-72.33,148.25],[1885,-72.14,148.64],[1890,-71.95,149.11],[1895,-71.77,149.35],[1900,-71.72,148.32],[1901,-71.67,148.37],[1902,-71.62,148.41],[1903,-71.56,148.46],[1904,-71.51,148.5],[1905,-71.46,148.54],[1906,-71.4,148.56],[1907,-71.34,148.58],[1908,-71.27,148.6],[1909,-71.21,148.62],[1910,-71.15,148.64],[1911,-71.08,148.62],[1912,-71.01,148.6],[1913,-70.94,148.58],[1914,-70.87,148.56],[1915,-70.8,148.54],[1916,-70.72,148.47],[1917,-70.65,148.4],[1918,-70.57,148.33],[1919,-70.49,148.27],[1920,-70.41,148.2],[1921,-70.33,148.08],[1922,-70.24,147.97],[1923,-70.16,147.85],[1924,-70.07,147.74],[1925,-69.99,147.62],[1926,-69.89,147.45],[1927,-69.8,147.28],[1928,-69.7,147.12],[1929,-69.61,146.95],[1930,-69.52,146.79],[1931,-69.42,146.58],[1932,-69.33,146.37],[1933,-69.24,146.17],[1934,-69.15,145.96],[1935,-69.06,145.76],[1936,-68.96,145.52],[1937,-68.86,145.29],[1938,-68.76,145.05],[1939,-68.66,144.82],[1940,-68.57,144.59],[1941,-68.48,144.56],[1942,-68.4,144.52],[1943,-68.31,144.49],[1944,-68.23,144.47],[1945,-68.15,144.44],[1946,-68.1,144.26],[1947,-68.05,144.09],[1948,-67.99,143.91],[1949,-67.94,143.73],[1950,-67.89,143.55],[1951,-67.75,143.13],[1952,-67.61,142.72],[1953,-67.48,142.32],[1954,-67.34,141.91],[1955,-67.19,141.5],[1956,-67.1,141.26],[1957,-67,141],[1958,-66.9,140.75],[1959,-66.8,140.49],[1960,-66.7,140.23],[1961,-66.63,140.09],[1962,-66.55,139.95],[1963,-66.48,139.81],[1964,-66.4,139.67],[1965,-66.33,139.53],[1966,-66.27,139.5],[1967,-66.21,139.48],[1968,-66.15,139.45],[1969,-66.09,139.43],[1970,-66.02,139.4],[1971,-65.97,139.42],[1972,-65.91,139.45],[1973,-65.85,139.47],[1974,-65.8,139.5],[1975,-65.74,139.52],[1976,-65.68,139.49],[1977,-65.61,139.45],[1978,-65.55,139.42],[1979,-65.49,139.38],[1980,-65.42,139.35],[1981,-65.36,139.31],[1982,-65.3,139.28],[1983,-65.24,139.25],[1984,-65.18,139.21],[1985,-65.13,139.18],[1986,-65.08,139.12],[1987,-65.04,139.07],[1988,-65,139.01],[1989,-64.95,138.96],[1990,-64.91,138.9],[1991,-64.88,138.87],[1992,-64.86,138.83],[1993,-64.84,138.8],[1994,-64.81,138.76],[1995,-64.79,138.73],[1996,-64.76,138.64],[1997,-64.74,138.56],[1998,-64.71,138.47],[1999,-64.69,138.39],[2000,-64.66,138.3],[2001,-64.64,138.21],[2002,-64.62,138.12],[2003,-64.59,138.03],[2004,-64.57,137.94],[2005,-64.55,137.85],[2006,-64.52,137.74],[2007,-64.5,137.64],[2008,-64.48,137.53],[2009,-64.45,137.43],[2010,-64.43,137.32],[2011,-64.4,137.18],[2012,-64.37,137.03],[2013,-64.34,136.89],[2014,-64.31,136.74],[2015,-64.28,136.6],[2016,-64.24,136.45],[2017,-64.2,136.3],[2018,-64.16,136.16],[2019,-64.12,136.01],[2020,-64.08,135.87],[2021,-64.03,135.7],[2022,-63.99,135.54],[2023,-63.95,135.38],[2024,-63.9,135.22],[2025,-63.86,135.06]]};
+// MAG-POLES-END
+// POLES: dip poles [year, lat, lon] on the WGS84 ellipsoid (H = 0), built by tools/magnetic/build-poles.js with the code above:
+// gufm1 (Jackson, Jonkers & Walker 2000) for 1590-1895, IGRF-14 for 1900-2025. WMM2025 continues the path from 2025 to the map date.
+const MG={on:false,dec:true,dip:false,str:false,ndl:false,zones:true,poles:true,ptOn:false,pt:null,
+  G:null,ver:0,paths:new Map(),labs:new Map(),bm:new WeakMap(),blits:0,renders:0,lastUI:0,open:false,ms:{grid:0,contour:0,draw:0},builds:0};
+const T0=2025.0,T1=2030.0,NR=181,NC=361,NW=NC-1,MONTH=1/12;
+const NOAA25={N:{lat:85.762,lon:139.298},S:{lat:-63.851,lon:135.078}}; // NOAA NCEI, Wandering of the geomagnetic poles (WMM2025, 2025.0)
+const COL={E:'#c92a2a',W:'#1864ab',ag:'#087f5b',dip:'#7048e8',eq:'#5f3dc4',F:'#d9480f',blk:'#a61e4d',cau:'#e8590c',pole:'#1d2430'};
+const mYear=()=>wmmYear(st.t),mT=()=>Math.min(T1,Math.max(T0,mYear()));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mon=t=>{const y=Math.floor(t);return MON[Math.min(11,Math.floor((t-y)*12))]+' '+y}; // decimal year -> "Dec 2026"
+const LATS=new Float64Array(NR).map((_,j)=>Math.max(-89.9,Math.min(89.9,-90+j))); // row j: latitude −90 + j (poles nudged to ±89.9°)
+const ixg=(j,i)=>j*NC+i;
+// ---------- the model on a 1° grid ----------
+function buildGrid(t){
+  const t0=performance.now(),C=wmmCoef(WMM25,t),n=NR*NC,X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n),N=12;
+  const cs=new Float64Array(NC*(N+1)),sn=new Float64Array(NC*(N+1));
+  for(let i=0;i<NC;i++)for(let m=0;m<=N;m++){const a=m*(-180+i)*Math.PI/180;cs[i*(N+1)+m]=Math.cos(a);sn[i*(N+1)+m]=Math.sin(a)}
+  for(let j=0;j<NR;j++){const S=wmmSphere(LATS[j],0),L=wmmLegendre(N,S.pc),ar=WMM_A/S.r,cpc=Math.cos(S.pc),d=S.pc-S.p,cd=Math.cos(d),sd=Math.sin(d);
+    const arn=new Float64Array(N+1);arn[0]=ar*ar;for(let k=1;k<=N;k++)arn[k]=arn[k-1]*ar;
+    for(let i=0;i<NC;i++){let x=0,y=0,z=0,k=0;const o=i*(N+1);
+      for(let nn=1;nn<=N;nn++){const b=nn*(nn+1)/2,an=arn[nn];
+        for(let m=0;m<=nn;m++,k++){const c=cs[o+m],s=sn[o+m],gc=C.g[k]*c+C.h[k]*s,P=L.P[b+m];x+=an*gc*L.dP[b+m];y+=an*m*(C.g[k]*s-C.h[k]*c)*P;z-=(nn+1)*an*gc*P}}
+      y/=cpc;const p=ixg(j,i);X[p]=x*cd-z*sd;Y[p]=y;Z[p]=x*sd+z*cd}}
+  const D=new Float32Array(n),I=new Float32Array(n),H=new Float32Array(n),F=new Float32Array(n);let fmin=1e9,fmax=0,pmin=0,pmax=0;
+  for(let p=0;p<n;p++){const h=Math.hypot(X[p],Y[p]);H[p]=h;F[p]=Math.hypot(h,Z[p]);D[p]=Math.atan2(Y[p],X[p])*R2D;I[p]=Math.atan2(Z[p],h)*R2D;
+    if(F[p]<fmin){fmin=F[p];pmin=p}if(F[p]>fmax){fmax=F[p];pmax=p}}
+  const ll=p=>({lat:LATS[Math.floor(p/NC)],lon:-180+p%NC});
+  // dip poles now (H = 0), and the WMM part of the path (each year from 2025, then the model date)
+  const pole=(tt,a)=>{const c=wmmCoef(WMM25,tt);return wmmDipPole(12,c.g,c.h,a.lat,a.lon)};
+  const pn=pole(t,NOAA25.N),ps=pole(t,NOAA25.S),wN=[],wS=[];
+  for(let y=2025;y<t;y++){const a=pole(y,NOAA25.N),b=pole(y,NOAA25.S);wN.push([y,a.lat,a.lon]);wS.push([y,b.lat,b.lon])}
+  wN.push([t,pn.lat,pn.lon]);wS.push([t,ps.lat,ps.lon]);
+  const G={t,X,Y,Z,D,I,H,F,fmin,fmax,fminAt:ll(pmin),fmaxAt:ll(pmax),pn,ps,wN,wS,ms:performance.now()-t0};
+  const t1=performance.now();G.lines=lines(G);G.cms=performance.now()-t1;
+  MG.ms.grid=G.ms;MG.ms.contour=G.cms;MG.builds++;return G;
+}
+function ensure(){
+  const t=mT();if(MG.G&&Math.abs(MG.G.t-t)<=MONTH&&!(t===T1&&MG.G.t!==T1)&&!(t===T0&&MG.G.t!==T0))return MG.G;
+  MG.G=buildGrid(t);MG.ver++;MG.paths.clear();MG.labs.clear();MG.lastUI=0;return MG.G;
+}
+// ---------- marching squares on the lat/lon grid -> polylines (Float32Array lat, lon, ...) ----------
+function contour(A,lev,cut){
+  const P=new Map(),segs=[];
+  const hid=(j,i)=>2*(j*NW+i),vid=(j,i)=>2*(j*NW+(i%NW))+1;
+  const hp=(j,i,a,b)=>{const id=hid(j,i);if(!P.has(id))P.set(id,[LATS[j],-180+i+(lev-a)/(b-a)]);return id};
+  const vp=(j,i,a,b)=>{const id=vid(j,i);if(!P.has(id))P.set(id,[LATS[j]+(LATS[j+1]-LATS[j])*(lev-a)/(b-a),-180+i]);return id};
+  for(let j=0;j<NR-1;j++)for(let i=0;i<NW;i++){
+    const a=A[ixg(j,i)],b=A[ixg(j,i+1)],c=A[ixg(j+1,i+1)],d=A[ixg(j+1,i)]; // SW, SE, NE, NW
+    if(cut&&Math.max(a,b,c,d)-Math.min(a,b,c,d)>cut)continue; // declination's ±180° branch: no line through the jump
+    const code=(a>lev)|(b>lev)<<1|(c>lev)<<2|(d>lev)<<3;if(code===0||code===15)continue;
+    const E=[];
+    if((a>lev)!==(b>lev))E.push(['B',()=>hp(j,i,a,b)]);if((b>lev)!==(c>lev))E.push(['R',()=>vp(j,i+1,b,c)]);
+    if((d>lev)!==(c>lev))E.push(['T',()=>hp(j+1,i,d,c)]);if((a>lev)!==(d>lev))E.push(['L',()=>vp(j,i,a,d)]);
+    if(E.length===2){segs.push([E[0][1](),E[1][1]()]);continue}
+    const e=Object.fromEntries(E),ctr=(a+b+c+d)/4>lev;
+    if((code===5)===ctr){segs.push([e.B(),e.R()]);segs.push([e.L(),e.T()])}else{segs.push([e.B(),e.L()]);segs.push([e.R(),e.T()])}
+  }
+  // chain the segments through their shared edge points
+  const adj=new Map();segs.forEach((s,k)=>{for(const id of s){const l=adj.get(id);l?l.push(k):adj.set(id,[k])}});
+  const used=new Uint8Array(segs.length),out=[];
+  const walk=(k,from)=>{const pts=[from];let cur=from;while(k>=0&&!used[k]){used[k]=1;const s=segs[k],nx=s[0]===cur?s[1]:s[0];pts.push(nx);cur=nx;
+      const l=adj.get(cur);k=-1;if(l)for(const q of l)if(!used[q]){k=q;break}}return pts};
+  const emit=ids=>{if(ids.length<2)return;const f=new Float32Array(ids.length*2);ids.forEach((id,q)=>{const p=P.get(id);f[q*2]=p[0];f[q*2+1]=p[1]});out.push(f)};
+  for(const [id,l] of adj)if(l.length===1&&!used[l[0]])emit(walk(l[0],id)); // open lines first
+  for(let k=0;k<segs.length;k++)if(!used[k])emit(walk(k,segs[k][0])); // then closed loops
+  return out;
+}
+function simplify(f,tol){ // Douglas-Peucker, 0.05° (longitude scaled by cos latitude); keeps the ends
+  const n=f.length/2;if(n<3)return f;const keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const stack=[[0,n-1]],t2=tol*tol;
+  while(stack.length){const [a,b]=stack.pop();if(b<=a+1)continue;const ax=f[a*2+1],ay=f[a*2],k=Math.cos(((ay+f[b*2])/2)*Math.PI/180);
+    let bx=f[b*2+1]-ax,by=f[b*2]-ay;if(bx>180)bx-=360;if(bx<-180)bx+=360;bx*=k;const L=bx*bx+by*by;let mx=-1,mi=-1;
+    for(let i=a+1;i<b;i++){let px=f[i*2+1]-ax,py=f[i*2]-ay;if(px>180)px-=360;if(px<-180)px+=360;px*=k;
+      let d;if(L>0){const u=Math.max(0,Math.min(1,(px*bx+py*by)/L)),dx=px-u*bx,dy=py-u*by;d=dx*dx+dy*dy}else d=px*px+py*py;if(d>mx){mx=d;mi=i}}
+    if(mx>t2){keep[mi]=1;stack.push([a,mi],[mi,b])}}
+  let m=0;for(let i=0;i<n;i++)m+=keep[i];const o=new Float32Array(m*2);let q=0;for(let i=0;i<n;i++)if(keep[i]){o[q++]=f[i*2];o[q++]=f[i*2+1]}return o;
+}
+function lines(G){
+  const L={dec:[],dip:[],F:[],zone:[]},sm=ls=>ls.map(f=>simplify(f,0.05)),cs=ls=>ls.map(f=>simplify(f,0.12)); // fine lines when zoomed in (z ≥ 2), coarser at 1×
+  for(let v=-175;v<=175;v+=5){const r=contour(G.D,v,180),ls=sm(r);if(ls.length)L.dec.push({v,ls,lc:cs(r),txt:v===0?'0° agonic':`${Math.abs(v)}° ${v>0?'E':'W'}`,col:v===0?COL.ag:v>0?COL.E:COL.W,w:v===0?3:v%10?1:1.5})}
+  for(let v=-80;v<=80;v+=10){const r=contour(G.I,v,0),ls=sm(r);if(ls.length)L.dip.push({v,ls,lc:cs(r),txt:v===0?'0° magnetic equator':`dip ${Math.abs(v)}° ${v>0?'down':'up'}`,col:v===0?COL.eq:COL.dip,w:v===0?3:1.2})}
+  for(let v=25000;v<=65000;v+=5000){const r=contour(G.F,v,0),ls=sm(r);if(ls.length)L.F.push({v,ls,lc:cs(r),txt:`${(v/1000).toFixed(0)},000 nT`,col:COL.F,w:1.4})}
+  {const r=contour(G.H,2000,0);L.zone.push({v:2000,ls:sm(r),lc:cs(r),txt:'blackout: H < 2,000 nT',col:COL.blk,w:2.6})}
+  {const r=contour(G.H,6000,0);L.zone.push({v:6000,ls:sm(r),lc:cs(r),txt:'caution: H < 6,000 nT',col:COL.cau,w:1.8,dash:[6,4]})}
+  return L;
+}
+// ---------- drawing ----------
+function addLine(P,L){ // one polyline through proj(), broken at the Rectangle seam (finished past the edge, as the app's polyline()), big jumps and the Best-fit cut
+  const flat=st.proj==='flat',fit=isFit(),jump=isRoute()?R/2:Math.max(W,H)/5;let px=null,py=null;
+  for(let k=0;k<L.length;k+=2){const la=L[k],lo=L[k+1];if(fit&&la<-60){px=null;continue}const [x,y]=proj(la,lo);if(!isFinite(x)||!isFinite(y)){px=null;continue}
+    if(px===null)P.moveTo(x,y);
+    else if(flat&&Math.abs(x-px)>W/2){if(Math.abs(y-py)<H/4){const s=x<px?W:-W;P.lineTo(x+s,y);P.moveTo(px-s,py);P.lineTo(x,y)}else P.moveTo(x,y)}
+    else if(!flat&&Math.hypot(x-px,y-py)>jump)P.moveTo(x,y);else P.lineTo(x,y);
+    px=x;py=y}
+}
+const fine=()=>VZ.z>=2,vkey=()=>[st.proj,W,H,isRoute()?RC.key:'',MG.ver,fine()?'f':'c'].join('|');
+function paths(){ // Path2D per line set, built with ROT = 0 and turned with the view when drawn; cached per view (map, Globe texture, Compare)
+  const k=vkey();let V=MG.paths.get(k);if(V)return V;
+  const R0=ROT;ROT=0;V={};
+  try{for(const set of ['dec','dip','F','zone']){const grp=new Map(); // one Path2D per style (color, width, dash): a few strokes instead of one per level
+      for(const o of MG.G.lines[set]){const k=[o.col,o.w,o.dash||''].join('|');let g=grp.get(k);if(!g){g={col:o.col,w:o.w,dash:o.dash,P:new Path2D()};grp.set(k,g)}for(const l of (fine()?o.ls:o.lc))addLine(g.P,l)}
+      V[set]=[...grp.values()]}}finally{ROT=R0}
+  if(MG.paths.size>=4)MG.paths.delete(MG.paths.keys().next().value);MG.paths.set(k,V);return V;
+}
+function viewXf(c){ // the same turn the cached paths need: Best-fit about its pole, azimuthal views about the center, the Rectangle by a shift
+  if(isFit()){c.translate(FM.px[0],FM.py[0]);c.rotate(-ROT*D2R);c.translate(-FM.px[0],-FM.py[0]);return [0]}
+  if(isRoute())return [0];
+  if(AZ()){c.translate(CX,CY);c.rotate(-ROT*D2R);c.translate(-CX,-CY);return [0]}
+  const dx=(((ROT%360)+540)%360-180)/360*W;return [dx-W,dx,dx+W];
+}
+const visLL=la=>!(isFit()&&la<-60);
+function onMap(x,y,pad,la){ // inside the visible frame and the map's edge (Best-fit: its 60° S rim; azimuthal: the disk), pad map units to spare
+  if(!isFinite(x)||!isFinite(y))return false;const x0=VZ.x,x1=VZ.x+W/VZ.z,y0=VZ.y,y1=VZ.y+H/VZ.z,fs=fpx(12,12);
+  if(x<x0+pad||x>x1-pad||y<y0+fs||y>y1-fs)return false;
+  if(isFit())return la===undefined||(la+60)*D2R*FM.s>pad+fs;
+  if(AZ()&&Math.hypot(x-CX,y-CY)>R-pad-fs*0.5)return false;return true;
+}
+function labels(c){ // label spots: a few per line, greedy, no overlaps; cached per view, turn, zoom and settings
+  const sets=[MG.zones&&'zone',MG.dec&&'dec',MG.dip&&'dip',MG.str&&'F'].filter(Boolean),fs=fpx(12,12);
+  const k=[vkey(),ROT.toFixed(1),VZ.z.toFixed(3),VZ.x.toFixed(1),VZ.y.toFixed(1),sets.join(','),TXS.toFixed(3)].join('|');let out=MG.labs.get(k);if(out)return out;
+  out=[];const box=[];c.save();c.font=`600 ${fs}px system-ui`;
+  const free=(x,y,hw,hh)=>{for(const b of box)if(Math.abs(x-b[0])<hw+b[2]+fs*0.4&&Math.abs(y-b[1])<hh+b[3]+fs*0.2)return false;return true};
+  for(const b of POLE_SPOTS(fs,true))box.push(b);
+  for(const set of sets){const pr=o=>o.v===0||o.v===2000?0:set==='dec'&&o.v%10?2:1,order=[...MG.G.lines[set]].sort((a,b)=>pr(a)-pr(b)); // emphasized lines first, then every 10°
+    for(const o of order){if(VZ.z<2&&(set==='dec'?o.v%10:set==='dip'?o.v%20:0))continue; // 1×: every 10° of declination, every 20° of dip; z ≥ 2: every 10°; z ≥ 4: every 5°
+      if(VZ.z<4&&set==='dec'&&o.v%10)continue;
+      const hw=c.measureText(o.txt).width/2+fs*0.25,hh=fs*0.6,maxN=o.v===0?2:(VZ.z<2?1:2);let n=0;const mine=[];
+      for(const l of o.ls){const np=l.length/2,stp=Math.max(1,Math.floor(np/12));
+        for(let q=0;q<np&&n<maxN;q+=stp){const qq=(Math.floor(np/2)+q)%np,la=l[qq*2],lo=l[qq*2+1];if(!visLL(la))continue;const [x,y]=proj(la,lo);
+          if(!onMap(x,y,hw+4,la))continue;if(mine.some(m=>Math.hypot(m[0]-x,m[1]-y)<fs*14))continue;if(!free(x,y,hw,hh))continue;
+          box.push([x,y,hw,hh]);mine.push([x,y]);out.push([x,y,o.txt,o.col]);n++}}}}
+  c.restore();if(MG.labs.size>=6)MG.labs.delete(MG.labs.keys().next().value);MG.labs.set(k,out);return out;
+}
+function POLE_SPOTS(fs,years){ // boxes [x, y, half width, half height] kept clear for the dip-pole markers and their labels (and the century labels of the path)
+  if(!MG.poles)return [];const G=MG.G,o=[];
+  if(years)for(const h of ['N','S'])for(const [t,la,lo] of POLES[h])if(t%100===0&&visLL(la)){const [x,y]=proj(la,lo);if(onMap(x+fs*1.7,y,fs*1.3,la))o.push([x+fs*1.7,y,fs*1.3,fs*0.55])}
+  for(const p of [G.pn,G.ps,NOAA25.N,NOAA25.S])if(visLL(p.lat)){const q=proj(p.lat,p.lon);if(!isFinite(q[0]))continue;o.push([q[0],q[1],fs*0.9,fs*0.9]);
+    if(p===G.pn||p===G.ps){const r=mk(7);o.push([q[0],q[1]+r+fs*1.4,fs*5.4,fs*1.2],[q[0],q[1]-r-fs*1.4,fs*5.4,fs*1.2],[q[0]-r-fs*5.4,q[1],fs*5.4,fs*1.2],[q[0]+r+fs*5.4,q[1],fs*5.4,fs*1.2])}} // wherever the pole label lands
+  return o}
+function dest(lat,lon,brg,dist){const la=lat*D2R,b=brg*D2R,d=dist*D2R;
+  const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
+  const lo2=lon*D2R+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));return [la2/D2R,((lo2/D2R)%360+540)%360-180]}
+function bil(A,lat,lon){const v=Math.min(NR-1.0001,Math.max(0,lat+90)),u=((lon+180)%360+360)%360,j=Math.floor(v),i=Math.floor(u),fv=v-j,fu=u-i;
+  return (A[ixg(j,i)]*(1-fu)+A[ixg(j,i+1)]*fu)*(1-fv)+(A[ixg(j+1,i)]*(1-fu)+A[ixg(j+1,i+1)]*fu)*fv}
+function needles(c){
+  const G=MG.G,st_=VZ.z>=3?5:VZ.z>=1.6?10:15,len=mk(11),fs=fpx(11,11);c.save();c.lineCap='round';
+  for(let la=-80;la<=80;la+=st_){if(!visLL(la))continue;for(let lo=-180;lo<180;lo+=st_*(Math.abs(la)>=70?2:1)){
+    const [x,y]=proj(la,lo);if(!onMap(x,y,len))continue;const X=bil(G.X,la,lo),Y=bil(G.Y,la,lo),h=Math.hypot(X,Y);if(h<2000)continue;
+    const D=Math.atan2(Y,X)/D2R,[l2,o2]=dest(la,lo,D,0.5),[x2,y2]=proj(l2,o2);let ux=x2-x,uy=y2-y;const m=Math.hypot(ux,uy);if(!(m>0))continue;ux/=m;uy/=m;
+    const nx=-uy*len*0.22,ny=ux*len*0.22;
+    c.beginPath();c.moveTo(x+ux*len,y+uy*len);c.lineTo(x+nx,y+ny);c.lineTo(x-nx,y-ny);c.closePath();c.fillStyle='#e03131';c.fill(); // north-seeking end
+    c.beginPath();c.moveTo(x-ux*len,y-uy*len);c.lineTo(x+nx,y+ny);c.lineTo(x-nx,y-ny);c.closePath();c.fillStyle='#f8f9fa';c.fill();
+    c.lineWidth=1;c.strokeStyle='rgba(29,36,48,.75)';c.beginPath();c.moveTo(x+ux*len,y+uy*len);c.lineTo(x+nx,y+ny);c.lineTo(x-ux*len,y-uy*len);c.lineTo(x-nx,y-ny);c.closePath();c.stroke()}}
+  c.restore();
+}
+function poleLayer(c){
+  const G=MG.G,fs=fpx(12,12);c.save();c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';
+  const line=(pts,dash,col,w)=>{c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=w;c.beginPath();let px=null,py=null;const flat=st.proj==='flat';
+    for(const [t,la,lo] of pts){if(!visLL(la)){px=null;continue}const [x,y]=proj(la,lo);if(px===null||(flat&&Math.abs(x-px)>W/2)||Math.hypot(x-px,y-py)>Math.max(W,H)/5)c.moveTo(x,y);else c.lineTo(x,y);px=x;py=y}
+    c.stroke();c.setLineDash([])};
+  const taken=POLE_SPOTS(fs,false),free=(x,y,hw,hh)=>!taken.some(b=>Math.abs(b[0]-x)<b[2]+hw&&Math.abs(b[1]-y)<b[3]+hh);
+  for(const h of ['N','S']){const P=POLES[h],wm=h==='N'?G.wN:G.wS;
+    line(P,[],'rgba(255,255,255,.85)',4.5);line(P,[],'#495057',2);line([P[P.length-1],...wm],[4,3],'#1d2430',2);
+    for(const [t,la,lo] of P)if(t%50===0&&visLL(la)){const [x,y]=proj(la,lo);if(!onMap(x,y,2))continue;c.beginPath();c.arc(x,y,mk(t%100===0?3.6:2.4),0,7);c.fillStyle='#495057';c.fill();
+      if(t%100===0&&onMap(x+fs*1.7,y,fs*1.3,la)&&free(x+fs*1.7,y,fs*1.3,fs*0.55)){taken.push([x+fs*1.7,y,fs*1.3,fs*0.55]);haloText(c,String(t),x+fs*1.7,y,'#343a40',fs*0.28)}}}
+  const mark=(p,txt,big)=>{if(!visLL(p.lat))return;const [x,y]=proj(p.lat,p.lon);if(!isFinite(x))return;const r=mk(big?7:5);
+    c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=big?'#fff':'rgba(255,255,255,.6)';c.fill();c.lineWidth=big?2.4:1.6;c.strokeStyle=COL.pole;c.stroke();
+    if(big){c.beginPath();c.moveTo(x-r,y);c.lineTo(x+r,y);c.moveTo(x,y-r);c.lineTo(x,y+r);c.stroke()}
+    if(!txt)return;const hw=c.measureText(txt).width/2; // below the marker, else above, left or right: whichever stays on the map
+    for(const [dx,dy] of [[0,r+fs*0.9],[0,-r-fs*0.9],[-hw-r-fs*0.3,0],[hw+r+fs*0.3,0]])if(onMap(x+dx,y+dy,hw+2,p.lat)){haloText(c,txt,x+dx,y+dy,COL.pole,fs*0.28);return}
+    const [a,b]=txt.split(' · '),h2=Math.max(c.measureText(a).width,c.measureText(b||'').width)/2; // two lines ("N dip pole" / "Dec 2026"), else no label
+    for(const [dx,dy] of [[0,r+fs*0.9],[0,-r-fs*2],[-h2-r-fs*0.3,-fs*0.55],[h2+r+fs*0.3,-fs*0.55]])if(onMap(x+dx,y+dy,h2+2,p.lat)&&onMap(x+dx,y+dy+fs*1.1,h2+2,p.lat)){
+      haloText(c,a,x+dx,y+dy,COL.pole,fs*0.28);if(b)haloText(c,b,x+dx,y+dy+fs*1.1,COL.pole,fs*0.28);return}};
+  mark(NOAA25.N,'',false);mark(NOAA25.S,'',false);
+  const yy=mon(G.t);mark(G.pn,`N dip pole · ${yy}`,true);mark(G.ps,`S dip pole · ${yy}`,true);
+  c.restore();
+}
+function ptLayer(c){
+  const q=MG.pt;if(!q||!visLL(q.lat))return;const [x,y]=proj(q.lat,q.lon);if(!isFinite(x))return;const r=mk(7);
+  c.save();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#fff3bf';c.fill();c.lineWidth=2;c.strokeStyle='#1d2430';c.stroke();
+  c.font=`${fpx(12,12)}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='#1d2430';c.fillText('🧲',x,y+mk(0.5));c.restore();
+}
+function clipMap(g){ // the map's edge on any context (the app's rimPath() draws on the main canvas only)
+  if(isFit()){const nr=FIT.nr,nl=FIT.nl;g.beginPath();for(let j=0;j<nl;j++){const i=FM.id(nr,j),[x,y]=fitRot(FM.px[i],FM.py[i]);j?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.clip()}
+  else if(AZ()){g.beginPath();g.arc(CX,CY,R,0,7);g.clip()}
+}
+function lineSets(c,V){ // the line sets, through the view's turn (cached Path2Ds are built at ROT = 0)
+  c.save();const offs=viewXf(c),z=VZ.z||1;c.lineJoin='round';
+  const stroke=(set,on)=>{if(!on)return;for(const g of V[set]){c.strokeStyle=g.col;c.lineWidth=g.w/z;c.setLineDash(g.dash?g.dash.map(v=>v/z):[]); // Path2D strokes skip the app's zoom fix, so widths are divided here
+      for(const dx of offs){if(dx){c.save();c.translate(dx,0)}c.stroke(g.P);if(dx)c.restore()}}};
+  stroke('F',MG.str);stroke('dip',MG.dip);stroke('dec',MG.dec);stroke('zone',MG.zones);c.setLineDash([]);c.restore();
+}
+function marks(c,G,withLines){ // needles, labels, the SAA note and the poles (all upright, so drawn at the real ROT)
+  if(MG.ndl)needles(c);
+  const fs=fpx(12,12);c.font=`600 ${fs}px system-ui`;c.textAlign='center';c.textBaseline='middle';
+  for(const [x,y,t,col] of labels(c))haloText(c,t,x,y,col,fs*0.3,'rgba(255,255,255,.92)');
+  if(MG.str&&visLL(G.fminAt.lat)){const [x,y]=proj(G.fminAt.lat,G.fminAt.lon),t=`South Atlantic Anomaly · weakest ${Math.round(G.fmin).toLocaleString()} nT`,hw=c.measureText(t).width/2;
+    c.beginPath();c.arc(x,y,mk(3),0,7);c.fillStyle=COL.F;c.fill();
+    for(const [dx,dy] of [[0,1.4],[0,-1.4],[hw/fs+0.8,0],[-hw/fs-0.8,0]])if(onMap(x+dx*fs,y+dy*fs,hw+4,G.fminAt.lat)){haloText(c,t,x+dx*fs,y+dy*fs,COL.F,fs*0.3,'rgba(255,255,255,.92)');break}}
+  if(MG.poles)poleLayer(c);
+}
+const SK=()=>[MG.dec,MG.dip,MG.str,MG.ndl,MG.zones,MG.poles].map(Number).join('');
+function bmCtx(cv_){ // an offscreen canvas the size of the target, with the same zoom-aware stroke() as the app's map context
+  const o=document.createElement('canvas'),g=o.getContext('2d'),S=CanvasRenderingContext2D.prototype.stroke;
+  g.stroke=function(p){if(VZ.z===1||p)return S.apply(this,arguments);const m=this.getTransform(),z=VZ.z;this.setTransform(m.a/z,m.b/z,m.c/z,m.d/z,m.e,m.f);S.call(this);this.setTransform(m)};
+  return {cv:o,g,key:'',rot:'',prk:'',spin:0,lkey:''};
+}
+// Layer bitmap: everything but the tap marker is rendered once into an offscreen canvas (one per target: map, 🌐 Globe texture, ⧉ Compare)
+// keyed by view, zoom/pan, settings, size, model date and ROT, then copied with one drawImage per frame. While a Sun-fixed view keeps turning
+// (ROT changes frame after frame), only the lines come from a bitmap drawn at ROT = 0 and turned with the view; labels, needles and poles stay live.
+function draw(c){
+  if(!MG.on)return;const t0=performance.now(),G=ensure(),cv_=c.canvas;
+  let B=MG.bm.get(cv_);if(!B){B=bmCtx(cv_);MG.bm.set(cv_,B)}
+  const key=[vkey(),VZ.z.toFixed(4),VZ.x.toFixed(2),VZ.y.toFixed(2),TXS.toFixed(4),SK(),cv_.width,cv_.height].join('|'),rk=ROT.toFixed(3),m=c.getTransform();
+  const turning=rk!==B.prk;B.prk=rk;
+  if(B.key===key&&B.rot===rk){B.spin=0;blit(c,B.cv);MG.blits++}
+  else if(B.key===key&&turning&&B.spin>2&&VZ.z===1){ // turning: lines bitmap at ROT = 0 (z = 1 only), the rest live
+    B.spin++;if(B.lkey!==key){const R0=ROT;ROT=0;try{prep(B,cv_,m);clipMap(B.g);lineSets(B.g,paths());B.g.restore()}finally{ROT=R0}B.lkey=key;MG.renders++}
+    c.save();clipMap(c);const offs=viewXf(c);for(const dx of offs){c.save();c.translate(dx,0);c.setTransform(c.getTransform().multiply(m.inverse()));c.drawImage(B.cv,0,0);c.restore()}c.restore();
+    c.save();clipMap(c);marks(c,G);c.restore();B.rot='';
+  }
+  else{if(B.key===key)B.spin++;else{B.spin=0;B.lkey=''}
+    prep(B,cv_,m);clipMap(B.g);lineSets(B.g,paths());marks(B.g,G);B.g.restore();B.key=key;B.rot=rk;MG.renders++;blit(c,B.cv)}
+  ptLayer(c);MG.ms.draw=performance.now()-t0;
+}
+function prep(B,cv_,m){if(B.cv.width!==cv_.width||B.cv.height!==cv_.height){B.cv.width=cv_.width;B.cv.height=cv_.height}const g=B.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,B.cv.width,B.cv.height);g.save();g.setTransform(m)}
+function blit(c,o){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(o,0,0);c.restore()}
+// ---------- tap readout ----------
+function setPt(on){
+  if(on){if(meas.on)$('meas').click();for(const id of ['wpPtBtn','ofPtBtn','gvPick']){const b=$(id);if(b&&b.classList.contains('on'))b.click()} // one tap tool at a time
+    const S=window.__schumann;if(S&&S.SR.picking)S.setPicking(false);
+    const A=window.__aircraft;if(A&&A.AC.picking)A.setPicking(false);
+    const V=window.__volc;if(V&&V.VP.picking)V.setPicking(false)} // not a click on #acPick or #vpPick: it keeps its 'on' style in pick mode, so a click would re-arm it
+  MG.ptOn=on;const b=$('mgPt');if(b){b.classList.toggle('on',on);b.textContent=on?'Tap the map…':'📍 Field at a point'}
+}
+const ew=v=>`${Math.abs(v).toFixed(2)}° ${v>=0?'E':'W'}`,nt=v=>Math.round(v).toLocaleString(),nt1=v=>v.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});
+const sgn=(v,d)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+function readout(){
+  const el=$('mgRead');if(!el||!MG.on)return;const q=MG.pt;
+  if(!q){const h=MG.ptOn?'<div>Tap a spot on the map.</div>':'';if(el._h!==h){el._h=h;el.innerHTML=h}return}
+  const t=mT(),e=wmmAt(q.lat,q.lon,0,t),zone=e.H<2000?'<div class="mgw">Blackout zone: H is under 2,000 nT here, so a compass is unreliable and the model\'s declination is not accurate.</div>':e.H<6000?'<div class="mgw">Caution zone: H is under 6,000 nT here (compass less reliable).</div>':'';
+  const h=`<div><span>Spot</span> ${fmtPt(q.lat,q.lon)} · height 0 (WGS84 ellipsoid)</div>`+
+   `<div><span>Declination D</span> <b>${ew(e.D)}</b>: a compass needle points ${Math.abs(e.D).toFixed(1)}° ${e.D>=0?'east':'west'} of true north · change ${sgn(e.dD,2)}°/yr (${sgn(e.dD*60,1)}′/yr)</div>`+
+   `<div><span>Inclination I (dip)</span> <b>${sgn(e.I,2)}°</b> (${e.I>=0?'north end dips down':'north end tilts up'}) · change ${sgn(e.dI,2)}°/yr</div>`+
+   `<div><span>Horizontal H</span> <b>${nt1(e.H)} nT</b> · <span>total F</span> <b>${nt1(e.F)} nT</b> · <span>down Z</span> ${nt1(e.Z)} nT</div>`+
+   `<div><span>Yearly change</span> H ${sgn(e.dH,1)} nT/yr · F ${sgn(e.dF,1)} nT/yr · Z ${sgn(e.dZ,1)} nT/yr</div>`+zone+
+   `<div><span>Model</span> WMM2025 (NOAA NCEI + BGS) at ${t.toFixed(3)} (${mon(t)})${mYear()!==t?' (clamped)':''}; main field only: no daily wobble, storms or local rocks</div>`;
+  if(el._h!==h){el._h=h;el.innerHTML=h}
+}
+function note(){
+  const el=$('mgNote');if(!el)return;const y=mYear(),t=mT();let h='';
+  if(y<T0||y>T1)h=`<b>Map date ${mon(y)} is outside WMM2025's valid range (Jan 2025 to Jan 2030)</b>: the lines show the field for ${mon(t)}. `+(y<T0?'Older fields need IGRF or historical models; only the dip-pole path below goes back to 1590.':'No model can be trusted that far ahead: the field changes unpredictably.');
+  else h=`WMM2025 for ${mon(t)} (map date). Lines redrawn when the date moves more than a month.`;
+  if(el._h!==h){el._h=h;el.innerHTML=h}
+}
+function legend(){
+  const l=$('mgLeg');if(!l)return;const sw=(c,dash,w)=>`<i style="border-top:${w||2}px ${dash?'dashed':'solid'} ${c}"></i>`;
+  l.innerHTML=(MG.dec?`<span>${sw(COL.E)}declination east</span><span>${sw(COL.W)}west</span><span>${sw(COL.ag,0,3)}0° agonic (true north = magnetic north)</span>`:'')+
+    (MG.dip?`<span>${sw(COL.dip)}dip every 10°</span><span>${sw(COL.eq,0,3)}magnetic equator</span>`:'')+(MG.str?`<span>${sw(COL.F)}total strength every 5,000 nT</span>`:'')+
+    (MG.ndl?'<span><b style="color:#e03131">▲</b> needle: north-seeking end</span>':'')+
+    (MG.zones?`<span>${sw(COL.blk,0,3)}blackout H &lt; 2,000 nT</span><span>${sw(COL.cau,1)}caution H &lt; 6,000 nT</span>`:'')+
+    (MG.poles?'<span>⊕ dip pole now (model) · ○ NOAA 2025 · grey: path 1590–2025, dots every 50 yr · dashed: WMM2025 since 2025</span>':'');
+}
+function info(){if(!MG.on)return;const now=performance.now();if(now-MG.lastUI<250)return;MG.lastUI=now;note();readout();aboutNums()}
+function km(a,b){return gcAngle(a,b)*6371.0}
+function aboutNums(){
+  const el=$('mgNums');if(!el||!MG.open||!MG.G)return;const G=MG.G;
+  const k=G.t.toFixed(3);if(el._k===k)return;el._k=k;
+  const c25=wmmCoef(WMM25,2025),c26=wmmCoef(WMM25,2026),n25=wmmDipPole(12,c25.g,c25.h,NOAA25.N.lat,NOAA25.N.lon),n26=wmmDipPole(12,c26.g,c26.h,85.6,136),
+    s25=wmmDipPole(12,c25.g,c25.h,NOAA25.S.lat,NOAA25.S.lon),s26=wmmDipPole(12,c26.g,c26.h,-63.8,135);
+  const anti={lat:-G.pn.lat,lon:G.pn.lon>0?G.pn.lon-180:G.pn.lon+180},P=POLES.N,first=P[0],y1900=P.find(r=>r[0]===1900);
+  const mi=v=>Math.round(v*0.621371).toLocaleString();
+  el.innerHTML=`<p><b>This model's numbers (${mon(G.t)}).</b> North dip pole ${fmtPt(G.pn.lat,G.pn.lon)}, south dip pole ${fmtPt(G.ps.lat,G.ps.lon)}. `+
+   `The two are not opposite each other: the point opposite the north dip pole is ${fmtPt(anti.lat,anti.lon)}, ${Math.round(km(anti,G.ps)).toLocaleString()} km (${mi(km(anti,G.ps))} mi) from the south dip pole, because the field is not a simple bar magnet. `+
+   `Yearly move in the model, 2025.0 → 2026.0: north ${km(n25,n26).toFixed(1)} km, south ${km(s25,s26).toFixed(1)} km. `+
+   `Total strength at the surface: weakest ${nt(G.fmin)} nT at ${fmtPt(G.fminAt.lat,G.fminAt.lon)} (South Atlantic Anomaly), strongest ${nt(G.fmax)} nT at ${fmtPt(G.fmaxAt.lat,G.fmaxAt.lon)}.</p>`+
+   `<p><b>Pole path.</b> North dip pole ${first[0]}: ${fmtPt(first[1],first[2])}; 1900: ${fmtPt(y1900[1],y1900[2])}; 2025: ${fmtPt(P[P.length-1][1],P[P.length-1][2])}. `+
+   `From 1900 to 2025 it moved ${Math.round(km({lat:y1900[1],lon:y1900[2]},{lat:P[P.length-1][1],lon:P[P.length-1][2]})).toLocaleString()} km in a straight line. gufm1 and IGRF-14 put the 1900 pole about 71 km apart, so the line has a small step at 1900.</p>`;
+}
+function init(){
+  const host=$('plugins');if(!host)return;
+  const css=document.createElement('style');css.textContent=`
+#mgBox{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:6px 10px;font-size:13px}
+#mgBox .mgt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#mgBox label{display:inline-flex;align-items:center;gap:6px;min-height:32px}#mgBox input{width:18px;height:18px}
+#mgBox .mgt>label:first-child{font-weight:600}
+#mgMore .row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:4px 0}
+#mgNote{color:var(--mute);margin:4px 0;overflow-wrap:anywhere}
+#mgLeg{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--mute);margin:4px 0}#mgLeg i{display:inline-block;width:16px;height:0;margin-right:4px;vertical-align:3px}
+#mgRead div{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#mgRead span{color:var(--mute)}
+#mgRead .mgw{color:#a61e4d}
+#mgInfo summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 4px}
+#mgInfo p,#mgInfo li{margin:5px 0;line-height:1.4}#mgInfo ul{padding-left:20px;margin:4px 0}#mgInfo .note{color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+@media (max-width:600px){#mgInfo .note{font-size:13px}}
+@media (min-width:1100px) and (min-aspect-ratio:5/4){#mgBox{margin:4px 0;padding:2px 10px}}`;
+  document.head.appendChild(css);
+  const b=document.createElement('div');b.id='mgBox';
+  b.innerHTML=`<div class="mgt"><label><input type="checkbox" id="mgOn"> 🧲 Magnetic field</label></div>
+<div id="mgMore" hidden>
+<div class="row"><label><input type="checkbox" id="mgDec" checked> Declination lines</label><label><input type="checkbox" id="mgDip"> Dip lines</label>
+<label><input type="checkbox" id="mgStr"> Strength</label><label><input type="checkbox" id="mgNdl"> Compass needles</label>
+<label><input type="checkbox" id="mgPol" checked> Dip poles &amp; path</label><label><input type="checkbox" id="mgZon" checked> Blackout zones</label></div>
+<div class="row"><button class="solo" id="mgPt">📍 Field at a point</button></div>
+<div id="mgNote"></div><div id="mgLeg"></div><div id="mgRead"></div>
+<details id="mgInfo"><summary>ℹ About the magnetic field ▾</summary>
+<p>The map's latitude circles are geographic: they come from the stars and the Sun. A compass follows a different set of lines, and they move year by year. This layer draws those lines from the World Magnetic Model, which NOAA and the British Geological Survey publish for navigation.</p>
+<ul>
+<li><b>Declination lines</b> (isogonic): equal angle between compass north and true north. Red: the needle points east of true north; blue: west. On the green <b>agonic</b> line (0°) the compass points to true north. Aviation charts print these as isogonic lines (magnetic variation).</li>
+<li><b>Dip lines</b> (isoclinic): equal tilt of a freely hung needle. The north end dips down in the north and tilts up in the south; on the <b>magnetic equator</b> it lies level, and at a <b>dip pole</b> it points straight down (or up).</li>
+<li><b>Strength lines</b> (isodynamic): equal total field F, every 5,000 nT. The weak patch over South America and the South Atlantic is the <b>South Atlantic Anomaly</b>.</li>
+<li><b>Compass needles</b>: the horizontal field direction (where a compass points). None are drawn in the blackout zones.</li>
+<li><b>Blackout and caution zones</b>: near the dip poles the horizontal pull H is weak, so a compass wanders. NOAA's definition: blackout where H &lt; 2,000 nT (WMM declination not accurate there), caution where H is 2,000–6,000 nT.</li>
+</ul>
+<p><b>Why the magnetic poles are not the geographic poles.</b> The geographic poles are where the spin axis meets the ground. The main magnetic field is made by electric currents in the flowing liquid iron of the outer core, and that flow is not lined up with the spin axis or steady, so the dip poles sit away from the geographic poles and wander. The field is also not a simple bar magnet, so the north and south dip poles are not opposite each other.</p>
+<div id="mgNums"></div>
+<p><b>Pole drift.</b> BGS: magnetic north moved about 10 km a year from 1600 to 1990, sped up to as much as 55 km a year in the 2000s, and has slowed over the past five years to about 35 km a year (Jan 2025). NOAA's December 2025 report: the north dip pole moved 36 km in the past year, the south dip pole 9 km.</p>
+<p><b>Do the Sun and Moon move these lines?</b> Only a little, and not by changing their paths. Sunlight and the solar and lunar tides drive electric currents in the upper atmosphere, which add a small daily wobble: about 10 to 100 nT on the ground for the solar part (Sq). Seen by ESA's Swarm satellites at about 450–510 km (2017–2020), the average solar daily variation is within ±14 nT and the lunar one within ±2 nT. The main field at the surface is about 22,000 to 67,000 nT in this model (often rounded to 25,000–65,000 nT; see the model's own numbers above), hundreds to thousands of times bigger. A sideways wobble of 50 nT where H is 20,000 nT turns a compass by about 50 ÷ 20,000 = 0.0025 rad = 0.14° [estimate]. This model leaves the wobble out, as it does magnetic storms and the field of local rocks.</p>
+<p><b>Globe or flat?</b> The World Magnetic Model is a spherical-harmonic fit on a globe (degree 12: 168 coefficients plus 168 for their yearly change) to magnetic measurements from ESA's Swarm satellites and ground observatories. Every flat view here shows that globe model projected onto it; the Flat-Earth view has no magnetic model of its own. Whether the measured compass directions match the globe at three observatories is scored in <a href="evidence.html#t12">Evidence Test 12</a>; this layer adds no new scored test.</p>
+<p class="note">Sources: World Magnetic Model 2025 coefficients (WMM.COF, degree 12, released Dec 17, 2024) and official test values (WMM2025_TEST_VALUES.txt), NOAA NCEI and BGS, public domain: ncei.noaa.gov/products/world-magnetic-model; this page reproduces all 168 test values (12 points × 14 elements, tools/magnetic/test-wmm.js). Valid 2025.0–2030.0. Blackout and caution zones and the 36 / 9 km drift: NOAA NCEI, "State of the Geomagnetic Field," December 2025, doi:10.25923/2gcf-s393. 2025 dip poles 85.762° N 139.298° E and 63.851° S 135.078° E: NOAA NCEI, "Wandering of the Geomagnetic Poles" (WMM2025_NP.txt, WMM2025_SP.txt); this page's model gives the same positions within 0.1 km. Pole path 1590–2025: computed here (H = 0 on the WGS84 ellipsoid) from gufm1 (Jackson, Jonkers &amp; Walker 2000, Phil. Trans. R. Soc. A 358, 957–990) for 1590–1895 and IGRF-14 (IAGA, 2024) for 1900–2025; NOAA's own table (NP.xy, SP.xy) could not be downloaded here, so the path was checked against the IGRF-based 1990, 2000 and 2010 positions listed on Wikipedia's "North magnetic pole" and "South magnetic pole" pages. Pole speeds: BGS news, "Update to essential scientific reference maps reveals new movement of the Earth's magnetic field," 1 Jan 2025. Daily variation: Yamazaki (2022), "Solar and lunar daily geomagnetic variations and their equivalent current systems observed by Swarm," Earth, Planets and Space 74, 99, doi:10.1186/s40623-022-01656-9. Core origin, data sources and what the model leaves out: NOAA NCEI World Magnetic Model page.</p>
+</details></div>`;
+  host.appendChild(b);
+  const tog=(id,key)=>{$(id).onchange=e=>{MG[key]=e.target.checked;MG.labs.clear();legend()}};
+  $('mgOn').onchange=e=>{MG.on=e.target.checked;$('mgMore').hidden=!MG.on;if(!MG.on){setPt(false)}else{ensure()}legend();MG.lastUI=0;info()};
+  tog('mgDec','dec');tog('mgDip','dip');tog('mgStr','str');tog('mgNdl','ndl');tog('mgPol','poles');tog('mgZon','zones');
+  $('mgPt').onclick=()=>setPt(!MG.ptOn);
+  $('mgInfo').addEventListener('toggle',e=>{MG.open=e.target.open;const n=$('mgNums');if(n)n._k='';MG.lastUI=0;info()});
+  // taps: with 📍 Field at a point on, a map (or 🌐 Globe) tap reads the spot and does nothing else
+  const prev=cv.onclick;
+  cv.onclick=e=>{
+    if(MG.on&&MG.ptOn){const m=mapPt(e),q=unproj(m.x,m.y);if(q&&!(isFit()&&q.lat<-60)){MG.pt={lat:q.lat,lon:q.lon};MG.lastUI=0;info()}return}
+    return prev&&prev(e);
+  };
+  // any other tap tool or a route pick turns this one off
+  document.addEventListener('click',e=>{if(MG.ptOn&&e.target.closest&&e.target.closest('#meas,#wpPtBtn,#ofPtBtn,#cmpPt,#gvPick,#srPick,#acPick,#vpPick'))setPt(false)},true);
+  $('route').addEventListener('change',()=>{if(MG.ptOn)setPt(false)});
+  legend();
+}
+registerPlugin({name:'magnetic',init,draw,info});
+// test hook (accuracy checks and timing)
+window.__magnetic={MG,WMM25,POLES,NOAA25,wmmAt,wmmYear,wmmCoef,wmmDipPole,ensure,contour,setPt,readout,mT};
 })();
 
 }
